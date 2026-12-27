@@ -10,7 +10,7 @@
 
 /* Script fonts that zl_ui_font_add() can hold, and characters shaped per line. */
 #ifndef ZL_UI_MAX_FONTS
-#define ZL_UI_MAX_FONTS 32
+#define ZL_UI_MAX_FONTS 48
 #endif
 #ifndef ZL_UI_SHAPE_MAX
 #define ZL_UI_SHAPE_MAX 256
