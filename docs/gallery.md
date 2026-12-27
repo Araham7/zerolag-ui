@@ -1,0 +1,90 @@
+# Gallery: every zerolag-ui screen
+
+All pictures here are made by the code itself, on the PC simulator (`make screens`), with the same small draw buffer a microcontroller would use. Nothing is drawn by hand or edited.
+
+- **Phone size**: 480x800, 32-bit color (ZeroLag OS, Raspberry Pi)
+- **ESP32 size**: 240x320, 16-bit color (ILI9341 / ST7789 screens); the theme picks smaller padding and fonts by itself
+- **Lite edition**: 128x64 1-bit OLED (Arduino Uno / Nano / Mega), drawn 4 times bigger
+
+## First app (tutorial 00)
+
+![hello](../screenshots/hello.png)
+
+## Full edition: 60 widgets
+
+### Basic widgets: label, buttons, checkbox, radio, switch, LED, badge, chip, card, icon, avatar, divider, line
+
+| Phone 480x800 | ESP32 240x320 |
+|---|---|
+| ![01-basic phone](../screenshots/phone-01-basic.png) | ![01-basic esp32](../screenshots/esp32-01-basic.png) |
+
+### Values: slider, range, bar, arc, knob, progress ring, spin box, rating, segmented, stepper, color picker, joystick, spinner, level meter
+
+| Phone 480x800 | ESP32 240x320 |
+|---|---|
+| ![02-values phone](../screenshots/phone-02-values.png) | ![02-values esp32](../screenshots/esp32-02-values.png) |
+
+### Text: text area, keyboard, button grid
+
+| Phone 480x800 | ESP32 240x320 |
+|---|---|
+| ![03-text phone](../screenshots/phone-03-text.png) | ![03-text esp32](../screenshots/esp32-03-text.png) |
+
+### Lists: list with sections, dropdown, roller, accordion
+
+| Phone 480x800 | ESP32 240x320 |
+|---|---|
+| ![04-lists phone](../screenshots/phone-04-lists.png) | ![04-lists esp32](../screenshots/esp32-04-lists.png) |
+
+### Tab view, status bar, page dots
+
+| Phone 480x800 | ESP32 240x320 |
+|---|---|
+| ![05-tabs phone](../screenshots/phone-05-tabs.png) | ![05-tabs esp32](../screenshots/esp32-05-tabs.png) |
+
+### Menu with pages, window
+
+| Phone 480x800 | ESP32 240x320 |
+|---|---|
+| ![06-menu-window phone](../screenshots/phone-06-menu-window.png) | ![06-menu-window esp32](../screenshots/esp32-06-menu-window.png) |
+
+### Popups: message box, toast, tooltip, open dropdown
+
+| Phone 480x800 | ESP32 240x320 |
+|---|---|
+| ![07-popups phone](../screenshots/phone-07-popups.png) | ![07-popups esp32](../screenshots/esp32-07-popups.png) |
+
+### Charts: line, area, bar, sparkline, pie and donut, heatmap
+
+| Phone 480x800 | ESP32 240x320 |
+|---|---|
+| ![08-charts phone](../screenshots/phone-08-charts.png) | ![08-charts esp32](../screenshots/esp32-08-charts.png) |
+
+### Gauges: gauge, scale, analog clock, 7-segment, battery, signal, thermometer, compass
+
+| Phone 480x800 | ESP32 240x320 |
+|---|---|
+| ![09-gauges phone](../screenshots/phone-09-gauges.png) | ![09-gauges esp32](../screenshots/esp32-09-gauges.png) |
+
+### Table and calendar
+
+| Phone 480x800 | ESP32 240x320 |
+|---|---|
+| ![10-table-calendar phone](../screenshots/phone-10-table-calendar.png) | ![10-table-calendar esp32](../screenshots/esp32-10-table-calendar.png) |
+
+### Dark theme
+
+| Phone 480x800 | ESP32 240x320 |
+|---|---|
+| ![11-dark-theme phone](../screenshots/phone-11-dark-theme.png) | ![11-dark-theme esp32](../screenshots/esp32-11-dark-theme.png) |
+
+## Lite edition: Arduino Uno / Nano / Mega, 128x64 OLED
+
+| | |
+|---|---|
+| ![menu](../screenshots/lite-1-menu.png) | ![controls](../screenshots/lite-2-controls.png) |
+| Menu: inverted title, signal, battery, list with scroll bar | Controls: check box, toggle, radio, slider, button |
+| ![dashboard](../screenshots/lite-3-dashboard.png) | ![gauge](../screenshots/lite-4-gauge.png) |
+| Dashboard: icon, spinner, numbers, sparkline, bar | Gauge, big number, frame, progress text |
+
+Make them again: `make screens` (writes `screenshots/`). The widget list with functions is in [widgets.md](widgets.md) and [lite.md](lite.md).
