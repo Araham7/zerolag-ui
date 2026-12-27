@@ -236,6 +236,7 @@ static uint8_t toast_fn(zll_obj *o, uint8_t op, uint8_t arg)
 void zll_toast(zll_obj *o, const char *t, uint8_t fl, uint16_t ms)
 {
 	uint8_t w = (uint8_t)(text_w(t, fl & ZLL_PGM, 0) + 8), h0 = zll__D ? zll__D->h : 64;
+	if (zll__S) zll_remove(zll__S, o);                       /* shown again before it went away */
 	zll__init(o, ZLL_TOAST, (uint8_t)((128 - w) / 2), (uint8_t)(h0 - 12), w, 11, t, fl, toast_fn);
 	o->val = (int16_t)(ms / 100 ? ms / 100 : 1);
 	if (zll__S) zll_add(zll__S, o);

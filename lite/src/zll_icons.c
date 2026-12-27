@@ -1,5 +1,6 @@
-/* zll_icons.c: zerolag-ui-lite 8x8 symbols, drawn by hand for this project (tools/icons8.py).
- * 8 column bytes per icon, bit 0 = top. Only linked when zll_symbol() is used. */
+/* zll_icons.c: the 20 symbols of zll_symbol() (ZLL_SYM_*), drawn by hand (tools/icons.py).
+ * One table, linked only when zll_symbol() is used. The same pictures, and many more, are
+ * also in zll_icons.h as single icons. */
 #include "zl_lite.h"
 
 const uint8_t zll_icons8[ZLL_SYM_COUNT][8] ZLL_PROGMEM = {

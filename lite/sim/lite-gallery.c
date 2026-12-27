@@ -2,6 +2,7 @@
 #include "zll_sim.h"
 #include "screens.h"
 #include "screens2.h"
+#include "screens3.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -121,6 +122,16 @@ int main(int argc, char **argv)
 	SHOT("15-meters");
 	zll_set_inverted(true); zll_show(&scr_menu); SHOT("16-inverted"); zll_set_inverted(false);
 
+	make_screens3();
+	zll_show(&s_i8); SHOT("17-icons-8x8");
+	zll_show(&s_i16);
+	for (int pg = 0; pg * 21 < N_I16; pg++) {
+		char nm[32]; icons16_page(pg); zll_render();
+		snprintf(nm, sizeof nm, "18-icons-16x16-%d", pg + 1); SHOT(nm);
+	}
+	zll_show(&s_big); SHOT("19-big-icons");
+	CHECK(big[2].w == 48 && big[2].h == 48, "16x16 icon at scale 3 is 48x48");
+	zll_show(&s_home); SHOT("20-icon-menu");
 	printf("zll_obj is %zu bytes here (22 on AVR)\n", sizeof(zll_obj));
 	printf("lite-gallery: %s\n", fails ? "FAIL" : "PASS");
 	return fails;

@@ -1,6 +1,6 @@
 # 08: Arduino Uno, Nano and Mega with zerolag-ui-lite
 
-The Uno has 2 KB of RAM, so the full zerolag-ui does not fit. **zerolag-ui-lite** is made for it: 45 widgets (menus, tabs, buttons, sliders, clocks, calendar, gauges, charts, tables, popups, text entry...) on a 0.96" or 1.3" OLED; a 4-screen app takes about 13 KB of flash and 0.75 KB of RAM. Why and how it stays so small: [docs/lite.md](../docs/lite.md).
+The Uno has 2 KB of RAM, so the full zerolag-ui does not fit. **zerolag-ui-lite** is made for it: 46 widgets and 143 icons (menus, tabs, buttons, sliders, clocks, calendar, gauges, charts, tables, popups, text entry...) on a 0.96" or 1.3" OLED; a 4-screen app takes about 13 KB of flash and 0.75 KB of RAM. Why and how it stays so small: [docs/lite.md](../docs/lite.md).
 
 **Status:** the three sketches compile and run on a PC against stand-in Arduino headers; the same library code was built with avr-gcc for the ATmega328P (12.7 KB flash, 756 B RAM for the 4-screen demo). **Not yet run on a real Uno.**
 
@@ -51,7 +51,7 @@ Mega: SDA is pin 20, SCL pin 21. Leonardo / Micro: SDA 2, SCL 3 (then move the b
 
 1. Download the zerolag-ui repository as ZIP and unpack it.
 2. Copy the folder `lite` into your Arduino `libraries` folder and rename it to `zerolag-ui-lite` (Windows: `Documents\Arduino\libraries`, Linux / macOS: `~/Arduino/libraries`).
-3. Restart the Arduino IDE. **File > Examples > zerolag-ui-lite** has `Greenhouse_Minimal`, `Uno_OLED_Menu` and `Uno_Thermostat`.
+3. Restart the Arduino IDE. **File > Examples > zerolag-ui-lite** has `Greenhouse_Minimal`, `Uno_OLED_Menu`, `Icon_Room_Menu` and `Uno_Thermostat`.
 
 You do not need the Adafruit SSD1306 or U8g2 libraries: the OLED driver is inside zerolag-ui-lite. (Adafruit_SSD1306 keeps a 1 KB framebuffer in RAM, half of the Uno's RAM; lite needs only 128 bytes.)
 
@@ -289,14 +289,120 @@ void loop()
 }
 ```
 
-## Step 7: upload and check
+## Step 7: icons (a good first project for kids)
+
+zerolag-ui-lite has 143 icons drawn by hand: 67 small (8x8) and 76 big (16x16), and any of them can be shown 2, 3 or 4 times bigger. A sketch only pays for the icons it uses (8 or 32 bytes each). The names are in `lite/src/zll_icons.h`; all of them with pictures: [docs/lite.md](../docs/lite.md#icons-67-small-8x8-and-76-big-16x16).
+
+```cpp
+zll_icon(&a, 0, 0, ZLL_ICON16(rocket));          /* 16x16 */
+zll_icon_big(&b, 40, 0, ZLL_ICON16(smile), 2);   /* 32x32 */
+```
+
+`lite/examples/Icon_Room_Menu/Icon_Room_Menu.ino`: pick a device with LEFT / RIGHT, switch it with OK. Connect LEDs (with a 220 Ω resistor each) to D8 to D11 to see it work.
+
+![Icon menu](../screenshots/lite-20-icon-menu.png)
+
+```cpp
+/* Icon_Room_Menu: a room control menu with big icons, for zerolag-ui-lite 0.3 on an Arduino
+ * Uno / Nano. LEFT / RIGHT pick a device, OK switches it on or off (pins D8..D11, e.g. LEDs or
+ * relays), the picked icon is shown twice as big, and a short note says what changed.
+ * A good first project: change the icons (see zll_icons.h) and the names.
+ * Wiring: SSD1306 128x64 I2C (SDA A4, SCL A5); buttons to GND on D2 left, D3 right, D4 ok.
+ * Status: compiled on a PC against stand-in Arduino headers; not yet run on a board. */
+#include <Wire.h>
+#include <zl_lite.h>
+
+static zll_oled oled;
+static zll_screen room;
+static zll_obj title, icon[4], name, pick, big, state_led, note;
+static uint8_t cur = 0, on[4];
+static const uint8_t out_pin[4] = { 8, 9, 10, 11 };
+static const char n0[] PROGMEM = "Light", n1[] PROGMEM = "Fan", n2[] PROGMEM = "Door", n3[] PROGMEM = "Music";
+static const char *const names[4] = { n0, n1, n2, n3 };
+
+static void oled_write(void *u, uint8_t ctrl, const uint8_t *d, uint8_t n)
+{
+	(void)u;
+	Wire.beginTransmission(0x3C);
+	Wire.write(ctrl);
+	Wire.write(d, n);
+	Wire.endTransmission();
+}
+
+static const uint8_t *picture(uint8_t i)
+{
+	switch (i) {
+	case 0: return on[0] ? zll_i16_bulb_on : zll_i16_bulb;
+	case 1: return zll_i16_fan;
+	case 2: return on[2] ? zll_i16_unlock : zll_i16_lock;
+	default: return on[3] ? zll_i16_play : zll_i16_pause;
+	}
+}
+
+static void show_pick(void)
+{
+	zll_invalidate(&pick);
+	pick.x = (uint8_t)(1 + cur * 22);                       /* move the frame */
+	zll_invalidate(&pick);
+	zll_invalidate(&big);
+	big.data = picture(cur);
+	zll_set_value(&state_led, on[cur]);
+}
+
+void setup()
+{
+	pinMode(2, INPUT_PULLUP); pinMode(3, INPUT_PULLUP); pinMode(4, INPUT_PULLUP);
+	for (uint8_t i = 0; i < 4; i++) pinMode(out_pin[i], OUTPUT);
+	Wire.begin(); Wire.setClock(400000);
+	oled.write = oled_write; oled.chunk = 30;
+	zll_oled_init(&oled, 128, 64);
+	zll_init(&oled.disp);
+
+	zll_label(&title, 0, 0, PSTR(" MY ROOM"), ZLL_PGM | ZLL_INVERT);
+	zll_add(&room, &title);
+	for (uint8_t i = 0; i < 4; i++) {
+		zll_icon(&icon[i], (uint8_t)(4 + i * 22), 14, picture(i), 16, 16);
+		zll_add(&room, &icon[i]);
+	}
+	zll_frame(&pick, 1, 11, 22, 22, NULL, 0);
+	zll_icon_big(&big, 92, 14, picture(0), 16, 16, 2);    /* 32x32 */
+	zll_led(&state_led, 4, 40, PSTR("on"), ZLL_PGM, 0);
+	zll_add(&room, &pick); zll_add(&room, &big); zll_add(&room, &state_led);
+	zll_label(&name, 30, 40, names[cur], ZLL_PGM);
+	name.w = 40;                                            /* room for the longest name */
+	zll_add(&room, &name);
+	zll_show(&room);
+}
+
+void loop()
+{
+	static uint8_t last = 0x07;
+	uint8_t now = (uint8_t)(digitalRead(2) | digitalRead(3) << 1 | digitalRead(4) << 2);
+	uint8_t pressed = (uint8_t)(last & ~now);
+	last = now;
+	if (pressed & 1 && cur > 0) { cur--; show_pick(); zll_set_text(&name, names[cur], 1); }
+	if (pressed & 2 && cur < 3) { cur++; show_pick(); zll_set_text(&name, names[cur], 1); }
+	if (pressed & 4) {                                      /* OK: switch it */
+		on[cur] = !on[cur];
+		digitalWrite(out_pin[cur], on[cur] ? HIGH : LOW);
+		icon[cur].data = picture(cur);
+		zll_invalidate(&icon[cur]);
+		show_pick();
+		zll_toast(&note, on[cur] ? PSTR("Switched on") : PSTR("Switched off"), ZLL_PGM, 1200);
+	}
+	zll_tick(millis());
+	delay(10);
+}
+```
+
+## Step 8: upload and check
 
 1. **Tools > Board**: Arduino Uno (or Nano; for old Nanos **Processor: ATmega328P (Old Bootloader)**).
 2. Upload. The IDE prints the size: it should be far below 32 KB flash and leave more than 1 KB of RAM free.
 3. If the screen stays dark: check SDA / SCL, try address `0x3D` in `oled_write`, and for a 1.3" module set `oled.sh1106 = 1` before `zll_oled_init`.
 4. If the picture is shifted by 2 pixels on a 1.3" screen: it is an SH1106, set `oled.sh1106 = 1`.
 
-## Step 8: without the Arduino IDE (avr-gcc only)
+## Step 9: without the Arduino IDE (avr-gcc only)
 
 `lite/examples/avr-uno-baremetal` is a 4-screen app without the Arduino core (own I2C, Timer0 clock, buttons on D2 to D5):
 
@@ -310,7 +416,7 @@ It also builds with `make MCU=atmega2560` (Mega) and `make MCU=atmega32u4` (Leon
 
 ## Widgets you can use
 
-All 45, with pictures and the flash each one costs, are on [docs/lite.md](../docs/lite.md); the functions are in `lite/src/zl_lite.h`. A sketch only pays for the widgets it uses.
+All 46, with pictures and the flash each one costs, are on [docs/lite.md](../docs/lite.md); the functions are in `lite/src/zl_lite.h`. A sketch only pays for the widgets it uses.
 
 ## Need color and touch on a cheap board?
 

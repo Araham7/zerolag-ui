@@ -113,6 +113,27 @@ static uint8_t icon_fn(zll_obj *o, uint8_t op, uint8_t arg)
 }
 void zll_icon(zll_obj *o, uint8_t x, uint8_t y, const uint8_t *bmp, uint8_t w, uint8_t h) { zll__init(o, ZLL_ICON, x, y, w, h, NULL, 0, icon_fn); o->data = bmp; }
 
+static uint8_t bigicon_fn(zll_obj *o, uint8_t op, uint8_t arg)
+{
+	(void)arg;
+	if (op != ZLL_OP_DRAW) return 0;
+	const uint8_t *b = (const uint8_t *)o->data;
+	uint8_t sc = (uint8_t)o->val, bw = (uint8_t)(o->w / sc), bh = (uint8_t)(o->h / sc);
+	int16_t top = zll__pg * 8 - o->y, r0 = top / sc, r1 = (top + 8 + sc - 1) / sc;   /* source rows on this page */
+	if (r0 < 0) r0 = 0;
+	if (r1 > bh) r1 = bh;
+	for (int16_t r = r0; r < r1; r++)
+		for (uint8_t i = 0; i < bw; i++)
+			if (zll_rd(b + (r / 8) * bw + i) & (1 << (r % 8))) rect(o->x + i * sc, o->y + r * sc, sc, sc, XOR);
+	return 0;
+}
+void zll_icon_big(zll_obj *o, uint8_t x, uint8_t y, const uint8_t *bmp, uint8_t w, uint8_t h, uint8_t sc)
+{
+	if (!sc) sc = 1;
+	zll__init(o, ZLL_BIGICON, x, y, (uint8_t)(w * sc), (uint8_t)(h * sc), NULL, 0, bigicon_fn);
+	o->data = bmp; o->val = sc;
+}
+
 extern const uint8_t zll_icons8[ZLL_SYM_COUNT][8] ZLL_PROGMEM;
 static uint8_t symbol_fn(zll_obj *o, uint8_t op, uint8_t arg)
 {
