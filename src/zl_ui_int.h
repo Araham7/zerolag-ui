@@ -91,6 +91,18 @@ static inline const zl_ui_font *zl_ui_own_font(const zl_ui_obj *o)
 static inline zl_ui_obj *zl_ui_or_screen(zl_ui_obj *p) { return p ? p : zl_ui_screen(); }
 static inline int zl_ui_aw(const zl_ui_area *a) { return a->x1 - a->x0; }
 static inline int zl_ui_ah(const zl_ui_area *a) { return a->y1 - a->y0; }
+/* Black or white, whichever reads better on c. */
+static inline zl_color zl_ui_on_color(zl_color c)
+{
+	return ((c >> 16 & 255) * 77 + (c >> 8 & 255) * 151 + (c & 255) * 28) >> 8 > 125 ? 0x101010 : 0xffffff;
+}
+
+/* A symbol centered on a point, s = room for it. */
+static inline void zl_ui_draw_sym(zl_ui_draw *d, int cx, int cy, int s, const char *sym, const zl_ui_font *f, zl_color c)
+{
+	zl_ui_area a = { (zl_coord)(cx - s), (zl_coord)(cy - s), (zl_coord)(cx + s), (zl_coord)(cy + s) };
+	zl_ui_draw_text(d, &a, sym, f, c, 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
+}
 static inline uint8_t zl_ui_opa_mul(uint8_t a, uint8_t b) { return (uint8_t)((a * b + 127) / 255); }
 
 #endif

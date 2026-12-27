@@ -80,6 +80,10 @@ The alert banners mix their color (`primary`, `success`, `warning`, `danger`) in
 
 ![Alert banners, big number and scroll bar in all 20 themes](../screenshots/notices-themes.png)
 
+## The app shell in every theme
+
+![App bar, settings rows and bottom navigation in all 20 themes](../screenshots/shell-themes.png)
+
 ## The lite edition (1-bit OLED)
 
 A 1-bit screen has only two colors, so the lite edition has its own small style options instead (inverted screen and the OLED contrast). See [lite.md](lite.md).

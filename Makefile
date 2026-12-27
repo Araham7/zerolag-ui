@@ -31,7 +31,7 @@ build/%: tests/%.c build/libzerolag-ui.a $(SIM)
 	$(CC) $(CFLAGS) $< $(SIM) build/libzerolag-ui.a -o $@ $(LDLIBS)
 
 LITE := $(wildcard lite/src/*.c) lite/sim/zll_sim.c
-build/lite-gallery: lite/sim/lite-gallery.c $(LITE) lite/src/zl_lite.h lite/src/zll_int.h lite/sim/screens.h lite/sim/screens2.h lite/sim/screens3.h lite/sim/icon_tables.h
+build/lite-gallery: lite/sim/lite-gallery.c $(LITE) lite/src/zl_lite.h lite/src/zll_int.h lite/sim/screens.h lite/sim/screens2.h lite/sim/screens3.h lite/sim/screens4.h lite/sim/icon_tables.h
 	@mkdir -p build
 	$(CC) -O2 -std=c99 -Wall -Ilite/src -Ilite/sim lite/sim/lite-gallery.c $(LITE) -o $@
 
@@ -44,6 +44,7 @@ screens: all build/lite-gallery
 	@mkdir -p screenshots build/tmp
 	build/gallery screenshots
 	build/themes screenshots
+	build/shell screenshots
 	build/notices screenshots build/tmp
 	-ffmpeg -v error -y -framerate 12.5 -i build/tmp/f%03d.png -vf "split[a][b];[a]palettegen[p];[b][p]paletteuse" screenshots/notices.gif
 	build/hello screenshots/hello.png

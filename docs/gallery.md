@@ -18,7 +18,7 @@ The same screen in every ready theme, switched while the app runs. Details and e
 
 ![All themes](../screenshots/themes-all.png)
 
-## Full edition: 64 widgets
+## Full edition: 69 widgets
 
 ### Basic widgets: label, buttons, checkbox, radio, switch, LED, badge, chip, card, icon, avatar, divider, line
 
@@ -91,6 +91,15 @@ Moving (`demos/notices.c`): the marquee in English, Hindi and Urdu, and only the
 
 ![Moving](../screenshots/notices.gif)
 
+### App shell: app bar, settings rows, tiles, bottom navigation, notification shade
+
+| Phone 480x800 | ESP32 240x320 |
+|---|---|
+| ![13-app-shell phone](../screenshots/phone-13-app-shell.png) | ![13-app-shell esp32](../screenshots/esp32-13-app-shell.png) |
+| ![13-app-shell phone dark](../screenshots/phone-13-app-shell-dark.png) | ![13-app-shell esp32 dark](../screenshots/esp32-13-app-shell-dark.png) |
+| ![14-shade phone](../screenshots/phone-14-shade.png) | ![14-shade esp32](../screenshots/esp32-14-shade.png) |
+| ![14-shade phone dark](../screenshots/phone-14-shade-dark.png) | ![14-shade esp32 dark](../screenshots/esp32-14-shade-dark.png) |
+
 ### Dark theme
 
 | Phone 480x800 | ESP32 240x320 |
@@ -131,7 +140,7 @@ The same pages drawn by the OpenGL ES 2 renderer instead of the CPU (Mesa llvmpi
 
 ## Lite edition: Arduino Uno / Nano / Mega, 128x64 OLED
 
-46 widgets on a 1-bit OLED, drawn 4 times bigger. Widget list and sizes: [lite.md](lite.md).
+48 widgets on a 1-bit OLED, drawn 4 times bigger. Widget list and sizes: [lite.md](lite.md).
 
 | | |
 |---|---|
@@ -168,5 +177,7 @@ The same pages drawn by the OpenGL ES 2 renderer instead of the CPU (Mesa llvmpi
 | page 4 | icons at 2x and 3x |
 | ![](../screenshots/lite-20-icon-menu.png) | |
 | icon menu (`Icon_Room_Menu`) | |
+| ![](../screenshots/lite-21-tiles.png) | |
+| on / off tiles and icon bar | |
 
 Make them again: `make screens` (writes `screenshots/`). The widget list with functions is in [widgets.md](widgets.md) and [lite.md](lite.md).

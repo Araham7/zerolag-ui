@@ -1,8 +1,8 @@
 # zerolag-ui-lite: for Arduino Uno, Nano, Mega and other small RAM boards
 
-> **Short answer: the full zerolag-ui does not fit an Arduino Uno. zerolag-ui-lite does, with 46 widgets and 143 icons.**
+> **Short answer: the full zerolag-ui does not fit an Arduino Uno. zerolag-ui-lite does, with 48 widgets and 143 icons.**
 >
-> An Uno (ATmega328P) has **2 KB RAM and 32 KB flash**. The full toolkit needs a color screen buffer, a memory pool of several KB and about 59 KB of code plus fonts, so it is made for 32-bit boards. zerolag-ui-lite is a separate, much smaller toolkit for 1-bit OLED screens: **46 widgets and 143 hand drawn icons; each widget is only 22 bytes of RAM, and each widget's code and each icon is linked only if your sketch uses it.**
+> An Uno (ATmega328P) has **2 KB RAM and 32 KB flash**. The full toolkit needs a color screen buffer, a memory pool of several KB and about 65 KB of code plus fonts, so it is made for 32-bit boards. zerolag-ui-lite is a separate, much smaller toolkit for 1-bit OLED screens: **48 widgets and 143 hand drawn icons; each widget is only 22 bytes of RAM, and each widget's code and each icon is linked only if your sketch uses it.**
 
 ![Menu](../screenshots/lite-1-menu.png) ![Navigation](../screenshots/lite-05-navigation.png)
 
@@ -42,7 +42,7 @@ flowchart LR
 5. **Everything constant stays in flash** (PROGMEM): the 5x7 font (520 bytes, drawn by hand for this project), the 20 symbols (160 bytes, also hand drawn), month names, and your texts if you write them with `PSTR("...")` and the `ZLL_PGM` flag.
 6. **Integer math only.** Round widgets use a 7-entry sine table and straight lines; no floats, so the float library is never linked.
 
-## The 46 widgets and what each costs
+## The 48 widgets and what each costs
 
 Marquee, big number, scroll bar and alert banner are also in the full edition, for color screens: [widgets.md](widgets.md#9-readings-and-notices-4).
 
@@ -90,6 +90,8 @@ Flash = how much the program grows when you add that widget to a sketch that has
 | table | `zll_table` | grid of cells, header row | 936 B |
 | scrollbar | `zll_scrollbar` | for your own long content | 754 B |
 | **Navigation and status** | | | |
+| icon bar | `zll_iconbar` | bottom bar of 8x8 icons, LEFT / RIGHT choose | 848 B |
+| tile | `zll_tile` | 16x16 icon and text, inverted when on, OK flips it | 886 B |
 | dots | `zll_dots` | page dots | 406 B |
 | stepper | `zll_stepper` | steps of a process (done / now / later) | 1.0 KB |
 | statusbar | `zll_statusbar` | top bar: title, time, signal, battery | 818 B |
@@ -265,6 +267,10 @@ lite/
   sim/                          PC simulator, the test, and the demo screens
   tools/font5x7.py, icons.py    the font and the icons as text / drawing steps, and their generators
 ```
+
+## Changes in 0.4
+
+- `zll_tile` (on / off tile) and `zll_iconbar` (bottom bar of icons).
 
 ## Changes in 0.3
 

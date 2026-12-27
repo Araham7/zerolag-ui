@@ -1,6 +1,6 @@
 # 08: Arduino Uno, Nano and Mega with zerolag-ui-lite
 
-The Uno has 2 KB of RAM, so the full zerolag-ui does not fit. **zerolag-ui-lite** is made for it: 46 widgets and 143 icons (menus, tabs, buttons, sliders, clocks, calendar, gauges, charts, tables, popups, text entry...) on a 0.96" or 1.3" OLED; a 4-screen app takes about 13 KB of flash and 0.75 KB of RAM. Why and how it stays so small: [docs/lite.md](../docs/lite.md).
+The Uno has 2 KB of RAM, so the full zerolag-ui does not fit. **zerolag-ui-lite** is made for it: 48 widgets and 143 icons (menus, tabs, buttons, sliders, clocks, calendar, gauges, charts, tables, popups, text entry...) on a 0.96" or 1.3" OLED; a 4-screen app takes about 13 KB of flash and 0.75 KB of RAM. Why and how it stays so small: [docs/lite.md](../docs/lite.md).
 
 **Status:** the three sketches compile and run on a PC against stand-in Arduino headers; the same library code was built with avr-gcc for the ATmega328P (12.7 KB flash, 756 B RAM for the 4-screen demo). **Not yet run on a real Uno.**
 
@@ -420,4 +420,6 @@ All 46, with pictures and the flash each one costs, are on [docs/lite.md](../doc
 
 ## Need color and touch on a cheap board?
 
-An ESP32 or a Raspberry Pi Pico costs about the same as an Uno and runs the full zerolag-ui with all 64 widgets on a color touch screen: [03-arduino.md](03-arduino.md).
+New in 0.4: `zll_tile` (on / off tile with a 16x16 icon) and `zll_iconbar` (bottom bar of icons), see [docs/lite.md](../docs/lite.md) and the picture [lite-21-tiles.png](../screenshots/lite-21-tiles.png).
+
+An ESP32 or a Raspberry Pi Pico costs about the same as an Uno and runs the full zerolag-ui with all 69 widgets on a color touch screen: [03-arduino.md](03-arduino.md).

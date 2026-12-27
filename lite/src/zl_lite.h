@@ -6,7 +6,7 @@
  *   and only pages that changed are sent.
  * - No malloc: you declare the widgets as static variables; each is 22 bytes on AVR.
  * - Every widget has its own code that is linked only when you use it, so a sketch with
- *   3 widgets does not pay for the other 42.
+ *   3 widgets does not pay for the others.
  * - Font and icons stay in flash (PROGMEM). Texts can be in flash too (ZLL_PGM).
  * - Input from buttons or a rotary encoder: up / down / left / right / ok / back.
  *
@@ -37,7 +37,7 @@
 extern "C" {
 #endif
 
-#define ZLL_VERSION "0.3.0"
+#define ZLL_VERSION "0.4.0"
 
 /* ------------------------------------------------------------ display */
 
@@ -63,6 +63,8 @@ enum {
 	ZLL_COMPASS, ZLL_THERMO, ZLL_ACLOCK, ZLL_STATUSBAR, ZLL_ALERT,
 	/* 0.3 */
 	ZLL_BIGICON,
+	/* 0.4 */
+	ZLL_ICONBAR, ZLL_TILE,
 	ZLL_TYPE_COUNT
 };
 
@@ -145,6 +147,12 @@ void zll_dots(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, uint8_t count, uint8_
 void zll_stepper(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, uint8_t steps, uint8_t current);
 /* Scroll bar for your own long content: pos 0..total-visible. */
 void zll_scrollbar(zll_obj *o, uint8_t x, uint8_t y, uint8_t h, int16_t total, int16_t visible, int16_t pos);
+
+/* Bottom bar with n 8x8 icons (your array of icon pointers: { zll_i8_home, zll_i8_gear });
+ * LEFT / RIGHT choose (ZLL_EV_CHANGE, o->val), the chosen one is inverted. */
+void zll_iconbar(zll_obj *o, uint8_t y, const uint8_t *const *icons, uint8_t n, zll_cb cb);
+/* On / off tile: 16x16 icon over a short text, inverted when on (ZLL_CHECKED). OK flips it. */
+void zll_tile(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, const uint8_t *icon16, const char *text, uint8_t flags, bool on, zll_cb cb);
 
 /* --- popups */
 /* Message box over the screen: text "Line 1\nLine 2", buttons "OK" or "No\nYes".

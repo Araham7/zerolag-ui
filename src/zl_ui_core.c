@@ -901,7 +901,8 @@ void zl_ui_pointer(zl_coord x, zl_coord y, bool down)
 static void collect(zl_ui_obj *o, zl_ui_obj **list, int *n, int max)
 {
 	if (o->flags & (ZL_UI_HIDDEN | ZL_UI_DISABLED)) return;
-	if ((o->flags & (ZL_UI_CLICKABLE | ZL_UI_FOCUSABLE)) && *n < max && o->cls != &zl_ui_obj_class) list[(*n)++] = o;
+	if (o->cls->touch_only) ;
+	else if ((o->flags & (ZL_UI_CLICKABLE | ZL_UI_FOCUSABLE)) && *n < max && o->cls != &zl_ui_obj_class) list[(*n)++] = o;
 	else if ((o->flags & ZL_UI_CLICKABLE) && *n < max) list[(*n)++] = o;
 	for (zl_ui_obj *c = o->child; c; c = c->next) collect(c, list, n, max);
 }
@@ -927,7 +928,8 @@ void zl_ui_key(uint32_t key)
 	if (key == ZL_UI_KEY_NEXT || key == ZL_UI_KEY_PREV) {
 		zl_ui_obj *list[96];
 		int n = 0, cur = -1;
-		collect(G.top->child ? G.top : G.scr, list, &n, 96);
+		collect(G.top, list, &n, 96);                  /* a popup keeps the focus; a toast has none */
+		if (!n) collect(G.scr, list, &n, 96);
 		for (int i = 0; i < n; i++) if (list[i] == G.focus) cur = i;
 		G.key_nav = true;
 		if (n) {

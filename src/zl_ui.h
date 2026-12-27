@@ -226,6 +226,7 @@ typedef struct zl_ui_class {
 	void (*layout)(zl_ui_obj *o);              /* after its area is known (place parts) */
 	uint8_t value;                             /* 1 = struct starts with zl_ui_valobj fields */
 	uint8_t keep_size;                         /* 1 = not stretched by ZL_UI_PLACE_STRETCH */
+	uint8_t touch_only;                        /* 1 = keys and encoder don't stop on it */
 	void (*changed)(zl_ui_obj *o);             /* value set by code: redraw only what changed (NULL = all) */
 } zl_ui_class;
 
@@ -618,6 +619,37 @@ enum { ZL_UI_ALERT_INFO, ZL_UI_ALERT_SUCCESS, ZL_UI_ALERT_WARNING, ZL_UI_ALERT_E
 zl_ui_obj *zl_ui_alert_create(zl_ui_obj *parent, uint8_t kind, const char *text, bool closable);
 void zl_ui_alert_set(zl_ui_obj *a, uint8_t kind, const char *text);
 void zl_ui_alert_set_blink(zl_ui_obj *a, bool on);
+
+/* ------------------------------------------------------------------ widgets: app shell
+ * An icon is any text: a ZL_UI_SYM_* symbol, or NULL for none. */
+
+/* Bar at the top: icon button (event CANCEL on the bar when tapped), title, actions on the right. */
+zl_ui_obj *zl_ui_appbar_create(zl_ui_obj *parent, const char *nav_icon, const char *title);
+void zl_ui_appbar_set_title(zl_ui_obj *bar, const char *title);
+zl_ui_obj *zl_ui_appbar_action(zl_ui_obj *bar, const char *icon);   /* a button: give it your callback */
+/* Bar at the bottom with 2 to 5 places. zl_ui_get_value / zl_ui_set_value = the chosen one, event VALUE_CHANGED. */
+zl_ui_obj *zl_ui_bottomnav_create(zl_ui_obj *parent);
+void zl_ui_bottomnav_add(zl_ui_obj *nav, const char *icon, const char *text);
+void zl_ui_bottomnav_badge(zl_ui_obj *nav, int idx, int count);     /* 0 = none, -1 = only a dot */
+/* Row of a settings page (in a list or any column): icon, title, small text below (or NULL).
+ * Widgets you create in it go to its right end. */
+zl_ui_obj *zl_ui_settings_row_create(zl_ui_obj *parent, const char *icon, const char *title, const char *detail);
+void zl_ui_settings_row_set_detail(zl_ui_obj *row, const char *detail);
+zl_ui_obj *zl_ui_settings_row_switch(zl_ui_obj *row, bool on);       /* the switch; a tap on the row flips it too */
+void zl_ui_settings_row_value(zl_ui_obj *row, const char *value);    /* grey text and an arrow: opens a page */
+/* On / off tile (Wi-Fi, torch...): zl_ui_is_checked, event VALUE_CHANGED; LONG_PRESSED for its settings. */
+zl_ui_obj *zl_ui_tile_create(zl_ui_obj *parent, const char *icon, const char *title, bool on);
+void zl_ui_tile_set_detail(zl_ui_obj *tile, const char *detail);
+/* Notification shade above everything: pull it down from the top edge, push it up or ESC to
+ * close. A note is swiped sideways to remove it (event CANCEL, then it deletes itself). */
+zl_ui_obj *zl_ui_shade_create(void);
+zl_ui_obj *zl_ui_shade_tiles(zl_ui_obj *shade);                      /* put zl_ui_tile_create() here */
+zl_ui_obj *zl_ui_shade_notify(zl_ui_obj *shade, const char *icon, const char *title, const char *text, const char *time);
+int  zl_ui_shade_count(const zl_ui_obj *shade);
+void zl_ui_shade_clear(zl_ui_obj *shade);
+void zl_ui_shade_open(zl_ui_obj *shade, bool open);
+bool zl_ui_shade_is_open(const zl_ui_obj *shade);
+void zl_ui_shade_set_texts(zl_ui_obj *shade, const char *clear, const char *empty);   /* "Clear all", "No notifications" */
 
 #ifdef __cplusplus
 }

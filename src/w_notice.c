@@ -438,11 +438,6 @@ static zl_color al_color(const zl_ui_obj *o)
 	}
 }
 
-static zl_color on_color(zl_color c)           /* black or white, whichever reads better on c */
-{
-	return ((c >> 16 & 255) * 77 + (c >> 8 & 255) * 151 + (c & 255) * 28) >> 8 > 125 ? 0x101010 : 0xffffff;
-}
-
 static int al_sign(const zl_ui_obj *o) { return o->st.font->line_h + 2; }          /* size of the sign */
 static int al_close(const zl_ui_obj *o) { return ((const alert_t *)o)->closable ? G.theme.touch - o->st.pad : 0; }
 
@@ -460,7 +455,7 @@ static void al_draw(zl_ui_obj *o, zl_ui_draw *d)
 	const alert_t *al = (const alert_t *)o;
 	const zl_ui_font *f = o->st.font;
 	bool full = al->blink && al->on;
-	zl_color c = al_color(o), text = full ? on_color(c) : o->st.text, sign = full ? text : c;
+	zl_color c = al_color(o), text = full ? zl_ui_on_color(c) : o->st.text, sign = full ? text : c;
 	zl_ui_area in;
 	zl_ui_inner(o, &in);
 	if (full) zl_ui_draw_rect(d, &o->a, c, 255, o->st.radius);
@@ -471,7 +466,7 @@ static void al_draw(zl_ui_obj *o, zl_ui_draw *d)
 	else {
 		zl_ui_draw_circle(d, in.x0 + s / 2, cy, s / 2, sign, 255);
 		zl_ui_draw_text(d, &box, al->kind == ZL_UI_ALERT_INFO ? "i" : al->kind == ZL_UI_ALERT_SUCCESS ? ZL_UI_SYM_OK : "!",
-		                G.theme.small, full ? c : on_color(c), 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
+		                G.theme.small, full ? c : zl_ui_on_color(c), 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
 	}
 	zl_ui_area ta = { (zl_coord)(box.x1 + o->st.gap), in.y0, (zl_coord)(in.x1 - al_close(o)), in.y1 };
 	zl_ui_draw_text(d, &ta, al->text, f, text, 255, o->st.text_align, ZL_UI_TEXT_WRAP | ZL_UI_TEXT_VCENTER);

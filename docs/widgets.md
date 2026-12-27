@@ -1,6 +1,6 @@
 # Widgets
 
-zerolag-ui has **64 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
+zerolag-ui has **69 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
 
 Want to try a screen layout with the mouse first? Use [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio), the drag and drop designer for these widgets, in the browser.
 
@@ -191,6 +191,52 @@ zl_ui_set_cb(a, on_alarm, NULL);
 
 A moving marquee and a blinking alert use one animation slot each (`ZL_UI_MAX_ANIMS`, 24). When all slots are taken, the text stands still until one is free and the layout runs again. Scripts that need shaping are limited to 256 characters per marquee (`ZL_UI_SHAPE_MAX`).
 
+## 10. App shell (5)
+
+![App bar, settings rows, tiles, bottom navigation](../screenshots/phone-13-app-shell.png)
+
+| Widget | Create | Notes |
+|---|---|---|
+| App bar | `zl_ui_appbar_create(p, ZL_UI_SYM_ARROW_L, "Title")` | the icon on the left sends CANCEL (go back, open a menu); `zl_ui_appbar_action(bar, icon)` adds a button on the right, `zl_ui_appbar_set_title` |
+| Bottom navigation | `zl_ui_bottomnav_create(p)` | `zl_ui_bottomnav_add(nav, icon, "Home")`, 2 to 5 places; event VALUE_CHANGED; `zl_ui_bottomnav_badge(nav, i, 4)` number, -1 = a dot |
+| Settings row | `zl_ui_settings_row_create(list, icon, "Title", "Detail")` | `zl_ui_settings_row_switch(row, on)` gives a switch that a tap anywhere on the row flips; `zl_ui_settings_row_value(row, "Auto")` text and arrow; any other widget you create in the row goes to its right end |
+| Quick settings tile | `zl_ui_tile_create(p, icon, "Wi-Fi", on)` | `zl_ui_is_checked`, event VALUE_CHANGED, `zl_ui_tile_set_detail`; LONG_PRESSED to open its page |
+| Notification shade | `zl_ui_shade_create()` | above every screen; pull it down from the top edge, push it up or ESC; `zl_ui_shade_tiles(shade)` holds tiles, `zl_ui_shade_notify(shade, icon, title, text, time)` adds a note (swipe sideways to remove it), `zl_ui_shade_open`, `zl_ui_shade_clear`, `zl_ui_shade_set_texts` for other languages |
+
+![Notification shade](../screenshots/phone-14-shade.png)
+
+A screen with all of it:
+
+```c
+zl_ui_obj *s = zl_ui_screen();
+zl_ui_set_layout(s, ZL_UI_LAYOUT_COLUMN, ZL_UI_PLACE_START, ZL_UI_PLACE_STRETCH, false);
+zl_ui_appbar_create(s, ZL_UI_SYM_ARROW_L, "Settings");
+zl_ui_obj *list = zl_ui_list_create(s);
+zl_ui_set_size(list, ZL_UI_FILL, 0);
+zl_ui_set_grow(list, 1);                              /* the list takes the free height */
+zl_ui_obj *row = zl_ui_settings_row_create(list, ZL_UI_SYM_BOLT, "Fast mode", "Uses more power");
+zl_ui_set_cb(zl_ui_settings_row_switch(row, true), on_fast_mode, NULL);
+zl_ui_obj *nav = zl_ui_bottomnav_create(s);
+zl_ui_bottomnav_add(nav, ZL_UI_SYM_HOME, "Home");
+zl_ui_bottomnav_add(nav, ZL_UI_SYM_SETTINGS, "Settings");
+
+zl_ui_obj *shade = zl_ui_shade_create();              /* once, for the whole app */
+zl_ui_shade_notify(shade, ZL_UI_SYM_WARNING, "Filter 90% full", "Change it this week.", "11:40");
+```
+
+What the shade does with a finger:
+
+```mermaid
+stateDiagram-v2
+    Closed --> Following: finger on the top edge
+    Open --> Following: finger on the lower edge
+    Following --> Open: flick down, or past half way
+    Following --> Closed: flick up, or before half way
+    Open --> Closed: ESC, or tap on the handle
+```
+
+While the shade is closed, a strip of half a touch target at the top edge belongs to it (14 px on small screens, 20 or 24 px on bigger ones), so don't put small buttons there.
+
 ## Dark theme
 
 The same widgets in dark colors (`zl_ui_theme_auto(&t, w, h, true)`):
@@ -216,6 +262,7 @@ The same pages on a 240x320 ESP32 style screen, with the small size class picked
 | Charts and data | 6 |
 | Gauges and indicators | 9 |
 | Readings and notices | 4 |
-| **Total** | **64** |
+| App shell | 5 |
+| **Total** | **69** |
 
-The lite edition for Uno / Nano / Mega has its own 46 widgets and 143 icons: see [lite.md](lite.md).
+The lite edition for Uno / Nano / Mega has its own 48 widgets and 143 icons: see [lite.md](lite.md).

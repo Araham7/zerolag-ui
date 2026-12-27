@@ -3,6 +3,7 @@
 #include "screens.h"
 #include "screens2.h"
 #include "screens3.h"
+#include "screens4.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -132,6 +133,16 @@ int main(int argc, char **argv)
 	zll_show(&s_big); SHOT("19-big-icons");
 	CHECK(big[2].w == 48 && big[2].h == 48, "16x16 icon at scale 3 is 48x48");
 	zll_show(&s_home); SHOT("20-icon-menu");
+	make_screens4();
+	zll_show(&s_tiles);
+	zll_key(ZLL_KEY_RIGHT); zll_key(ZLL_KEY_OK);
+	CHECK((ti[1].flags & ZLL_CHECKED) && ti_events == 1, "tile: OK turns it on");
+	zll_key(ZLL_KEY_OK); CHECK(!(ti[1].flags & ZLL_CHECKED), "tile: OK turns it off");
+	zll_key(ZLL_KEY_OK); zll_key(ZLL_KEY_DOWN); zll_key(ZLL_KEY_DOWN);
+	CHECK(zll_focused() == &ib, "focus on the icon bar");
+	zll_key(ZLL_KEY_RIGHT); CHECK(ib.val == 1, "icon bar: RIGHT");
+	zll_key(ZLL_KEY_LEFT); zll_key(ZLL_KEY_LEFT); CHECK(ib.val == 3, "icon bar wraps");
+	SHOT("21-tiles");
 	printf("zll_obj is %zu bytes here (22 on AVR)\n", sizeof(zll_obj));
 	printf("lite-gallery: %s\n", fails ? "FAIL" : "PASS");
 	return fails;
