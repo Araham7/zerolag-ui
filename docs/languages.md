@@ -64,10 +64,11 @@ English and basic Latin are in the normal fonts (`zl_ui_font_12` ... `zl_ui_font
 `tools/make-fonts.sh` makes every font in `src/fonts/` again from the Noto and DejaVu `.ttf` files. Make one yourself from any `.ttf` / `.otf` font (needs Python with `fonttools` and `freetype-py`, only on your PC):
 
 ```sh
-tools/make-script-font.py NotoSansDevanagari-Regular.ttf 24 zl_ui_font_deva_24 deva > src/fonts/script_deva_24.c
+tools/make-script-font.py NotoSansDevanagari-Regular.ttf deva deva 24          # adds src/fonts/script_deva_24.c
+tools/make-script-font.py NotoSansCJK-Regular.ttc#2 hans hans 16               # font 2 of a collection
 ```
 
-The tool writes the glyph pictures (4-bit, antialiased) and the font's own shaping rules (OpenType GSUB, GPOS and GDEF) into zerolag-ui's own compact table format. The shaper in `src/zl_ui_shape.c` reads those tables at run time. A font for a script that the list above does not have works when its rules use the same OpenType steps (simple scripts like Greek, Cyrillic or Hebrew always do).
+Arguments: the font file, the script (`deva beng guru gujr orya taml telu knda mlym arab hebr thai ethi latn hans jpan kore`), a name, and one or more pixel sizes; `--out DIR` writes somewhere else than `src/fonts`, `--text FILE` keeps only the text of your app (below). The tool writes the glyph pictures (4-bit, antialiased, packed) and the font's own shaping rules (OpenType GSUB, GPOS and GDEF) into zerolag-ui's own compact table format. The shaper in `src/zl_ui_shape.c` reads those tables at run time. A font for a script that the list above does not have works when its rules use the same OpenType steps (simple scripts like Greek, Cyrillic or Hebrew always do).
 
 ## How it works
 
@@ -116,19 +117,39 @@ Speed on a PC (x86, -O2), whole 480x800 screen with the text pages above: Hindi 
 
 ## Flash size
 
-Each script font holds every glyph form its rules can make, so it is bigger than a Latin font. Sizes of the table data (about the same on any CPU):
+A script font has two parts: `script_deva.c` holds its code points and shaping rules, and is **shared by all sizes**; `script_deva_16.c` holds the 16 px glyph pictures, **packed** (runs of empty and full pixels are stored as one byte, which saves 15 to 30 %). The drawing code unpacks one glyph row at a time, so it needs no extra RAM. Sizes of the data (x86 -Os; about the same on any CPU):
 
 | Part | Flash |
 |---|---|
 | Shaper + bidi + Unicode tables (`zl_ui_shape.c`, `zl_ui_unidata.c`) | about 32 KB |
-| Hindi 14 / 16 / 20 / 28 px | 120 / 130 / 164 / 244 KB |
-| Bangla 16 / 20 px | 78 / 105 KB |
-| Urdu/Arabic 16 / 20 / 28 px | 93 / 116 / 180 KB |
-| Urdu Nastaliq 20 px | 514 KB (its rules alone are about 400 KB) |
-| Thai, Hebrew 16 px | 11, 12 KB |
-| All 25 fonts (`zl_ui_font_add_world()`) | about 2.5 MB |
+| Hindi: rules + 14 / 16 / 20 / 28 px | 63 KB + 48 / 58 / 84 / 129 KB |
+| Bangla: rules + 14 / 16 / 20 / 28 px | 22 KB + 40 / 48 / 69 / 108 KB |
+| Urdu/Arabic Naskh: rules + 14 / 16 / 20 / 28 px | 31 KB + 46 / 52 / 67 / 103 KB |
+| Urdu Nastaliq: rules + 20 px | 399 KB + 74 KB |
+| Thai, Hebrew 16 px with rules | 11, 11 KB |
+| All fonts (`zl_ui_font_add_world()` and Nastaliq) | about 2.3 MB |
 
-So on an ESP32 or STM32 with 1 MB or more flash, add the one or two scripts your product needs. On a phone, a Raspberry Pi or ZeroLag OS, add them all. The lite edition for Arduino Uno does not have this (2 KB RAM).
+### A font with only your app's text (the big saving)
+
+A product shows a known set of words. Give the font tool your source file (or any text file) and it keeps only what that text needs:
+
+```sh
+tools/make-script-font.py NotoSansDevanagari-Regular.ttf deva app_deva 16 20 --text src/screens.c
+```
+
+It shapes every string of the file (and each word alone, because a label may wrap at any space) with zerolag-ui's own shaper on the whole font, notes **every glyph the rules use on the way**, and keeps only those glyphs and the rules between them. Then it shapes the same text again with the new font and **checks that the result is exactly the same**; if not, it stops with an error instead of writing a wrong font. Use the new font like any other: `zl_ui_font_add(&zl_ui_font_app_deva_16);`.
+
+With the strings of `demos/languages.c` (5 pages of text):
+
+| Font | Whole font | Only the app's text |
+|---|---|---|
+| Hindi, rules + 14, 16, 20, 28 px | 382 KB | **39 KB** |
+| Bangla, rules + 16, 20 px | 139 KB | **16 KB** |
+| Urdu Nastaliq, rules + 20 px | 473 KB | **97 KB** |
+
+A character that is not in the text then shows as missing, so make the font again when the text changes (a line in your build can do it).
+
+So on an ESP32 or STM32: use `--text` fonts for the product, or add only the one or two whole scripts that the product needs. On a phone, a Raspberry Pi or ZeroLag OS, add them all. The lite edition for Arduino Uno does not have this (2 KB RAM).
 
 ## What does not work yet
 

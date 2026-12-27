@@ -69,7 +69,7 @@ How it is fast:
 - **Every call is one quad** (two triangles), already cut to the clip box, so the GPU only shades pixels that can change.
 - **One shader for everything.** The fragment shader has the same signed distance math as the CPU renderer for rounded boxes, borders, shadows, arcs (with round ends) and lines, so both renderers give the same picture.
 - **Batching.** Quads are collected and sent with one `glDrawArrays`. A normal page is **one draw call** per frame (the chart page is 4). The batch is only cut when an image texture changes.
-- **Glyph atlas.** Each glyph is put into one 2048x2048 alpha texture the first time it is drawn, then reused.
+- **Glyph atlas.** Each glyph is put into one 2048x2048 alpha texture the first time it is drawn, then reused. Script fonts (Hindi, Urdu...) store packed glyphs; `zl_ui_glyph_alpha(font, glyph, out)` gives any glyph as 8-bit alpha, so your own GPU code never has to read the font format. `make test-gpu` also draws the 5 language pages and compares them with the CPU.
 - **Single pixels** (`zl_ui_draw_px`, used by the color wheel and the area chart) are collected on the CPU and sent as one texture, instead of one quad per pixel. This cut the chart page from 80,558 quads to 137.
 - **Partial redraw still works**: the frame lives in an FBO texture, only dirty areas are drawn again, and `zl_ui_gles2_present()` shows it.
 

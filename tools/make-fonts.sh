@@ -8,9 +8,8 @@ NOTO=${NOTO:-/usr/share/fonts/truetype/noto}
 DEJAVU=${DEJAVU:-/usr/share/fonts/truetype/dejavu}
 OUT=${OUT:-src/fonts}
 T=tools/make-script-font.py
-mk() { # ttf script name px...
-	ttf=$1; sc=$2; nm=$3; shift 3
-	for px in "$@"; do python3 $T "$ttf" $px zl_ui_font_${nm}_$px $sc > $OUT/script_${nm}_$px.c; done
+mk() { # font script name px...
+	python3 $T "$@" --out $OUT
 }
 mk $NOTO/NotoSansDevanagari-Regular.ttf deva deva 14 16 20 28
 mk $NOTO/NotoSansBengali-Regular.ttf    beng beng 14 16 20 28

@@ -113,7 +113,7 @@ If your chip has one, set `disp.gpu` before `zl_ui_init()`: `zl_ui_dma2d_gpu()` 
 
 ## 8. Other languages (optional)
 
-Add the script fonts your product needs, once, after `zl_ui_init()`: `zl_ui_font_add(&zl_ui_font_deva_16);` (Hindi), `zl_ui_font_add(&zl_ui_font_arab_16);` (Urdu)... Each font is its own `.c` file, so the linker keeps only the fonts you add. Plan the flash: about 32 KB for the shaper, plus 80 to 250 KB per script font and size (table in [languages.md](languages.md#flash-size)). Put the fonts in flash, not RAM: they are `const`. Nothing in your port changes.
+Add the script fonts your product needs, once, after `zl_ui_init()`: `zl_ui_font_add(&zl_ui_font_deva_16);` (Hindi), `zl_ui_font_add(&zl_ui_font_arab_16);` (Urdu)... Each font is its own `.c` file, so the linker keeps only the fonts you add. Plan the flash: about 32 KB for the shaper, the script's rules once (20 to 60 KB, Nastaliq 400 KB) and 40 to 130 KB per size. Much less with a font made from your app's own text (`--text`, a Hindi screen set in about 15 KB, see [languages.md](languages.md#flash-size)). Put the fonts in flash, not RAM: they are `const`. Nothing in your port changes.
 
 ## Checklist when the screen stays black or looks wrong
 

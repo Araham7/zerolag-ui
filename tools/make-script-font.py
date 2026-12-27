@@ -4,8 +4,13 @@ from a TTF/OTF font: 4-bit glyph bitmaps plus the font's own shaping rules (Open
 GPOS and GDEF), written in zerolag-ui's own compact table format. zerolag-ui's shaper
 (src/zl_ui_shape.c) reads those tables at run time, so the C code needs no font library.
 
-Use: make-script-font.py FONT.ttf PX NAME SCRIPT > NAME.c
-     SCRIPT: deva beng gujr guru orya taml telu knda mlym arab hebr thai latn
+Use: make-script-font.py FONT SCRIPT NAME PX [PX ...] [--text FILE] [--out DIR]
+     FONT: a .ttf/.otf file, or FILE.ttc#N for font N of a collection
+     SCRIPT: deva beng gujr guru orya taml telu knda mlym arab hebr thai ethi latn hans jpan kore
+     Writes DIR/script_NAME.c (code points and shaping rules, shared by all sizes) and
+     DIR/script_NAME_PX.c for each size (glyph pictures, packed). DIR: src/fonts.
+     --text FILE: keep only the characters that FILE uses (and the shaped forms they need),
+     so a product's font holds just the text of its screens.
 Needs: pip install fonttools freetype-py   (only to make fonts, never at run time)
 
 The glyph shapes and the rules come from the font and keep its license (written at the top
@@ -14,9 +19,17 @@ of the C file). Everything else (this tool, the table format) is zerolag-ui's ow
 import io, sys
 from fontTools.ttLib import TTFont
 from fontTools import subset
-import freetype
+import freetype, os
 
-path, px, name, script = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
+args = sys.argv[1:]
+text_file = out_dir = None
+if "--text" in args: i = args.index("--text"); text_file = args[i + 1]; del args[i:i + 2]
+if "--out" in args: i = args.index("--out"); out_dir = args[i + 1]; del args[i:i + 2]
+out_dir = out_dir or "src/fonts"
+path, script, name = args[0], args[1], args[2]
+sizes = [int(x) for x in args[3:]]
+font_no = 0
+if "#" in path: path, font_no = path.rsplit("#", 1); font_no = int(font_no)
 
 # script: (OpenType script tags to try, code point ranges, zerolag-ui script id)
 INDIC_F = ["locl", "ccmp", "nukt", "akhn", "rphf", "rkrf", "pref", "blwf", "abvf", "half", "pstf", "vatu", "cjct",
@@ -40,28 +53,91 @@ SCRIPTS = {
     "hebr": (["hebr"], [(0x0590, 0x05FF), (0xFB1D, 0xFB4F)], 21, SIMPLE_F),
     "thai": (["thai"], [(0x0E00, 0x0E7F)], 22, SIMPLE_F),
     "ethi": (["ethi"], [(0x1200, 0x139F), (0x2D80, 0x2DDF), (0xAB00, 0xAB2F)], 23, ["ccmp", "liga", "mark", "mkmk"]),
+    # CJK: no shaping rules (None); common characters of GB 2312, JIS X 0208 and KS X 1001 level 1
+    "hans": (["hani", "DFLT"], "gb2312", 0, None),
+    "jpan": (["kana", "hani", "DFLT"], "euc_jp", 0, None),
+    "kore": (["hang", "DFLT"], "euc_kr", 0, None),
     "latn": (["latn", "cyrl", "grek", "DFLT"], [(0x0100, 0x024F), (0x0250, 0x02AF), (0x0370, 0x03FF), (0x0400, 0x052F),
              (0x0530, 0x058F), (0x10A0, 0x10FF), (0x1E00, 0x1EFF), (0x1F00, 0x1FFF), (0x2000, 0x206F), (0x20A0, 0x20CF)], 0, []),
 }
 tags, ranges, sid, feats = SCRIPTS[script]
+simple = feats is None          # no shaping rules: a plain font (CJK)
 
-src = TTFont(path)
+def legacy_set(enc):
+    """Characters of a legacy East Asian character set, level 1 (common ones), plus punctuation."""
+    rows = {"gb2312": range(1, 56), "euc_jp": range(1, 48), "euc_kr": range(1, 41)}[enc]
+    out = set()
+    for r in rows:
+        for c in range(0xA1, 0xFF):
+            try: out.update(ord(ch) for ch in bytes([r + 0xA0, c]).decode(enc))
+            except UnicodeDecodeError: pass
+    out.update(range(0x3000, 0x3040)); out.update(range(0xFF01, 0xFF5F))
+    if enc == "euc_jp": out.update(range(0x3040, 0x3100))
+    if enc == "euc_kr": out.update(range(0x3131, 0x318F))
+    return {c for c in out if c >= 0x2E80 or 0x3000 <= c}
+
+src = TTFont(path, fontNumber=font_no)
 cmap = src.getBestCmap()
-cps = sorted(cp for lo, hi in ranges for cp in range(lo, hi + 1) if cp in cmap)
-cps += [cp for cp in COMMON if cp in cmap and cp not in cps]
+want = legacy_set(ranges) if isinstance(ranges, str) else {cp for lo, hi in ranges for cp in range(lo, hi + 1)}
+def text_lines(fn):
+    """The app's text: string literals of a C file, or the lines of any other file; every
+    line also word by word, because a label may wrap at any space."""
+    t = open(fn, encoding="utf-8").read()
+    if fn.endswith((".c", ".h", ".cpp", ".ino")):
+        import re
+        lines = [m.replace("\\n", "\n").replace("\\t", " ").replace('\\"', '"').replace("\\\\", "\\")
+                 for m in re.findall(r'"((?:[^"\\\n]|\\.)*)"', t)]
+        lines = [x for y in lines for x in y.split("\n")]
+    else:
+        lines = t.split("\n")
+    out = []
+    for x in lines:
+        if x.strip(): out.append(x); out += [w for w in x.split(" ") if w and w != x]
+    return out
+if text_file:
+    used = {ord(ch) for ch in open(text_file, encoding="utf-8").read()}
+    want &= used
+cps = sorted(cp for cp in want if cp in cmap)
+if not simple: cps += [cp for cp in COMMON if cp in cmap and cp not in cps]
 cps = sorted(set(cps))
+if not cps: raise SystemExit(f"{name}: the font has none of the characters asked for")
 
 # Keep only these code points and the glyphs the shaping rules can reach (fontTools does the closure).
 opt = subset.Options()
-opt.layout_features = feats
+opt.layout_features = feats or []
 opt.layout_scripts = tags
 opt.name_IDs = []
 opt.notdef_outline = False
 opt.glyph_names = True
 opt.hinting = True
 opt.drop_tables += ["FFTM"]
+# --text: shape the app's text with zerolag-ui's own shaper on the whole font first, note
+# every glyph it uses on the way, and keep only those (and the rules between them).
+import subprocess, tempfile, json
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+def tracer(tmp, font_c_dir, sym):
+    exe = f"{tmp}/trace_{sym}"
+    srcs = [f"{ROOT}/src/{x}" for x in os.listdir(f"{ROOT}/src") if x.endswith(".c") and x != "zl_ui_world.c"]
+    srcs += [f"{ROOT}/src/fonts/{x}" for x in os.listdir(f"{ROOT}/src/fonts") if x.startswith("font_") and x.endswith(".c")]
+    srcs += [f"{font_c_dir}/{x}" for x in os.listdir(font_c_dir) if x.endswith(".c")]
+    subprocess.run([os.environ.get("CC", "cc"), "-std=c99", "-O1", "-w", "-DZL_UI_SHAPE_TRACE", f"-DFONT={sym}", f"-I{ROOT}/src",
+                    f"{HERE}/shape-trace.c", *srcs, "-o", exe, "-lm"], check=True)
+    return exe
+keep = None
+if text_file and not simple and not os.environ.get("ZL_TRACE_INNER"):
+    tmp = tempfile.mkdtemp()
+    os.makedirs(f"{tmp}/full")
+    env = dict(os.environ, ZL_TRACE_INNER="1", ZL_GLYPH_NAMES=f"{tmp}/full.json")
+    subprocess.run([sys.executable, __file__, path + (f"#{font_no}" if font_no else ""), script, "zzfull", str(sizes[0] if sizes else 16),
+                    "--text", text_file, "--out", f"{tmp}/full"], env=env, check=True, stderr=subprocess.DEVNULL)
+    full_names = json.load(open(f"{tmp}/full.json"))
+    exe = tracer(tmp, f"{tmp}/full", f"zl_ui_font_zzfull_{sizes[0] if sizes else 16}")
+    lines = "\n".join(text_lines(text_file)) + "\n"
+    ids = subprocess.run([exe], input=lines, capture_output=True, text=True, check=True).stdout.split()
+    keep = sorted({full_names[int(x)] for x in ids if int(x) < len(full_names)})
+    opt.layout_closure = False
 ss = subset.Subsetter(opt)
-ss.populate(unicodes=cps)
+ss.populate(unicodes=cps, glyphs=keep or [])
 ss.subset(src)
 font = src
 buf = io.BytesIO(); font.save(buf); data = buf.getvalue()
@@ -86,29 +162,49 @@ for g in order:
         local_of[g] = len(glist); glist.append(g)
 L = lambda g: local_of[g]
 
-# ---------------------------------------------------------------- bitmaps (FreeType, light hinting)
+# ---------------------------------------------------------------- bitmaps (FreeType, light hinting), packed
+def rle(px_list):
+    """Pack 4-bit pixels: 0x00-0x3F runs of 0, 0x40-0x7F runs of 15, 0x80-0xFF literals (see zl_ui.h)."""
+    out, i, n = [], 0, len(px_list)
+    lit = []
+    def flush():
+        while lit:
+            k = lit[:128]; del lit[:128]
+            out.append(0x80 | (len(k) - 1))
+            if len(k) % 2: k = k + [0]
+            out.extend(k[j] << 4 | k[j + 1] for j in range(0, len(k), 2))
+    while i < n:
+        v = px_list[i]
+        j = i
+        while j < n and px_list[j] == v and j - i < 64: j += 1
+        if v in (0, 15) and (j - i >= 3 or (j - i >= 1 and not lit)):
+            flush(); out.append((0x40 if v else 0) | (j - i - 1)); i = j
+        else:
+            lit.append(v); i += 1
+    flush()
+    return out
+
 face = freetype.Face(io.BytesIO(data))
-face.set_pixel_sizes(0, px)
-asc = face.size.ascender / 64.0
-desc = -face.size.descender / 64.0
-base = int(round(asc)); line_h = int(round(asc + desc))
 hmtx = font["hmtx"].metrics
-bmp, gls = [], []
-for g in glist:
-    face.load_glyph(gid[g], freetype.FT_LOAD_RENDER | freetype.FT_LOAD_TARGET_LIGHT)
-    s = face.glyph
-    b = s.bitmap
-    w, h = b.width, b.rows
-    ofs = len(bmp)
-    for y in range(h):
-        row = [(b.buffer[y * b.pitch + x] + 8) // 17 for x in range(w)]
-        if w % 2: row.append(0)
-        for x in range(0, len(row), 2):
-            bmp.append(row[x] << 4 | row[x + 1])
-    adv = int(round(hmtx[g][0] * px / upem))
-    gx, gy = s.bitmap_left, base - s.bitmap_top
-    assert 0 <= adv < 256 and w < 256 and h < 256 and -128 <= gx < 128 and -128 <= gy < 128, (g, adv, w, h, gx, gy)
-    gls.append((ofs, adv, w, h, gx, gy))
+def render(px):
+    face.set_pixel_sizes(0, px)
+    asc = face.size.ascender / 64.0
+    desc = -face.size.descender / 64.0
+    base = int(round(asc)); line_h = int(round(asc + desc))
+    bmp, gls = [], []
+    for g in glist:
+        face.load_glyph(gid[g], freetype.FT_LOAD_RENDER | freetype.FT_LOAD_TARGET_LIGHT)
+        sl = face.glyph
+        bm = sl.bitmap
+        w, h = bm.width, bm.rows
+        pix = [(bm.buffer[y * bm.pitch + x] + 8) // 17 for y in range(h) for x in range(w)]
+        ofs = len(bmp)
+        bmp.extend(rle(pix))
+        adv = int(round(hmtx[g][0] * px / upem))
+        gx, gy = sl.bitmap_left, base - sl.bitmap_top
+        assert 0 <= adv < 256 and w < 256 and h < 256 and -128 <= gx < 128 and -128 <= gy < 128, (g, adv, w, h, gx, gy)
+        gls.append((ofs, adv, w, h, gx, gy))
+    return line_h, base, bmp, gls
 
 # ---------------------------------------------------------------- tables, own format (see zl_ui_shape.c)
 D, SUB, LOOK = [], [], []
@@ -326,36 +422,72 @@ for tag, tb, lks in feat_list:
     emit([t >> 16, t & 0xFFFF, tb, len(lks)] + lks)
 off_canon = emit([x for p in canon for x in p])
 
-# ---------------------------------------------------------------- C file
+# ---------------------------------------------------------------- C files
 fam = font["name"].getDebugName(1) or path.split("/")[-1]
 LIC = ("Bitstream Vera license,\n * see src/fonts/LICENSE-DejaVu.txt. Credit: the DejaVu fonts." if "DejaVu" in fam else
        "SIL Open Font\n * License 1.1, see src/fonts/LICENSE-Noto-OFL.txt. Credit: the Noto project (Google).")
-o = [f"/* {name}: {fam} {px}px for script '{script}', {len(glist)} glyphs ({len(entries)} with a code point),",
-     f" * 4-bit alpha, with the font's shaping rules in zerolag-ui's own table format.",
-     f" * Made by tools/make-script-font.py from {path.split('/')[-1]}.",
+head = lambda what: [f"/* {what}",
+     f" * Made by tools/make-script-font.py from {path.split('/')[-1]}" + (f" (font {font_no})" if font_no else "") +
+     (f", only the characters of {text_file.split('/')[-1]}" if text_file else "") + ".",
      " * Glyph shapes and shaping rules come from that font and keep its license: " + LIC + " */",
-     '#include "zl_ui.h"', "",
-     f"static const uint32_t cp[{len(entries)}] = {{"]
-for i in range(0, len(entries), 12): o.append("\t" + ", ".join(f"0x{c:04X}" for c, _ in entries[i:i + 12]) + ",")
+     '#include "zl_ui.h"', ""]
+def nums(arr, per, fmt=str):
+    return ["\t" + ",".join(fmt(x) for x in arr[i:i + per]) + "," for i in range(0, len(arr), per)] or ["\t0,"]
+P = f"zl_ui_otl_{name}"
+o = head(f"{name}: {fam} for script '{script}': {len(entries)} code points, {len(glist)} glyphs" +
+         ("" if simple else ", and the font's shaping rules in zerolag-ui's own table format (shared by all sizes)."))
+o.append(f"const uint32_t {P}_cp[{len(entries)}] = {{")
+o += nums([c for c, _ in entries], 12, lambda c: f"0x{c:04X}")
 o.append("};")
-o.append(f"static const zl_ui_glyph gl[{len(gls)}] = {{")
-for g in gls: o.append("\t{ %d, %d, %d, %d, %d, %d }," % g)
-o.append("};")
-o.append(f"static const uint8_t bmp[{max(1, len(bmp))}] = {{")
-for i in range(0, len(bmp), 24): o.append("\t" + ",".join(str(x) for x in bmp[i:i + 24]) + ",")
-if not bmp: o.append("\t0,")
-o.append("};")
-o.append(f"static const uint16_t d[{len(D)}] = {{")
-for i in range(0, len(D), 20): o.append("\t" + ",".join(str(x) for x in D[i:i + 20]) + ",")
-o.append("};")
-o.append(f"static const uint32_t sub[{max(1, len(SUB))}] = {{ " + ", ".join(str(x) for x in SUB or [0]) + " };")
-o.append(f"static const uint32_t look[{max(1, len(LOOK))}] = {{ " + ", ".join(str(x) for x in LOOK or [0]) + " };")
-o.append(f"static const zl_ui_otl otl = {{ d, sub, look, {off_cls}, {off_adv}, {off_feat}, {off_ms}, {off_canon},")
-o.append(f"\t{len(gls)}, {upem}, {len(LOOK)}, {len(feat_list)}, {len(ms)}, {len(canon)}, {ms_first}, {sid}, {px} }};")
-o.append(f"const zl_ui_font {name} = {{ {line_h}, {base}, 4, {len(entries)}, cp, gl, bmp, NULL, &otl, {px} }};")
-print("\n".join(o))
-import os, json
+if not simple:
+    o.append(f"const uint16_t {P}_d[{len(D)}] = {{"); o += nums(D, 20); o.append("};")
+    o.append(f"const uint32_t {P}_sub[{max(1, len(SUB))}] = {{"); o += nums(SUB or [0], 16); o.append("};")
+    o.append(f"const uint32_t {P}_look[{max(1, len(LOOK))}] = {{"); o += nums(LOOK or [0], 16); o.append("};")
+os.makedirs(out_dir, exist_ok=True)
+open(f"{out_dir}/script_{name}.c", "w").write("\n".join(o) + "\n")
+print(f"{name}: {len(entries)} code points, {len(glist)} glyphs, tables {len(D) * 2} B, {len(LOOK)} lookups, "
+      f"{len(feat_list)} features", file=sys.stderr)
+for px in sizes:
+    line_h, base, bmp, gls = render(px)
+    raw = sum(h * ((w + 1) // 2) for _, _, w, h, _, _ in gls)
+    o = head(f"zl_ui_font_{name}_{px}: {fam} {px} px, {len(gls)} glyphs, 4-bit alpha packed ({len(bmp)} B, {raw} B unpacked).")
+    o.append(f"extern const uint32_t {P}_cp[];")
+    if not simple: o.append(f"extern const uint16_t {P}_d[];\nextern const uint32_t {P}_sub[], {P}_look[];")
+    o.append(f"static const zl_ui_glyph gl[{len(gls)}] = {{")
+    o += ["\t{ %d, %d, %d, %d, %d, %d }," % g for g in gls]
+    o.append("};")
+    o.append(f"static const uint8_t bmp[{max(1, len(bmp))}] = {{"); o += nums(bmp, 32); o.append("};")
+    if simple:
+        o.append(f"const zl_ui_font zl_ui_font_{name}_{px} = {{ {line_h}, {base}, 4 | ZL_UI_FONT_RLE, {len(entries)}, {P}_cp, gl, bmp, NULL, NULL, {px} }};")
+    else:
+        o.append(f"static const zl_ui_otl otl = {{ {P}_d, {P}_sub, {P}_look, {off_cls}, {off_adv}, {off_feat}, {off_ms}, {off_canon},")
+        o.append(f"\t{len(gls)}, {upem}, {len(LOOK)}, {len(feat_list)}, {len(ms)}, {len(canon)}, {ms_first}, {sid}, {px} }};")
+        o.append(f"const zl_ui_font zl_ui_font_{name}_{px} = {{ {line_h}, {base}, 4 | ZL_UI_FONT_RLE, {len(entries)}, {P}_cp, gl, bmp, NULL, &otl, {px} }};")
+    open(f"{out_dir}/script_{name}_{px}.c", "w").write("\n".join(o) + "\n")
+    print(f"zl_ui_font_{name}_{px}: line {line_h} base {base}, pictures {len(bmp)} B packed ({raw} B unpacked)", file=sys.stderr)
 if os.environ.get("ZL_GLYPH_NAMES"):
     json.dump(glist, open(os.environ["ZL_GLYPH_NAMES"], "w"))
-print(f"{name}: {len(gls)} glyphs, bitmaps {len(bmp)} B, tables {len(D) * 2} B, {len(LOOK)} lookups, "
-      f"{len(feat_list)} features, line {line_h} base {base}", file=sys.stderr)
+if keep is not None:
+    # check: the cut-down font must shape the app's text exactly like the whole font
+    px0 = sizes[0] if sizes else 16
+    if not sizes:
+        raise SystemExit("--text needs at least one size")
+    def dump(exe):
+        return subprocess.run([exe, "dump"], input=lines, capture_output=True, text=True, check=True).stdout.split("\n")
+    a = dump(exe)
+    os.makedirs(f"{tmp}/new", exist_ok=True)
+    import shutil
+    for fn in (f"script_{name}.c", f"script_{name}_{px0}.c"): shutil.copy(f"{out_dir}/{fn}", f"{tmp}/new/{fn}")
+    b = dump(tracer(tmp, f"{tmp}/new", f"zl_ui_font_{name}_{px0}"))
+    def names(line, nl):
+        it = line.split()
+        return (it[0], [(nl[int(g)], x, y) for g, x, y in (v.split(":") for v in it[1:])]) if it else None
+    bad = [ln for ln, x, y in zip(lines.split("\n"), a, b) if names(x, full_names) != names(y, glist)]
+    if bad and os.environ.get("ZL_TRACE_DEBUG"):
+        for ln, x, y in zip(lines.split("\n"), a, b):
+            if names(x, full_names) != names(y, glist): print(ln, names(x, full_names), names(y, glist), sep="\n", file=sys.stderr); break
+    if bad:
+        print(f"{name}: the cut-down font shapes {len(bad)} lines differently, for example: {bad[0]!r}. "
+              "Make it again without --text, or report this.", file=sys.stderr)
+        sys.exit(1)
+    print(f"{name}: checked, {len(lines.split(chr(10))) - 1} text lines shape the same as with the whole font", file=sys.stderr)

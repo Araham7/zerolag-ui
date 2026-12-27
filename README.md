@@ -125,7 +125,7 @@ Drivers in `src/drivers/` (written from the datasheets): displays **ILI9341, ST7
 | Core + all 60 widgets + drivers | about 49 KB |
 | Each font: 12 / 14 / 16 / 20 / 28 / 40 px | 12 / 15 / 17 / 25 / 25 / 49 KB |
 | Shaper + bidi + Unicode tables (only if you add a script font) | about 32 KB |
-| Script fonts: Hindi 16 px / Bangla 16 px / Urdu 16 px | 130 / 78 / 93 KB ([all sizes](docs/languages.md#flash-size)) |
+| Script fonts (rules + 16 px): Hindi / Bangla / Urdu | 121 / 70 / 83 KB; made from your app's text only: Hindi 4 sizes 39 KB ([details](docs/languages.md#flash-size)) |
 | Whole STM32 firmware (`ports/stm32-hal`) with the 14 and 16 px fonts | 52 KB flash, 45 KB RAM (24 KB pool + two 9.6 KB buffers) |
 
 Turn off fonts you do not use in `src/zl_ui_conf.h` (`ZL_UI_FONT_40 0`, ...).
