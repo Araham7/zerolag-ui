@@ -1,0 +1,869 @@
+/* zl_ui_core.c: objects, layout, partial redraw, input, scrolling, focus, timers and
+ * animations. One display; everything lives in static state or the pool. */
+#include "zl_ui_int.h"
+
+#include <stdarg.h>
+
+zl_ui_state zl_ui_g;
+
+/* ================================================================== objects */
+
+static void obj_style(zl_ui_obj *o) { zl_ui_base_style(o); }
+const zl_ui_class zl_ui_obj_class = { .name = "obj", .size = sizeof(zl_ui_obj), .style = obj_style };
+
+void zl_ui_base_style(zl_ui_obj *o)
+{
+	const zl_ui_theme *t = &G.theme;
+	zl_ui_style *s = &o->st;
+	memset(s, 0, sizeof *s);
+	s->bg = t->surface; s->bg2 = t->surface2; s->border = t->border; s->text = t->text;
+	s->accent = t->primary; s->font = t->normal; s->opa = 255; s->gap = t->gap; s->pad_v = 255;
+}
+
+void zl_ui_apply_style(zl_ui_obj *o)
+{
+	zl_ui_base_style(o);
+	if (o->cls->style) o->cls->style(o);
+}
+
+zl_ui_obj *zl_ui_obj_make(const zl_ui_class *c, zl_ui_obj *parent)
+{
+	zl_ui_obj *o = zl_ui_alloc(c->size);
+	if (!o) return NULL;
+	o->cls = c;
+	o->w = o->h = ZL_UI_CONTENT;
+	o->parent = parent;
+	if (parent) {                                   /* append as last child (drawn on top) */
+		zl_ui_obj **pp = &parent->child;
+		while (*pp) pp = &(*pp)->next;
+		*pp = o;
+	}
+	zl_ui_apply_style(o);
+	if (c->init) c->init(o);
+	G.layout_dirty = true;
+	return o;
+}
+
+zl_ui_obj *zl_ui_obj_create(zl_ui_obj *parent) { return zl_ui_obj_make(&zl_ui_obj_class, zl_ui_or_screen(parent)); }
+
+static bool in_tree(const zl_ui_obj *root, const zl_ui_obj *o)
+{
+	for (; o; o = o->parent) if (o == root) return true;
+	return false;
+}
+
+static void forget(zl_ui_obj *o)
+{
+	if (in_tree(o, G.press)) G.press = NULL;
+	if (in_tree(o, G.scroll)) { G.scroll = NULL; G.scrolling = false; }
+	if (in_tree(o, G.focus)) G.focus = NULL;
+}
+
+static void del_rec(zl_ui_obj *o)
+{
+	zl_ui_obj *c = o->child;
+	while (c) { zl_ui_obj *n = c->next; del_rec(c); c = n; }
+	zl_ui_anim_stop(o, NULL);
+	zl_ui_send(o, ZL_UI_EV_DELETE, 0);
+	if (o->cls->destroy) o->cls->destroy(o);
+	zl_ui_free(o);
+}
+
+static int event_depth;
+static zl_ui_obj *del_later[16];
+static int ndel;
+
+void zl_ui_obj_del(zl_ui_obj *o)
+{
+	if (!o || o == G.scr || o == G.top) return;
+	if (event_depth && ndel < 16) {                 /* inside an event: delete after it */
+		for (int i = 0; i < ndel; i++) if (del_later[i] == o) return;
+		o->flags |= ZL_UI_HIDDEN;
+		zl_ui_invalidate(o);
+		del_later[ndel++] = o;
+		return;
+	}
+	zl_ui_invalidate(o);
+	forget(o);
+	if (o->parent) {
+		zl_ui_obj **pp = &o->parent->child;
+		while (*pp && *pp != o) pp = &(*pp)->next;
+		if (*pp) *pp = o->next;
+	}
+	del_rec(o);
+	G.layout_dirty = true;
+}
+
+static void flush_deletes(void)
+{
+	while (ndel && !event_depth) { zl_ui_obj *o = del_later[--ndel]; zl_ui_obj_del(o); }
+}
+
+void zl_ui_obj_clean(zl_ui_obj *o)
+{
+	while (o->child) zl_ui_obj_del(o->child);
+	o->scroll_x = o->scroll_y = 0;
+}
+
+void zl_ui_move_to_front(zl_ui_obj *o)
+{
+	zl_ui_obj *p = o->parent;
+	if (!p) return;
+	zl_ui_obj **pp = &p->child;
+	while (*pp && *pp != o) pp = &(*pp)->next;
+	if (!*pp) return;
+	*pp = o->next; o->next = NULL;
+	pp = &p->child;
+	while (*pp) pp = &(*pp)->next;
+	*pp = o;
+	zl_ui_invalidate(o);
+}
+
+#define CHANGED() do { G.layout_dirty = true; zl_ui_invalidate(o); } while (0)
+void zl_ui_set_pos(zl_ui_obj *o, zl_coord x, zl_coord y) { o->x = x; o->y = y; CHANGED(); }
+void zl_ui_set_size(zl_ui_obj *o, zl_coord w, zl_coord h) { o->w = w; o->h = h; CHANGED(); }
+void zl_ui_set_at(zl_ui_obj *o, uint8_t at, zl_coord dx, zl_coord dy) { o->at = at; o->x = dx; o->y = dy; CHANGED(); }
+void zl_ui_set_layout(zl_ui_obj *o, uint8_t l, uint8_t place, uint8_t cross, bool wrap)
+{ o->layout = l; o->place = place; o->cross = cross; o->wrap = wrap; CHANGED(); }
+void zl_ui_set_grow(zl_ui_obj *o, uint8_t g) { o->grow = g; CHANGED(); }
+void zl_ui_set_flag(zl_ui_obj *o, uint16_t f, bool on)
+{
+	uint16_t old = o->flags;
+	o->flags = on ? (uint16_t)(o->flags | f) : (uint16_t)(o->flags & ~f);
+	if (old != o->flags) { if (f & ZL_UI_HIDDEN) { G.layout_dirty = true; forget(o); } zl_ui_invalidate(o); }
+}
+bool zl_ui_has_flag(const zl_ui_obj *o, uint16_t f) { return (o->flags & f) != 0; }
+void zl_ui_set_hidden(zl_ui_obj *o, bool h) { if (!h) { o->flags &= ~ZL_UI_HIDDEN; G.layout_dirty = true; } zl_ui_set_flag(o, ZL_UI_HIDDEN, h); }
+void zl_ui_set_cb(zl_ui_obj *o, zl_ui_cb cb, void *user) { o->cb = cb; o->user = user; }
+zl_coord zl_ui_width(const zl_ui_obj *o) { return (zl_coord)(o->a.x1 - o->a.x0); }
+zl_coord zl_ui_height(const zl_ui_obj *o) { return (zl_coord)(o->a.y1 - o->a.y0); }
+zl_ui_obj *zl_ui_child(const zl_ui_obj *o, int i)
+{
+	zl_ui_obj *c = o->child;
+	if (i < 0) i += zl_ui_child_count(o);
+	while (c && i-- > 0) c = c->next;
+	return c;
+}
+int zl_ui_child_count(const zl_ui_obj *o) { int n = 0; for (zl_ui_obj *c = o->child; c; c = c->next) n++; return n; }
+void zl_ui_relayout(void) { G.layout_dirty = true; }
+
+/* Style setters */
+#define RESTYLE() do { G.layout_dirty = true; zl_ui_invalidate(o); } while (0)
+void zl_ui_set_bg(zl_ui_obj *o, zl_color c, uint8_t opa) { o->st.bg = c; o->st.bg_opa = opa; o->st.grad = 0; zl_ui_invalidate(o); }
+void zl_ui_set_gradient(zl_ui_obj *o, zl_color c2) { o->st.bg2 = c2; o->st.grad = 1; zl_ui_invalidate(o); }
+void zl_ui_set_border(zl_ui_obj *o, zl_color c, uint8_t w) { o->st.border = c; o->st.border_w = w; zl_ui_invalidate(o); }
+void zl_ui_set_radius(zl_ui_obj *o, uint8_t r) { o->st.radius = r; zl_ui_invalidate(o); }
+void zl_ui_set_pad(zl_ui_obj *o, uint8_t pad, uint8_t gap) { o->st.pad = pad; o->st.gap = gap; RESTYLE(); }
+void zl_ui_set_pad_v(zl_ui_obj *o, uint8_t pv) { o->st.pad_v = pv; RESTYLE(); }
+void zl_ui_set_text_color(zl_ui_obj *o, zl_color c) { o->st.text = c; zl_ui_invalidate(o); }
+void zl_ui_set_font(zl_ui_obj *o, const zl_ui_font *f) { o->st.font = f; RESTYLE(); }
+void zl_ui_set_text_align(zl_ui_obj *o, uint8_t a) { o->st.text_align = a; zl_ui_invalidate(o); }
+void zl_ui_set_accent(zl_ui_obj *o, zl_color c) { o->st.accent = c; zl_ui_invalidate(o); }
+void zl_ui_set_opa(zl_ui_obj *o, uint8_t opa) { o->st.opa = opa; zl_ui_invalidate(o); }
+void zl_ui_set_shadow(zl_ui_obj *o, uint8_t s) { o->st.shadow = s; zl_ui_invalidate(o); }
+
+/* ================================================================== theme */
+
+static void restyle(zl_ui_obj *o)
+{
+	zl_ui_apply_style(o);
+	zl_ui_send(o, ZL_UI_EV_THEME, 0);
+	for (zl_ui_obj *c = o->child; c; c = c->next) restyle(c);
+}
+
+void zl_ui_set_theme(const zl_ui_theme *t)
+{
+	G.theme = *t;
+	if (G.scr) { restyle(G.scr); G.scr->st.bg = t->bg; G.scr->st.bg_opa = 255; }
+	if (G.top) restyle(G.top);
+	G.layout_dirty = true;
+	zl_ui_area all = { 0, 0, G.disp->w, G.disp->h };
+	zl_ui_invalidate_area(&all);
+}
+const zl_ui_theme *zl_ui_theme_get(void) { return &G.theme; }
+
+/* ================================================================== init, screens */
+
+static zl_ui_obj *make_screen(void)
+{
+	zl_ui_obj *s = zl_ui_obj_make(&zl_ui_obj_class, NULL);
+	if (!s) return NULL;
+	s->w = G.disp->w; s->h = G.disp->h;
+	s->a = (zl_ui_area){ 0, 0, G.disp->w, G.disp->h };
+	s->st.bg = G.theme.bg; s->st.bg_opa = 255;
+	return s;
+}
+
+static void anims_timers_reset(void);
+
+int zl_ui_init(zl_ui_display *disp, void *pool, size_t n)
+{
+	memset(&G, 0, sizeof G);
+	anims_timers_reset();
+	G.disp = disp;
+	G.render_on_input = true;
+	if (pool) zl_ui_mem_init(pool, n);
+	zl_ui_theme_auto(&G.theme, disp->w, disp->h, false);
+	G.scr = make_screen();
+	G.top = zl_ui_obj_make(&zl_ui_obj_class, NULL);
+	if (!G.scr || !G.top) return -1;
+	G.top->w = disp->w; G.top->h = disp->h;
+	G.top->a = G.scr->a;
+	zl_ui_invalidate_area(&G.scr->a);
+	return 0;
+}
+
+zl_ui_display *zl_ui_display_get(void) { return G.disp; }
+zl_ui_obj *zl_ui_screen(void) { return G.scr; }
+zl_ui_obj *zl_ui_top_layer(void) { return G.top; }
+zl_ui_obj *zl_ui_screen_create(void) { return make_screen(); }
+void zl_ui_screen_load(zl_ui_obj *s)
+{
+	forget(G.scr);
+	G.scr = s;
+	G.layout_dirty = true;
+	zl_ui_invalidate_area(&s->a);
+}
+uint32_t zl_ui_now(void) { return G.now; }
+void zl_ui_set_render_on_input(bool on) { G.render_on_input = on; }
+const zl_ui_stats *zl_ui_stats_get(void) { return &G.stats; }
+void zl_ui_set_clock_us(uint32_t (*us)(void)) { G.clock_us = us; }
+
+/* ================================================================== dirty areas */
+
+static long area_size(const zl_ui_area *a) { return (long)(a->x1 - a->x0) * (a->y1 - a->y0); }
+static zl_ui_area area_union(const zl_ui_area *a, const zl_ui_area *b)
+{
+	zl_ui_area r = { ZMIN(a->x0, b->x0), ZMIN(a->y0, b->y0), ZMAX(a->x1, b->x1), ZMAX(a->y1, b->y1) };
+	return r;
+}
+
+void zl_ui_invalidate_area(const zl_ui_area *a0)
+{
+	if (!G.disp) return;
+	zl_ui_area scr = { 0, 0, G.disp->w, G.disp->h }, a;
+	if (!zl_ui_area_clip(&a, a0, &scr)) return;
+	for (int i = 0; i < G.ndirty; i++) {             /* join with one it touches if that is cheap */
+		zl_ui_area u = area_union(&G.dirty[i], &a);
+		if (area_size(&u) <= area_size(&G.dirty[i]) + area_size(&a) + 64) {
+			G.dirty[i] = G.dirty[--G.ndirty];
+			zl_ui_invalidate_area(&u);
+			return;
+		}
+	}
+	if (G.ndirty == ZL_UI_MAX_DIRTY) {                /* full: merge into the best one */
+		int best = 0; long bg = -1;
+		for (int i = 0; i < G.ndirty; i++) {
+			zl_ui_area u = area_union(&G.dirty[i], &a);
+			long g = area_size(&u) - area_size(&G.dirty[i]);
+			if (bg < 0 || g < bg) { bg = g; best = i; }
+		}
+		zl_ui_area u = area_union(&G.dirty[best], &a);
+		G.dirty[best] = G.dirty[--G.ndirty];
+		zl_ui_invalidate_area(&u);
+		return;
+	}
+	G.dirty[G.ndirty++] = a;
+}
+
+void zl_ui_invalidate(zl_ui_obj *o)
+{
+	if (!o || G.in_refresh) return;
+	zl_ui_area a = o->a;
+	int s = o->st.shadow;
+	if (s) { a.x0 -= s; a.y0 -= s; a.x1 += s; a.y1 += s + s / 3; }
+	if (o->flags & ZL_UI_FOCUSED) { a.x0 -= 4; a.y0 -= 4; a.x1 += 4; a.y1 += 4; }
+	/* clip to parents (what can be seen of it) */
+	for (zl_ui_obj *p = o->parent; p; p = p->parent)
+		if (!(p->flags & ZL_UI_NO_CLIP) && !zl_ui_area_clip(&a, &a, &p->a)) return;
+	if (a.x1 > a.x0) zl_ui_invalidate_area(&a);
+}
+
+/* ================================================================== layout */
+
+int zl_ui_size_eval(zl_coord v, int parent)
+{
+	if (v >= 0) return v;
+	if (v == ZL_UI_CONTENT) return -1;
+	return parent * (-v - 2) / 100;
+}
+
+int zl_ui_pad_v(const zl_ui_obj *o) { return o->st.pad_v == 255 ? o->st.pad : o->st.pad_v; }
+
+void zl_ui_inner(const zl_ui_obj *o, zl_ui_area *in)
+{
+	int p = o->st.pad, pv = zl_ui_pad_v(o);
+	in->x0 = (zl_coord)(o->a.x0 + p); in->x1 = (zl_coord)(o->a.x1 - p);
+	in->y0 = (zl_coord)(o->a.y0 + pv); in->y1 = (zl_coord)(o->a.y1 - pv);
+	if (in->x1 < in->x0) in->x1 = in->x0;
+	if (in->y1 < in->y0) in->y1 = in->y0;
+}
+
+static bool in_flow(const zl_ui_obj *c) { return !(c->flags & (ZL_UI_HIDDEN | ZL_UI_FLOATING)); }
+
+static void obj_size(zl_ui_obj *o, int pw, int ph, int *w, int *h);
+
+static void content_size(zl_ui_obj *o, int aw, int ah, int *cw, int *ch)
+{
+	if (o->cls->content) {
+		zl_coord w = (zl_coord)ZMAX(aw, 0), hh = (zl_coord)ZMAX(ah, 0);
+		o->cls->content(o, &w, &hh);
+		*cw = w; *ch = hh;
+		return;
+	}
+	int sw = 0, sh = 0, mw = 0, mh = 0, n = 0, gap = o->st.gap;
+	int lw = 0, lh = 0;                                /* current wrap line */
+	for (zl_ui_obj *c = o->child; c; c = c->next) {
+		if (c->flags & ZL_UI_HIDDEN) continue;
+		int w, h;
+		obj_size(c, aw, ah, &w, &h);
+		if (c->flags & ZL_UI_FLOATING) continue;
+		if (o->layout == ZL_UI_LAYOUT_NONE) {
+			if (c->at == ZL_UI_AT_TOP_LEFT) { mw = ZMAX(mw, c->x + w); mh = ZMAX(mh, c->y + h); }
+			else { mw = ZMAX(mw, w); mh = ZMAX(mh, h); }
+		} else if (o->layout == ZL_UI_LAYOUT_ROW) {
+			if (o->wrap && n && lw + gap + w > aw) { mw = ZMAX(mw, lw); sh += lh + gap; lw = lh = 0; n = 0; }
+			lw += (n ? gap : 0) + w; lh = ZMAX(lh, h); n++;
+		} else {
+			sh += (n ? gap : 0) + h; mw = ZMAX(mw, w); n++;
+		}
+	}
+	if (o->layout == ZL_UI_LAYOUT_ROW) { sw = ZMAX(mw, lw); sh += lh; *cw = sw; *ch = sh; }
+	else if (o->layout == ZL_UI_LAYOUT_COLUMN) { *cw = mw; *ch = sh; }
+	else { *cw = mw; *ch = mh; }
+}
+
+static void obj_size(zl_ui_obj *o, int pw, int ph, int *w, int *h)
+{
+	int w0 = zl_ui_size_eval(o->w, pw), h0 = zl_ui_size_eval(o->h, ph);
+	int padh = 2 * o->st.pad, padv = 2 * zl_ui_pad_v(o);
+	if (w0 < 0 || h0 < 0) {
+		int cw, ch;
+		content_size(o, (w0 >= 0 ? w0 : pw) - padh, (h0 >= 0 ? h0 : ph) - padv, &cw, &ch);
+		if (w0 < 0) w0 = cw + padh;
+		if (h0 < 0) h0 = ch + padv;
+	}
+	if (o->min_w > 0 && w0 < o->min_w) w0 = o->min_w;
+	if (o->max_w > 0 && w0 > o->max_w) w0 = o->max_w;
+	*w = w0; *h = h0;
+}
+
+static void set_area(zl_ui_obj *c, int x, int y, int w, int h)
+{
+	zl_ui_area na = { (zl_coord)x, (zl_coord)y, (zl_coord)(x + w), (zl_coord)(y + h) };
+	if (memcmp(&na, &c->a, sizeof na)) {
+		zl_ui_invalidate(c);
+		c->a = na;
+		zl_ui_invalidate(c);
+	}
+}
+
+static void layout_obj(zl_ui_obj *o);
+
+static void flex(zl_ui_obj *o, const zl_ui_area *in, int *ext_m, int *ext_c)
+{
+	bool row = o->layout == ZL_UI_LAYOUT_ROW;
+	int iw = zl_ui_aw(in), ih = zl_ui_ah(in), M = row ? iw : ih, C = row ? ih : iw, gap = o->st.gap;
+	int cross_off = 0;
+	zl_ui_obj *c = o->child;
+	while (c) {
+		/* find the items of this line */
+		int n = 0, sum = 0, grow = 0, lc = 0;
+		zl_ui_obj *e = c;
+		for (; e; e = e->next) {
+			if (!in_flow(e)) continue;
+			int w, h;
+			obj_size(e, iw, ih, &w, &h);
+			int m = row ? w : h, cs = row ? h : w;
+			if (o->wrap && n && sum + gap + m > M) break;
+			sum += (n ? gap : 0) + m; grow += e->grow; lc = ZMAX(lc, cs); n++;
+		}
+		int free_ = M - sum, start = 0, g = gap;
+		if (grow > 0 && free_ > 0) free_ = free_;      /* given to growing items below */
+		else if (free_ > 0) {
+			if (o->place == ZL_UI_PLACE_CENTER) start = free_ / 2;
+			else if (o->place == ZL_UI_PLACE_END) start = free_;
+			else if (o->place == ZL_UI_PLACE_BETWEEN && n > 1) g = gap + free_ / (n - 1);
+			else if (o->place == ZL_UI_PLACE_EVENLY) { start = free_ / (n + 1); g = gap + start; }
+		}
+		int line_c = o->wrap ? lc : C, pos = start, left = free_, gleft = grow;
+		for (; c != e; c = c->next) {
+			if (!in_flow(c)) continue;
+			int w, h;
+			obj_size(c, iw, ih, &w, &h);
+			int m = row ? w : h, cs = row ? h : w;
+			if (grow > 0 && left > 0 && c->grow) { int add = left * c->grow / gleft; m += add; left -= add; gleft -= c->grow; }
+			int cp = 0;
+			if (o->cross == ZL_UI_PLACE_CENTER) cp = (line_c - cs) / 2;
+			else if (o->cross == ZL_UI_PLACE_END) cp = line_c - cs;
+			else if (o->cross == ZL_UI_PLACE_STRETCH && !c->cls->keep_size) cs = line_c;
+			int x = row ? pos : cross_off + cp, y = row ? cross_off + cp : pos;
+			set_area(c, in->x0 + x - o->scroll_x, in->y0 + y - o->scroll_y, row ? m : cs, row ? cs : m);
+			pos += m + g;
+			*ext_m = ZMAX(*ext_m, pos - g);
+		}
+		*ext_c = ZMAX(*ext_c, cross_off + (o->wrap ? lc : lc));
+		cross_off += line_c + gap;
+		if (!o->wrap) break;
+	}
+}
+
+static void layout_obj(zl_ui_obj *o)
+{
+	zl_ui_area in;
+	zl_ui_inner(o, &in);
+	int iw = zl_ui_aw(&in), ih = zl_ui_ah(&in), cw = 0, ch = 0;
+	if (o->layout != ZL_UI_LAYOUT_NONE) {
+		int em = 0, ec = 0;
+		flex(o, &in, &em, &ec);
+		cw = o->layout == ZL_UI_LAYOUT_ROW ? em : ec;
+		ch = o->layout == ZL_UI_LAYOUT_ROW ? ec : em;
+	}
+	for (zl_ui_obj *c = o->child; c; c = c->next) {
+		if (c->flags & ZL_UI_HIDDEN) continue;
+		if (o->layout != ZL_UI_LAYOUT_NONE && !(c->flags & ZL_UI_FLOATING)) continue;
+		int w, h;
+		obj_size(c, iw, ih, &w, &h);
+		int col = c->at % 3, rw = c->at / 3;
+		int x = (col == 0 ? 0 : col == 1 ? (iw - w) / 2 : iw - w) + c->x;
+		int y = (rw == 0 ? 0 : rw == 1 ? (ih - h) / 2 : ih - h) + c->y;
+		bool flt = c->flags & ZL_UI_FLOATING;
+		set_area(c, in.x0 + x - (flt ? 0 : o->scroll_x), in.y0 + y - (flt ? 0 : o->scroll_y), w, h);
+		if (!flt) { cw = ZMAX(cw, x + w); ch = ZMAX(ch, y + h); }
+	}
+	o->content_w = (zl_coord)cw; o->content_h = (zl_coord)ch;
+	int mx = ZMAX(0, cw - iw), my = ZMAX(0, ch - ih);
+	if (o->scroll_x > mx || o->scroll_y > my) {       /* content got smaller: scroll back */
+		o->scroll_x = (zl_coord)ZMIN(o->scroll_x, mx); o->scroll_y = (zl_coord)ZMIN(o->scroll_y, my);
+		G.layout_dirty = true;
+	}
+	for (zl_ui_obj *c = o->child; c; c = c->next) {
+		if (c->flags & ZL_UI_HIDDEN) continue;
+		if (c->cls->layout) c->cls->layout(c);
+		layout_obj(c);
+	}
+}
+
+void zl_ui_layout_all(void)
+{
+	for (int i = 0; i < 4 && G.layout_dirty; i++) {
+		G.layout_dirty = false;
+		layout_obj(G.scr);
+		layout_obj(G.top);
+	}
+}
+
+/* ================================================================== drawing the tree */
+
+static void draw_tree(zl_ui_obj *o, zl_ui_draw *d, const zl_ui_area *clip)
+{
+	if (o->flags & ZL_UI_HIDDEN) return;
+	zl_ui_area ext = o->a, cl;
+	int s = o->st.shadow;
+	if (s) { ext.x0 -= s; ext.y0 -= s; ext.x1 += s; ext.y1 += s + s / 3; }
+	if (o->flags & ZL_UI_FOCUSED) { ext.x0 -= 4; ext.y0 -= 4; ext.x1 += 4; ext.y1 += 4; }
+	if (!zl_ui_area_clip(&cl, &ext, clip)) return;
+	uint8_t save_opa = d->opa;
+	d->opa = zl_ui_opa_mul(d->opa, o->st.opa);
+	if (o->flags & ZL_UI_DISABLED) d->opa = zl_ui_opa_mul(d->opa, 128);
+	if (d->opa < 2) { d->opa = save_opa; return; }
+	d->clip = cl;
+	zl_ui_draw_obj_box(o, d);
+	if (o->cls->draw) o->cls->draw(o, d);
+	zl_ui_area ccl;
+	bool show_children = (o->flags & ZL_UI_NO_CLIP) ? zl_ui_area_clip(&ccl, &ext, clip) || true
+	                                               : zl_ui_area_clip(&ccl, &o->a, clip);
+	if (o->flags & ZL_UI_NO_CLIP) ccl = *clip;
+	if (show_children)
+		for (zl_ui_obj *c = o->child; c; c = c->next) draw_tree(c, d, &ccl);
+	d->clip = cl;
+	if (o->cls->draw_post) o->cls->draw_post(o, d);
+	/* scroll bar while this one scrolls */
+	if ((o->flags & ZL_UI_SCROLLABLE) && G.scroll == o) {
+		zl_ui_area in; zl_ui_inner(o, &in);
+		int vh = zl_ui_ah(&o->a), ch = o->content_h + 2 * zl_ui_pad_v(o);
+		if (ch > vh && !(o->flags & ZL_UI_SCROLL_X)) {
+			int bh = ZMAX(vh * vh / ch, 16), by = o->a.y0 + (vh - bh) * o->scroll_y / ZMAX(1, ch - vh);
+			zl_ui_area b = { (zl_coord)(o->a.x1 - 6), (zl_coord)by, (zl_coord)(o->a.x1 - 2), (zl_coord)(by + bh) };
+			zl_ui_draw_rect(d, &b, G.theme.muted, 160, 2);
+		}
+	}
+	if ((o->flags & ZL_UI_FOCUSED) && G.key_nav) {
+		zl_ui_area f = { (zl_coord)(o->a.x0 - 3), (zl_coord)(o->a.y0 - 3), (zl_coord)(o->a.x1 + 3), (zl_coord)(o->a.y1 + 3) };
+		zl_ui_area save = d->clip; d->clip = *clip;
+		int r = o->st.radius == ZL_UI_RADIUS_FULL ? 10000 : o->st.radius + 3;
+		zl_ui_draw_border(d, &f, G.theme.primary, 200, r, 2);
+		d->clip = save;
+	}
+	d->opa = save_opa;
+}
+
+void zl_ui_refresh(void)
+{
+	if (!G.disp || G.in_refresh) return;
+	flush_deletes();
+	if (G.layout_dirty) zl_ui_layout_all();
+	if (!G.ndirty) return;
+	uint32_t t0 = G.clock_us ? G.clock_us() : 0;
+	G.in_refresh = true;
+	zl_ui_display *ds = G.disp;
+	for (int i = 0; i < G.ndirty; i++) {
+		zl_ui_area a = G.dirty[i];
+		int w = a.x1 - a.x0, rows = (int)(ds->buf_px / (uint32_t)w);
+		if (rows < 1) rows = 1;
+		for (int y = a.y0; y < a.y1; y += rows) {
+			void *buf = (ds->buf2 && G.buf_idx) ? ds->buf2 : ds->buf;
+			if (ds->wait) ds->wait(ds, buf);
+			zl_ui_draw d = { buf, ds->fmt, { a.x0, (zl_coord)y, a.x1, (zl_coord)ZMIN(y + rows, a.y1) }, { 0, 0, 0, 0 }, 255 };
+			d.clip = d.buf_a;
+			draw_tree(G.scr, &d, &d.buf_a);
+			draw_tree(G.top, &d, &d.buf_a);
+			ds->flush(ds, &d.buf_a, buf);
+			G.stats.flushes++;
+			G.stats.px_drawn += (uint32_t)(w * (d.buf_a.y1 - d.buf_a.y0));
+			if (ds->buf2) G.buf_idx ^= 1;
+		}
+	}
+	G.ndirty = 0;
+	G.in_refresh = false;
+	G.stats.frames++;
+	if (ds->frame) ds->frame(ds);
+	if (G.clock_us) G.stats.last_render_us = G.clock_us() - t0;
+}
+
+/* ================================================================== events */
+
+void zl_ui_send(zl_ui_obj *o, uint8_t code, int32_t param)
+{
+	if (!o) return;
+	zl_ui_event e = { code, o, G.px, G.py, 0, param };
+	event_depth++;
+	for (zl_ui_obj *p = o; p; p = p->parent) {
+		if (p->cls->event) p->cls->event(p, &e);
+		if (p->cb) p->cb(p, &e);
+		if (!(p->flags & ZL_UI_BUBBLE) || code == ZL_UI_EV_DELETE) break;
+	}
+	event_depth--;
+}
+
+static void send_key(zl_ui_obj *o, uint32_t key)
+{
+	zl_ui_event e = { ZL_UI_EV_KEY, o, G.px, G.py, key, 0 };
+	event_depth++;
+	for (zl_ui_obj *p = o; p; p = p->parent) {
+		if (p->cls->event) p->cls->event(p, &e);
+		if (p->cb) p->cb(p, &e);
+		if (!(p->flags & ZL_UI_BUBBLE)) break;
+	}
+	event_depth--;
+}
+
+/* ================================================================== pointer input */
+
+static zl_ui_obj *hit(zl_ui_obj *o, int x, int y)
+{
+	if (o->flags & ZL_UI_HIDDEN) return NULL;
+	bool inside = zl_ui_area_in(&o->a, x, y);
+	if (!inside && !(o->flags & ZL_UI_NO_CLIP)) return NULL;
+	zl_ui_obj *best = NULL;
+	for (zl_ui_obj *c = o->child; c; c = c->next) { zl_ui_obj *r = hit(c, x, y); if (r) best = r; }
+	return best ? best : inside ? o : NULL;
+}
+
+static bool can_scroll(const zl_ui_obj *o)
+{
+	zl_ui_area in; zl_ui_inner(o, &in);
+	return (o->flags & ZL_UI_SCROLL_X) ? o->content_w > zl_ui_aw(&in) : o->content_h > zl_ui_ah(&in);
+}
+
+static void scroll_set(zl_ui_obj *o, int x, int y)
+{
+	zl_ui_area in; zl_ui_inner(o, &in);
+	int mx = ZMAX(0, o->content_w - zl_ui_aw(&in)), my = ZMAX(0, o->content_h - zl_ui_ah(&in));
+	x = ZCLAMP(x, 0, mx); y = ZCLAMP(y, 0, my);
+	if (x == o->scroll_x && y == o->scroll_y) return;
+	o->scroll_x = (zl_coord)x; o->scroll_y = (zl_coord)y;
+	G.layout_dirty = true;
+	zl_ui_invalidate(o);
+	zl_ui_send(o, ZL_UI_EV_SCROLL, 0);
+}
+
+static void anim_scroll_x(zl_ui_obj *o, int32_t v) { scroll_set(o, v, o->scroll_y); }
+static void anim_scroll_y(zl_ui_obj *o, int32_t v) { scroll_set(o, o->scroll_x, v); }
+
+void zl_ui_scroll_to(zl_ui_obj *o, zl_coord x, zl_coord y, bool anim)
+{
+	if (G.layout_dirty) zl_ui_layout_all();
+	if (!anim) { scroll_set(o, x, y); return; }
+	zl_ui_anim_stop(o, anim_scroll_x); zl_ui_anim_stop(o, anim_scroll_y);
+	if (x != o->scroll_x) zl_ui_anim(o, anim_scroll_x, o->scroll_x, x, 250, ZL_UI_EASE_OUT, false);
+	if (y != o->scroll_y) zl_ui_anim(o, anim_scroll_y, o->scroll_y, y, 250, ZL_UI_EASE_OUT, false);
+}
+
+void zl_ui_scroll_into_view(zl_ui_obj *c, bool anim)
+{
+	zl_ui_obj *p = c->parent;
+	while (p && !(p->flags & ZL_UI_SCROLLABLE)) p = p->parent;
+	if (!p) return;
+	if (G.layout_dirty) zl_ui_layout_all();
+	zl_ui_area in; zl_ui_inner(p, &in);
+	int y = p->scroll_y, x = p->scroll_x;
+	if (c->a.y0 < in.y0) y -= in.y0 - c->a.y0;
+	else if (c->a.y1 > in.y1) y += c->a.y1 - in.y1;
+	if (c->a.x0 < in.x0) x -= in.x0 - c->a.x0;
+	else if (c->a.x1 > in.x1) x += c->a.x1 - in.x1;
+	zl_ui_scroll_to(p, (zl_coord)x, (zl_coord)y, anim);
+}
+
+static void snap(zl_ui_obj *o)
+{
+	zl_ui_area in; zl_ui_inner(o, &in);
+	bool hx = o->flags & ZL_UI_SCROLL_X;
+	zl_ui_obj *f = o->child;
+	while (f && (f->flags & (ZL_UI_HIDDEN | ZL_UI_FLOATING))) f = f->next;
+	int page = f ? (hx ? zl_ui_aw(&f->a) : zl_ui_ah(&f->a)) + o->st.gap : (hx ? zl_ui_aw(&in) : zl_ui_ah(&in));
+	int cur = hx ? o->scroll_x : o->scroll_y, v = hx ? G.vx : G.vy;
+	if (page <= 0) return;
+	int idx = (cur + page / 2) / page;
+	if (v > 2 && cur < idx * page + page / 4) idx = cur / page;       /* flicked back */
+	else if (v < -2) idx = cur / page + 1;
+	int t = idx * page;
+	zl_ui_scroll_to(o, hx ? (zl_coord)t : o->scroll_x, hx ? o->scroll_y : (zl_coord)t, true);
+}
+
+void zl_ui_pointer(zl_coord x, zl_coord y, bool down)
+{
+	int dx = x - G.px, dy = y - G.py;
+	G.px = x; G.py = y;
+	event_depth++;
+	if (down && !G.down) {
+		G.down = true; G.scrolling = false; G.long_sent = false; G.key_nav = false;
+		G.sx = x; G.sy = y; G.press_t = G.move_t = G.now; G.vx = G.vy = 0;
+		zl_ui_obj *h = NULL;
+		if (G.top->child) { h = hit(G.top, x, y); if (h == G.top) h = NULL; }
+		if (!h) h = hit(G.scr, x, y);
+		G.press = NULL; G.scroll = NULL;
+		for (zl_ui_obj *p = h; p; p = p->parent)
+			if ((p->flags & ZL_UI_CLICKABLE) && !(p->flags & ZL_UI_DISABLED)) { G.press = p; break; }
+		for (zl_ui_obj *p = h; p; p = p->parent)
+			if ((p->flags & ZL_UI_SCROLLABLE) && can_scroll(p)) { G.scroll = p; break; }
+		if (G.scroll) { zl_ui_anim_stop(G.scroll, anim_scroll_x); zl_ui_anim_stop(G.scroll, anim_scroll_y); }
+		if (G.press) {
+			G.press_inside = true;
+			G.press->flags |= ZL_UI_PRESSED;
+			zl_ui_invalidate(G.press);
+			if (G.press->flags & ZL_UI_FOCUSABLE) zl_ui_focus(G.press);
+			zl_ui_send(G.press, ZL_UI_EV_PRESSED, 0);
+		}
+	} else if (down && G.down) {
+		if (dx || dy) {
+			uint32_t dt = G.now - G.move_t;
+			G.vx = dx; G.vy = dy;
+			if (dt > 40) G.vx = G.vy = 0;
+			G.move_t = G.now;
+		}
+		bool lock = G.press && (G.press->flags & ZL_UI_PRESS_LOCK);
+		if (!G.scrolling && G.scroll && !lock) {
+			bool hx = G.scroll->flags & ZL_UI_SCROLL_X;
+			int dist = hx ? x - G.sx : y - G.sy;
+			if (dist > ZL_UI_SCROLL_THRESHOLD || dist < -ZL_UI_SCROLL_THRESHOLD) {
+				G.scrolling = true;
+				if (G.press) {
+					G.press->flags &= ~ZL_UI_PRESSED;
+					zl_ui_invalidate(G.press);
+					zl_ui_send(G.press, ZL_UI_EV_PRESS_LOST, 0);
+					G.press = NULL;
+				}
+				dx = hx ? x - G.sx : 0; dy = hx ? 0 : y - G.sy;   /* move by the whole drag so far */
+				dx = dx > 0 ? dx - ZL_UI_SCROLL_THRESHOLD : dx < 0 ? dx + ZL_UI_SCROLL_THRESHOLD : 0;
+				dy = dy > 0 ? dy - ZL_UI_SCROLL_THRESHOLD : dy < 0 ? dy + ZL_UI_SCROLL_THRESHOLD : 0;
+			}
+		}
+		if (G.scrolling && G.scroll) {
+			bool hx = G.scroll->flags & ZL_UI_SCROLL_X;
+			scroll_set(G.scroll, G.scroll->scroll_x - (hx ? dx : 0), G.scroll->scroll_y - (hx ? 0 : dy));
+		} else if (G.press) {
+			bool in = zl_ui_area_in(&G.press->a, x, y);
+			if (!lock && in != G.press_inside) {
+				G.press_inside = in;
+				if (in) G.press->flags |= ZL_UI_PRESSED; else G.press->flags &= ~ZL_UI_PRESSED;
+				zl_ui_invalidate(G.press);
+			}
+			if (lock || in) zl_ui_send(G.press, ZL_UI_EV_PRESSING, 0);
+		}
+	} else if (!down && G.down) {
+		G.down = false;
+		if (G.scrolling && G.scroll) {
+			zl_ui_obj *s = G.scroll;
+			bool hx = s->flags & ZL_UI_SCROLL_X;
+			if (s->flags & ZL_UI_SNAP) snap(s);
+			else {
+				int v = hx ? G.vx : G.vy;
+				if (v > 3 || v < -3) {
+					int to = (hx ? s->scroll_x : s->scroll_y) - v * 12;
+					zl_ui_scroll_to(s, hx ? (zl_coord)to : s->scroll_x, hx ? s->scroll_y : (zl_coord)to, true);
+				}
+			}
+			G.scrolling = false;
+			zl_ui_obj *old = G.scroll; G.scroll = NULL; zl_ui_invalidate(old);
+		} else if (G.scroll && (G.scroll->flags & ZL_UI_SNAP)) {
+			G.scroll = NULL;
+		}
+		if (G.press) {
+			zl_ui_obj *p = G.press;
+			bool in = zl_ui_area_in(&p->a, x, y) || (p->flags & ZL_UI_PRESS_LOCK);
+			p->flags &= ~ZL_UI_PRESSED;
+			zl_ui_invalidate(p);
+			zl_ui_send(p, ZL_UI_EV_RELEASED, 0);
+			if (in && !G.long_sent && G.press == p) {
+				if (p->flags & ZL_UI_CHECKABLE) {
+					p->flags ^= ZL_UI_CHECKED;
+					zl_ui_send(p, ZL_UI_EV_VALUE_CHANGED, 0);
+				}
+				if (G.press == p) zl_ui_send(p, ZL_UI_EV_CLICKED, 0);
+			}
+			G.press = NULL;
+		}
+		G.scroll = NULL;
+	}
+	event_depth--;
+	flush_deletes();
+	if (G.render_on_input) zl_ui_refresh();
+}
+
+/* ================================================================== keys and focus */
+
+static void collect(zl_ui_obj *o, zl_ui_obj **list, int *n, int max)
+{
+	if (o->flags & (ZL_UI_HIDDEN | ZL_UI_DISABLED)) return;
+	if ((o->flags & (ZL_UI_CLICKABLE | ZL_UI_FOCUSABLE)) && *n < max && o->cls != &zl_ui_obj_class) list[(*n)++] = o;
+	else if ((o->flags & ZL_UI_CLICKABLE) && *n < max) list[(*n)++] = o;
+	for (zl_ui_obj *c = o->child; c; c = c->next) collect(c, list, n, max);
+}
+
+void zl_ui_focus(zl_ui_obj *o)
+{
+	if (G.focus == o) return;
+	if (G.focus) {
+		zl_ui_obj *old = G.focus;
+		zl_ui_invalidate(old);
+		old->flags &= ~ZL_UI_FOCUSED;
+		G.focus = NULL;
+		zl_ui_send(old, ZL_UI_EV_DEFOCUSED, 0);
+	}
+	G.focus = o;
+	if (o) { o->flags |= ZL_UI_FOCUSED; zl_ui_invalidate(o); zl_ui_send(o, ZL_UI_EV_FOCUSED, 0); }
+}
+zl_ui_obj *zl_ui_focused(void) { return G.focus; }
+
+void zl_ui_key(uint32_t key)
+{
+	event_depth++;
+	if (key == ZL_UI_KEY_NEXT || key == ZL_UI_KEY_PREV) {
+		zl_ui_obj *list[96];
+		int n = 0, cur = -1;
+		collect(G.top->child ? G.top : G.scr, list, &n, 96);
+		for (int i = 0; i < n; i++) if (list[i] == G.focus) cur = i;
+		G.key_nav = true;
+		if (n) {
+			int nx = cur < 0 ? 0 : (cur + (key == ZL_UI_KEY_NEXT ? 1 : n - 1)) % n;
+			zl_ui_focus(list[nx]);
+			zl_ui_scroll_into_view(list[nx], true);
+		}
+	} else if (G.focus) {
+		zl_ui_obj *f = G.focus;
+		if (key == ZL_UI_KEY_ENTER && (f->flags & ZL_UI_CLICKABLE)) {
+			send_key(f, key);
+			if (G.focus == f && (f->flags & ZL_UI_CHECKABLE)) { f->flags ^= ZL_UI_CHECKED; zl_ui_invalidate(f); zl_ui_send(f, ZL_UI_EV_VALUE_CHANGED, 0); }
+			if (G.focus == f) zl_ui_send(f, ZL_UI_EV_CLICKED, 0);
+		} else send_key(f, key);
+	}
+	event_depth--;
+	flush_deletes();
+	if (G.render_on_input) zl_ui_refresh();
+}
+
+/* ================================================================== timers and animations */
+
+static struct { uint32_t period, last; zl_ui_timer_cb cb; void *user; } timers[ZL_UI_MAX_TIMERS];
+
+int zl_ui_timer_add(uint32_t period, zl_ui_timer_cb cb, void *user)
+{
+	for (int i = 0; i < ZL_UI_MAX_TIMERS; i++)
+		if (!timers[i].cb) { timers[i].period = period; timers[i].last = G.now; timers[i].cb = cb; timers[i].user = user; return i; }
+	return -1;
+}
+void zl_ui_timer_del(int id) { if (id >= 0 && id < ZL_UI_MAX_TIMERS) timers[id].cb = NULL; }
+
+void zl_ui_timer_tick(uint32_t now)
+{
+	for (int i = 0; i < ZL_UI_MAX_TIMERS; i++)
+		if (timers[i].cb && now - timers[i].last >= timers[i].period) { timers[i].last = now; timers[i].cb(timers[i].user); }
+}
+
+static struct { zl_ui_obj *o; zl_ui_anim_cb cb; int32_t from, to; uint32_t t0, ms; uint8_t ease, repeat, on; } anims[ZL_UI_MAX_ANIMS];
+
+int zl_ui_anim(zl_ui_obj *o, zl_ui_anim_cb cb, int32_t from, int32_t to, uint32_t ms, uint8_t ease, bool repeat)
+{
+	zl_ui_anim_stop(o, cb);
+	for (int i = 0; i < ZL_UI_MAX_ANIMS; i++)
+		if (!anims[i].on) {
+			anims[i].o = o; anims[i].cb = cb; anims[i].from = from; anims[i].to = to; anims[i].t0 = G.now;
+			anims[i].ms = ms ? ms : 1; anims[i].ease = ease; anims[i].repeat = repeat; anims[i].on = 1;
+			cb(o, from);
+			return i;
+		}
+	cb(o, to);                                         /* no slot: jump to the end */
+	return -1;
+}
+
+void zl_ui_anim_stop(zl_ui_obj *o, zl_ui_anim_cb cb)
+{
+	for (int i = 0; i < ZL_UI_MAX_ANIMS; i++)
+		if (anims[i].on && anims[i].o == o && (!cb || anims[i].cb == cb)) anims[i].on = 0;
+}
+
+static int32_t ease(uint8_t e, int32_t t)               /* t, result 0..1024 */
+{
+	switch (e) {
+	case ZL_UI_EASE_OUT: { int32_t u = 1024 - t; return 1024 - u * u / 1024 * u / 1024; }
+	case ZL_UI_EASE_IN_OUT:
+		if (t < 512) return 4 * t * t / 1024 * t / 1024;
+		else { int32_t u = 1024 - t; return 1024 - 4 * u * u / 1024 * u / 1024; }
+	case ZL_UI_EASE_BOUNCE: {
+		int32_t u = 1024 - t, v = 1024 - u * u / 1024 * u / 1024;
+		return t > 700 ? v + (int32_t)((1024 - t) * (t - 700) / 1200) : v;
+	}
+	default: return t;
+	}
+}
+
+void zl_ui_anim_tick(uint32_t now)
+{
+	for (int i = 0; i < ZL_UI_MAX_ANIMS; i++) {
+		if (!anims[i].on) continue;
+		uint32_t el = now - anims[i].t0;
+		int32_t t = el >= anims[i].ms ? 1024 : (int32_t)(el * 1024 / anims[i].ms);
+		int32_t v = anims[i].from + (int32_t)((int64_t)(anims[i].to - anims[i].from) * ease(anims[i].ease, t) / 1024);
+		zl_ui_obj *o = anims[i].o; zl_ui_anim_cb cb = anims[i].cb;
+		if (t >= 1024) { if (anims[i].repeat) anims[i].t0 = now; else anims[i].on = 0; }
+		cb(o, v);
+	}
+}
+
+static void anims_timers_reset(void) { memset(anims, 0, sizeof anims); memset(timers, 0, sizeof timers); ndel = 0; event_depth = 0; }
+
+void zl_ui_tick(uint32_t now)
+{
+	G.now = now;
+	event_depth++;
+	if (G.down && G.press && !G.scrolling && !G.long_sent && now - G.press_t >= ZL_UI_LONG_PRESS_MS) {
+		G.long_sent = true;
+		zl_ui_send(G.press, ZL_UI_EV_LONG_PRESSED, 0);
+	}
+	zl_ui_timer_tick(now);
+	zl_ui_anim_tick(now);
+	event_depth--;
+	flush_deletes();
+	zl_ui_refresh();
+}

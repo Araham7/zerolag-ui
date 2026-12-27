@@ -1,0 +1,475 @@
+/* zl_ui.h: zerolag-ui, a small portable UI toolkit in plain C99.
+ *
+ * Runs on ZeroLag OS (zl-display), Linux framebuffer, a host simulator, and on
+ * microcontrollers like ESP32. No malloc needed, no other library needed.
+ *
+ *   static uint8_t pool[48 * 1024];
+ *   zl_ui_display disp = { .w = 240, .h = 320, .fmt = ZL_UI_FMT_RGB565,
+ *                          .buf = line_buf, .buf_px = 240 * 32, .flush = my_flush };
+ *   zl_ui_init(&disp, pool, sizeof pool);
+ *   zl_ui_obj *b = zl_ui_button_create(NULL, "Hello");
+ *   for (;;) { zl_ui_pointer(x, y, down); zl_ui_tick(now_ms()); }
+ */
+#ifndef ZL_UI_H
+#define ZL_UI_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "zl_ui_conf.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define ZL_UI_VERSION "0.1.0"
+
+/* ------------------------------------------------------------------ basics */
+
+typedef int16_t zl_coord;
+typedef uint32_t zl_color;                     /* 0xRRGGBB */
+#define ZL_UI_RGB(r, g, b) ((zl_color)(((r) & 255) << 16 | ((g) & 255) << 8 | ((b) & 255)))
+
+typedef struct { zl_coord x0, y0, x1, y1; } zl_ui_area;   /* x1, y1 exclusive */
+
+/* Size values: plain pixels, a percent of the parent's inner size, or "fit the content". */
+#define ZL_UI_CONTENT   ((zl_coord)-1)
+#define ZL_UI_PCT(p)    ((zl_coord)(-(p) - 2))
+#define ZL_UI_FILL      ZL_UI_PCT(100)
+
+#define ZL_UI_OPA_COVER 255
+#define ZL_UI_RADIUS_FULL 255
+
+/* ------------------------------------------------------------------ fonts */
+
+typedef struct { uint32_t ofs; uint8_t adv, w, h; int8_t x, y; } zl_ui_glyph;  /* y = top from line top */
+
+typedef struct zl_ui_font {
+	uint8_t line_h, base, bpp;                 /* base = baseline from line top; bpp 4 */
+	uint16_t count;
+	const uint32_t *cp;                        /* sorted code points */
+	const zl_ui_glyph *gl;
+	const uint8_t *bmp;
+	const struct zl_ui_font *fallback;         /* asked when a code point is missing */
+} zl_ui_font;
+
+extern const zl_ui_font zl_ui_font_12, zl_ui_font_14, zl_ui_font_16, zl_ui_font_20, zl_ui_font_28, zl_ui_font_40;
+
+/* Symbols that the built-in fonts carry (UTF-8). Use them as icons in any text. */
+#define ZL_UI_SYM_OK       "\xE2\x9C\x93"   /* check mark */
+#define ZL_UI_SYM_CLOSE    "\xE2\x9C\x95"
+#define ZL_UI_SYM_LEFT     "\xE2\x97\x80"
+#define ZL_UI_SYM_RIGHT    "\xE2\x96\xB6"
+#define ZL_UI_SYM_UP       "\xE2\x96\xB2"
+#define ZL_UI_SYM_DOWN     "\xE2\x96\xBC"
+#define ZL_UI_SYM_ARROW_L  "\xE2\x86\x90"
+#define ZL_UI_SYM_ARROW_U  "\xE2\x86\x91"
+#define ZL_UI_SYM_ARROW_R  "\xE2\x86\x92"
+#define ZL_UI_SYM_ARROW_D  "\xE2\x86\x93"
+#define ZL_UI_SYM_STAR     "\xE2\x98\x85"
+#define ZL_UI_SYM_STAR_O   "\xE2\x98\x86"
+#define ZL_UI_SYM_DOT      "\xE2\x97\x8F"
+#define ZL_UI_SYM_CIRCLE   "\xE2\x97\x8B"
+#define ZL_UI_SYM_MENU     "\xE2\x98\xB0"
+#define ZL_UI_SYM_SETTINGS "\xE2\x9A\x99"
+#define ZL_UI_SYM_HOME     "\xE2\x8C\x82"
+#define ZL_UI_SYM_MUSIC    "\xE2\x99\xAA"
+#define ZL_UI_SYM_BOLT     "\xE2\x9A\xA1"
+#define ZL_UI_SYM_SUN      "\xE2\x98\x80"
+#define ZL_UI_SYM_CLOUD    "\xE2\x98\x81"
+#define ZL_UI_SYM_EDIT     "\xE2\x9C\x8E"
+#define ZL_UI_SYM_BACKSPACE "\xE2\x8C\xAB"
+#define ZL_UI_SYM_ENTER    "\xE2\x86\xB5"
+#define ZL_UI_SYM_PLUS     "+"
+#define ZL_UI_SYM_MINUS    "\xE2\x88\x92"
+#define ZL_UI_SYM_DEGREE   "\xC2\xB0"
+#define ZL_UI_SYM_BULLET   "\xE2\x80\xA2"
+#define ZL_UI_SYM_HEART    "\xE2\x99\xA5"
+#define ZL_UI_SYM_WARNING  "\xE2\x9A\xA0"
+#define ZL_UI_SYM_PLAY     "\xE2\x96\xB6"
+#define ZL_UI_SYM_SHIFT    "\xE2\x87\xA7"
+
+/* ------------------------------------------------------------------ display port */
+
+enum { ZL_UI_FMT_RGB565, ZL_UI_FMT_RGB565_SWAP, ZL_UI_FMT_XRGB8888 };
+
+typedef struct zl_ui_display zl_ui_display;
+struct zl_ui_display {
+	zl_coord w, h;
+	uint8_t fmt;                               /* ZL_UI_FMT_* */
+	void *buf, *buf2;                          /* draw buffer(s); buf2 optional (DMA double buffer) */
+	uint32_t buf_px;                           /* pixels in each buffer, at least w (one line) */
+	/* Send pixels of area a (rows packed, width a->x1 - a->x0) to the screen. */
+	void (*flush)(zl_ui_display *d, const zl_ui_area *a, const void *px);
+	/* Optional: block until the DMA from the previous flush of this buffer is done. */
+	void (*wait)(zl_ui_display *d, const void *px);
+	/* Optional: called once after the last flush of a refresh (ports that show whole frames). */
+	void (*frame)(zl_ui_display *d);
+	void *user;
+};
+
+/* ------------------------------------------------------------------ objects */
+
+typedef struct zl_ui_obj zl_ui_obj;
+typedef struct zl_ui_draw zl_ui_draw;
+typedef struct zl_ui_event zl_ui_event;
+
+enum {
+	ZL_UI_EV_PRESSED = 1, ZL_UI_EV_PRESSING, ZL_UI_EV_RELEASED, ZL_UI_EV_CLICKED,
+	ZL_UI_EV_LONG_PRESSED, ZL_UI_EV_PRESS_LOST, ZL_UI_EV_VALUE_CHANGED, ZL_UI_EV_SCROLL,
+	ZL_UI_EV_FOCUSED, ZL_UI_EV_DEFOCUSED, ZL_UI_EV_KEY, ZL_UI_EV_READY, ZL_UI_EV_CANCEL,
+	ZL_UI_EV_DELETE, ZL_UI_EV_LAYOUT, ZL_UI_EV_THEME
+};
+
+/* Keys for keypads, encoders and keyboards (printable keys use their Unicode value). */
+enum {
+	ZL_UI_KEY_UP = 0x11, ZL_UI_KEY_DOWN = 0x12, ZL_UI_KEY_RIGHT = 0x13, ZL_UI_KEY_LEFT = 0x14,
+	ZL_UI_KEY_ESC = 0x1B, ZL_UI_KEY_DEL = 0x7F, ZL_UI_KEY_BACKSPACE = 0x08, ZL_UI_KEY_ENTER = 0x0A,
+	ZL_UI_KEY_NEXT = 0x09, ZL_UI_KEY_PREV = 0x0B, ZL_UI_KEY_HOME = 0x02, ZL_UI_KEY_END = 0x03
+};
+
+struct zl_ui_event {
+	uint8_t code;
+	zl_ui_obj *target;                         /* object the event happened on */
+	zl_coord x, y;                             /* pointer point (screen) */
+	uint32_t key;
+	int32_t param;                             /* widget specific (index of a cell, item...) */
+};
+
+typedef void (*zl_ui_cb)(zl_ui_obj *o, zl_ui_event *e);
+
+typedef struct {
+	zl_color bg, bg2, border, text, accent;   /* bg2: gradient end; accent: indicators */
+	const zl_ui_font *font;
+	uint8_t bg_opa, border_w, radius, pad, gap, opa, shadow, grad;   /* grad 1 = top->bottom */
+	uint8_t text_align;                        /* ZL_UI_ALIGN_LEFT/CENTER/RIGHT */
+	uint8_t pad_v;                             /* vertical pad; 255 = same as pad */
+} zl_ui_style;
+
+typedef struct zl_ui_class {
+	const char *name;
+	uint16_t size;                             /* bytes of the object struct */
+	void (*init)(zl_ui_obj *o);                /* after the base object is made */
+	void (*style)(zl_ui_obj *o);               /* (re)apply theme */
+	void (*draw)(zl_ui_obj *o, zl_ui_draw *d); /* after the box is drawn */
+	void (*draw_post)(zl_ui_obj *o, zl_ui_draw *d);   /* after children */
+	void (*event)(zl_ui_obj *o, zl_ui_event *e);
+	void (*content)(zl_ui_obj *o, zl_coord *w, zl_coord *h);   /* inner size it wants */
+	void (*destroy)(zl_ui_obj *o);
+	void (*layout)(zl_ui_obj *o);              /* after its area is known (place parts) */
+	uint8_t value;                             /* 1 = struct starts with zl_ui_valobj fields */
+	uint8_t keep_size;                         /* 1 = not stretched by ZL_UI_PLACE_STRETCH */
+} zl_ui_class;
+
+/* Object flags */
+enum {
+	ZL_UI_HIDDEN = 1 << 0, ZL_UI_CLICKABLE = 1 << 1, ZL_UI_SCROLLABLE = 1 << 2,
+	ZL_UI_CHECKABLE = 1 << 3, ZL_UI_CHECKED = 1 << 4, ZL_UI_PRESSED = 1 << 5,
+	ZL_UI_FOCUSED = 1 << 6, ZL_UI_DISABLED = 1 << 7, ZL_UI_FLOATING = 1 << 8,
+	ZL_UI_NO_CLIP = 1 << 9, ZL_UI_BUBBLE = 1 << 10, ZL_UI_SCROLL_X = 1 << 11,
+	ZL_UI_SNAP = 1 << 12, ZL_UI_FOCUSABLE = 1 << 13, ZL_UI_PRESS_LOCK = 1 << 14,
+	ZL_UI_NO_PRESS_STYLE = 1 << 15
+};
+
+enum { ZL_UI_ALIGN_LEFT, ZL_UI_ALIGN_CENTER, ZL_UI_ALIGN_RIGHT };
+
+/* Where an absolutely placed child sits in its parent (then x, y move it from there). */
+enum {
+	ZL_UI_AT_TOP_LEFT, ZL_UI_AT_TOP_MID, ZL_UI_AT_TOP_RIGHT,
+	ZL_UI_AT_LEFT_MID, ZL_UI_AT_CENTER, ZL_UI_AT_RIGHT_MID,
+	ZL_UI_AT_BOTTOM_LEFT, ZL_UI_AT_BOTTOM_MID, ZL_UI_AT_BOTTOM_RIGHT
+};
+
+/* Layout of the children */
+enum { ZL_UI_LAYOUT_NONE, ZL_UI_LAYOUT_ROW, ZL_UI_LAYOUT_COLUMN };
+enum { ZL_UI_PLACE_START, ZL_UI_PLACE_CENTER, ZL_UI_PLACE_END, ZL_UI_PLACE_BETWEEN,
+       ZL_UI_PLACE_EVENLY, ZL_UI_PLACE_STRETCH };
+
+struct zl_ui_obj {
+	const zl_ui_class *cls;
+	zl_ui_obj *parent, *child, *next;          /* first child, next sibling (drawn in order) */
+	zl_ui_area a;                              /* on screen, after layout */
+	zl_coord x, y, w, h;                       /* asked position / size (px, PCT, CONTENT) */
+	zl_coord min_w, max_w;
+	zl_coord scroll_x, scroll_y;
+	zl_coord content_w, content_h;           /* size of the children (for scrolling) */
+	uint16_t flags;
+	uint8_t at, layout, place, cross, wrap, grow;
+	zl_ui_style st;
+	zl_ui_cb cb;
+	void *user;
+};
+
+/* ------------------------------------------------------------------ theme */
+
+typedef struct {
+	zl_color bg, surface, surface2, primary, on_primary, text, muted, border,
+	         success, warning, danger, shadow;
+	uint8_t radius, pad, gap, border_w, shadow_size, dark;
+	const zl_ui_font *small, *normal, *large, *title, *huge;
+	zl_coord touch;                            /* smallest touch target (px) */
+} zl_ui_theme;
+
+/* Pick sizes from the screen (small MCU screen ... big phone) and light or dark colors. */
+void zl_ui_theme_auto(zl_ui_theme *t, zl_coord screen_w, zl_coord screen_h, bool dark);
+void zl_ui_set_theme(const zl_ui_theme *t);    /* re-styles every object */
+const zl_ui_theme *zl_ui_theme_get(void);
+
+/* ------------------------------------------------------------------ core */
+
+/* pool = your memory for objects and text (NULL + 0 = malloc if ZL_UI_USE_MALLOC). 0 = ok. */
+int  zl_ui_init(zl_ui_display *disp, void *pool, size_t pool_size);
+zl_ui_display *zl_ui_display_get(void);
+zl_ui_obj *zl_ui_screen(void);                 /* the active screen */
+zl_ui_obj *zl_ui_top_layer(void);              /* above the screen: popups, toasts */
+zl_ui_obj *zl_ui_screen_create(void);          /* a new screen (not shown yet) */
+void zl_ui_screen_load(zl_ui_obj *scr);
+
+/* Port calls: input as it comes, and tick from the main loop. */
+void zl_ui_pointer(zl_coord x, zl_coord y, bool down);
+void zl_ui_key(uint32_t key);
+void zl_ui_tick(uint32_t now_ms);              /* timers, animations, long press, then refresh */
+void zl_ui_refresh(void);                      /* draw what changed now */
+uint32_t zl_ui_now(void);
+void zl_ui_set_render_on_input(bool on);       /* default on: draw right after each input */
+
+typedef struct { uint32_t frames, flushes, px_drawn, last_render_us; } zl_ui_stats;
+const zl_ui_stats *zl_ui_stats_get(void);
+void zl_ui_set_clock_us(uint32_t (*us)(void)); /* optional, for render time in stats */
+
+/* Memory */
+void *zl_ui_alloc(size_t n);
+void  zl_ui_free(void *p);
+typedef struct { size_t total, used, max_used, free_big; } zl_ui_mem_info;
+void  zl_ui_mem_get(zl_ui_mem_info *m);
+char *zl_ui_strdup(const char *s);
+
+/* Objects */
+zl_ui_obj *zl_ui_obj_create(zl_ui_obj *parent);            /* plain container */
+zl_ui_obj *zl_ui_obj_make(const zl_ui_class *c, zl_ui_obj *parent);   /* for widget makers */
+void zl_ui_obj_del(zl_ui_obj *o);
+void zl_ui_obj_clean(zl_ui_obj *o);                        /* delete all children */
+void zl_ui_set_pos(zl_ui_obj *o, zl_coord x, zl_coord y);
+void zl_ui_set_size(zl_ui_obj *o, zl_coord w, zl_coord h);
+void zl_ui_set_at(zl_ui_obj *o, uint8_t at, zl_coord dx, zl_coord dy);
+void zl_ui_set_layout(zl_ui_obj *o, uint8_t layout, uint8_t place, uint8_t cross, bool wrap);
+void zl_ui_set_grow(zl_ui_obj *o, uint8_t grow);
+void zl_ui_set_flag(zl_ui_obj *o, uint16_t f, bool on);
+bool zl_ui_has_flag(const zl_ui_obj *o, uint16_t f);
+void zl_ui_set_hidden(zl_ui_obj *o, bool hidden);
+void zl_ui_set_cb(zl_ui_obj *o, zl_ui_cb cb, void *user);
+void zl_ui_invalidate(zl_ui_obj *o);
+void zl_ui_invalidate_area(const zl_ui_area *a);
+void zl_ui_relayout(void);                                 /* mark layout to be redone */
+void zl_ui_send(zl_ui_obj *o, uint8_t code, int32_t param);
+zl_coord zl_ui_width(const zl_ui_obj *o);
+zl_coord zl_ui_height(const zl_ui_obj *o);
+zl_ui_obj *zl_ui_child(const zl_ui_obj *o, int idx);
+int  zl_ui_child_count(const zl_ui_obj *o);
+void zl_ui_scroll_to(zl_ui_obj *o, zl_coord x, zl_coord y, bool anim);
+void zl_ui_scroll_into_view(zl_ui_obj *child, bool anim);
+void zl_ui_focus(zl_ui_obj *o);
+zl_ui_obj *zl_ui_focused(void);
+void zl_ui_move_to_front(zl_ui_obj *o);
+
+/* Style setters (each invalidates) */
+void zl_ui_set_bg(zl_ui_obj *o, zl_color c, uint8_t opa);
+void zl_ui_set_gradient(zl_ui_obj *o, zl_color c2);
+void zl_ui_set_border(zl_ui_obj *o, zl_color c, uint8_t width);
+void zl_ui_set_radius(zl_ui_obj *o, uint8_t r);
+void zl_ui_set_pad(zl_ui_obj *o, uint8_t pad, uint8_t gap);
+void zl_ui_set_pad_v(zl_ui_obj *o, uint8_t pad_v);
+void zl_ui_set_text_color(zl_ui_obj *o, zl_color c);
+void zl_ui_set_font(zl_ui_obj *o, const zl_ui_font *f);
+void zl_ui_set_text_align(zl_ui_obj *o, uint8_t align);
+void zl_ui_set_accent(zl_ui_obj *o, zl_color c);
+void zl_ui_set_opa(zl_ui_obj *o, uint8_t opa);
+void zl_ui_set_shadow(zl_ui_obj *o, uint8_t size);
+
+/* Timers and animations (static arrays) */
+typedef void (*zl_ui_timer_cb)(void *user);
+int  zl_ui_timer_add(uint32_t period_ms, zl_ui_timer_cb cb, void *user);   /* id or -1 */
+void zl_ui_timer_del(int id);
+enum { ZL_UI_EASE_LINEAR, ZL_UI_EASE_OUT, ZL_UI_EASE_IN_OUT, ZL_UI_EASE_BOUNCE };
+typedef void (*zl_ui_anim_cb)(zl_ui_obj *o, int32_t v);
+int  zl_ui_anim(zl_ui_obj *o, zl_ui_anim_cb cb, int32_t from, int32_t to, uint32_t ms,
+                uint8_t ease, bool repeat);
+void zl_ui_anim_stop(zl_ui_obj *o, zl_ui_anim_cb cb);       /* cb NULL = all of o */
+
+/* ------------------------------------------------------------------ drawing (for custom widgets) */
+
+struct zl_ui_draw {
+	void *buf; uint8_t fmt;
+	zl_ui_area buf_a;                          /* screen area the buffer holds */
+	zl_ui_area clip;
+	uint8_t opa;
+};
+
+bool zl_ui_area_clip(zl_ui_area *out, const zl_ui_area *a, const zl_ui_area *b);
+void zl_ui_draw_rect(zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t opa, int radius);
+void zl_ui_draw_rect_grad(zl_ui_draw *d, const zl_ui_area *a, zl_color top, zl_color bottom, uint8_t opa, int radius);
+void zl_ui_draw_border(zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t opa, int radius, int width);
+void zl_ui_draw_shadow(zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t opa, int radius, int size);
+void zl_ui_draw_circle(zl_ui_draw *d, int cx, int cy, int r, zl_color c, uint8_t opa);
+void zl_ui_draw_arc(zl_ui_draw *d, int cx, int cy, int r, int width, int start_deg, int end_deg,
+                    zl_color c, uint8_t opa, bool round_ends);
+void zl_ui_draw_line(zl_ui_draw *d, int x0, int y0, int x1, int y1, int width, zl_color c, uint8_t opa);
+void zl_ui_draw_px(zl_ui_draw *d, int x, int y, zl_color c, uint8_t opa);
+/* Text in box a. flags: ZL_UI_TEXT_WRAP / ZL_UI_TEXT_DOTS / ZL_UI_TEXT_VCENTER */
+enum { ZL_UI_TEXT_WRAP = 1, ZL_UI_TEXT_DOTS = 2, ZL_UI_TEXT_VCENTER = 4 };
+void zl_ui_draw_text(zl_ui_draw *d, const zl_ui_area *a, const char *s, const zl_ui_font *f,
+                     zl_color c, uint8_t opa, uint8_t align, uint8_t flags);
+void zl_ui_text_size(const char *s, const zl_ui_font *f, zl_coord max_w, bool wrap, zl_coord *w, zl_coord *h);
+int  zl_ui_text_width(const char *s, const zl_ui_font *f, int n_bytes);
+
+/* Images: ARGB8888 (alpha used), RGB565, or A8 (one color, alpha mask). */
+enum { ZL_UI_IMG_ARGB8888, ZL_UI_IMG_RGB565, ZL_UI_IMG_A8 };
+typedef struct { uint16_t w, h; uint8_t fmt; const void *data; } zl_ui_image_dsc;
+void zl_ui_draw_image(zl_ui_draw *d, int x, int y, const zl_ui_image_dsc *img, zl_color tint, uint8_t opa);
+
+zl_color zl_ui_mix(zl_color a, zl_color b, uint8_t t);     /* t 0 = a, 255 = b */
+zl_color zl_ui_lighten(zl_color c, uint8_t t);
+zl_color zl_ui_darken(zl_color c, uint8_t t);
+zl_color zl_ui_hsv(uint16_t h, uint8_t s, uint8_t v);       /* h 0..359, s v 0..100 */
+
+/* ------------------------------------------------------------------ widgets: basic */
+
+zl_ui_obj *zl_ui_label_create(zl_ui_obj *parent, const char *text);
+void zl_ui_label_set_text(zl_ui_obj *l, const char *text);
+void zl_ui_label_set_textf(zl_ui_obj *l, const char *fmt, ...);
+const char *zl_ui_label_get_text(const zl_ui_obj *l);
+enum { ZL_UI_LABEL_WRAP, ZL_UI_LABEL_CLIP, ZL_UI_LABEL_DOTS, ZL_UI_LABEL_SCROLL };
+void zl_ui_label_set_mode(zl_ui_obj *l, uint8_t mode);
+
+zl_ui_obj *zl_ui_button_create(zl_ui_obj *parent, const char *text);   /* text NULL = empty */
+zl_ui_obj *zl_ui_button_label(zl_ui_obj *b);
+enum { ZL_UI_BTN_FILLED, ZL_UI_BTN_OUTLINE, ZL_UI_BTN_TEXT, ZL_UI_BTN_DANGER, ZL_UI_BTN_ROUND };
+void zl_ui_button_set_kind(zl_ui_obj *b, uint8_t kind);
+
+zl_ui_obj *zl_ui_checkbox_create(zl_ui_obj *parent, const char *text);
+zl_ui_obj *zl_ui_radio_create(zl_ui_obj *parent, const char *text);    /* one per parent is on */
+zl_ui_obj *zl_ui_switch_create(zl_ui_obj *parent);
+bool zl_ui_is_checked(const zl_ui_obj *o);
+void zl_ui_set_checked(zl_ui_obj *o, bool on);
+
+zl_ui_obj *zl_ui_led_create(zl_ui_obj *parent, zl_color c);
+void zl_ui_led_set(zl_ui_obj *led, uint8_t brightness);    /* 0 off .. 255 full */
+
+zl_ui_obj *zl_ui_divider_create(zl_ui_obj *parent, bool vertical);
+zl_ui_obj *zl_ui_badge_create(zl_ui_obj *parent, int count);   /* small number bubble */
+void zl_ui_badge_set(zl_ui_obj *b, int count);
+zl_ui_obj *zl_ui_chip_create(zl_ui_obj *parent, const char *text, bool closable);
+zl_ui_obj *zl_ui_card_create(zl_ui_obj *parent);
+zl_ui_obj *zl_ui_image_create(zl_ui_obj *parent, const zl_ui_image_dsc *img);
+void zl_ui_image_set_tint(zl_ui_obj *im, zl_color c);
+zl_ui_obj *zl_ui_icon_create(zl_ui_obj *parent, const char *symbol, const zl_ui_font *f);
+zl_ui_obj *zl_ui_line_create(zl_ui_obj *parent, const zl_coord *xy, int n_points, int width);   /* xy pairs, local */
+zl_ui_obj *zl_ui_avatar_create(zl_ui_obj *parent, const char *initials, zl_color c);
+
+/* ------------------------------------------------------------------ widgets: values */
+
+zl_ui_obj *zl_ui_slider_create(zl_ui_obj *parent, int32_t min, int32_t max, int32_t val);
+zl_ui_obj *zl_ui_range_create(zl_ui_obj *parent, int32_t min, int32_t max, int32_t lo, int32_t hi);
+void zl_ui_range_get(const zl_ui_obj *r, int32_t *lo, int32_t *hi);
+zl_ui_obj *zl_ui_bar_create(zl_ui_obj *parent, int32_t min, int32_t max, int32_t val);
+zl_ui_obj *zl_ui_arc_create(zl_ui_obj *parent, int32_t min, int32_t max, int32_t val);   /* draggable */
+zl_ui_obj *zl_ui_knob_create(zl_ui_obj *parent, int32_t min, int32_t max, int32_t val);
+zl_ui_obj *zl_ui_progress_ring_create(zl_ui_obj *parent, int32_t percent);
+zl_ui_obj *zl_ui_spinbox_create(zl_ui_obj *parent, int32_t min, int32_t max, int32_t val, int32_t step);
+zl_ui_obj *zl_ui_rating_create(zl_ui_obj *parent, int stars, int val);
+zl_ui_obj *zl_ui_segmented_create(zl_ui_obj *parent, const char *items);   /* "A\nB\nC" */
+zl_ui_obj *zl_ui_stepper_create(zl_ui_obj *parent, int steps, int current);
+zl_ui_obj *zl_ui_colorpicker_create(zl_ui_obj *parent, uint16_t hue);
+zl_color zl_ui_colorpicker_get(const zl_ui_obj *cp);
+zl_ui_obj *zl_ui_joystick_create(zl_ui_obj *parent);       /* value: x,y -100..100 */
+void zl_ui_joystick_get(const zl_ui_obj *j, int *x, int *y);
+zl_ui_obj *zl_ui_spinner_create(zl_ui_obj *parent);
+zl_ui_obj *zl_ui_level_create(zl_ui_obj *parent, int segments, int32_t val);  /* VU meter, 0..100 */
+/* Common for value widgets */
+int32_t zl_ui_get_value(const zl_ui_obj *o);
+void zl_ui_set_value(zl_ui_obj *o, int32_t v, bool anim);
+void zl_ui_set_range(zl_ui_obj *o, int32_t min, int32_t max);
+
+/* ------------------------------------------------------------------ widgets: text */
+
+zl_ui_obj *zl_ui_textarea_create(zl_ui_obj *parent, const char *placeholder, bool one_line);
+void zl_ui_textarea_set_text(zl_ui_obj *ta, const char *text);
+const char *zl_ui_textarea_get_text(const zl_ui_obj *ta);
+void zl_ui_textarea_add(zl_ui_obj *ta, const char *utf8);
+void zl_ui_textarea_backspace(zl_ui_obj *ta);
+void zl_ui_textarea_set_password(zl_ui_obj *ta, bool on);
+void zl_ui_textarea_set_max(zl_ui_obj *ta, uint16_t max_bytes);
+enum { ZL_UI_KB_LOWER, ZL_UI_KB_UPPER, ZL_UI_KB_SYMBOLS, ZL_UI_KB_NUMBER };
+zl_ui_obj *zl_ui_keyboard_create(zl_ui_obj *parent, zl_ui_obj *textarea);
+void zl_ui_keyboard_set_target(zl_ui_obj *kb, zl_ui_obj *textarea);
+void zl_ui_keyboard_set_mode(zl_ui_obj *kb, uint8_t mode);
+/* Button matrix: "1\n2\n3\n\n4\n5" ("\n\n" = new row). Event param = pressed index. */
+zl_ui_obj *zl_ui_buttons_create(zl_ui_obj *parent, const char *map);
+void zl_ui_buttons_set_map(zl_ui_obj *bm, const char *map);
+int  zl_ui_buttons_selected(const zl_ui_obj *bm);
+const char *zl_ui_buttons_text(const zl_ui_obj *bm, int idx);
+void zl_ui_buttons_set_checkable(zl_ui_obj *bm, bool one_checked);
+
+/* ------------------------------------------------------------------ widgets: lists and navigation */
+
+zl_ui_obj *zl_ui_list_create(zl_ui_obj *parent);
+zl_ui_obj *zl_ui_list_add(zl_ui_obj *list, const char *icon, const char *text, const char *detail);
+zl_ui_obj *zl_ui_list_section(zl_ui_obj *list, const char *title);
+zl_ui_obj *zl_ui_dropdown_create(zl_ui_obj *parent, const char *options, int selected);
+zl_ui_obj *zl_ui_roller_create(zl_ui_obj *parent, const char *options, int selected, int rows);
+int  zl_ui_get_selected(const zl_ui_obj *o);              /* dropdown, roller, segmented, tabview */
+void zl_ui_set_selected(zl_ui_obj *o, int idx, bool anim);
+const char *zl_ui_get_selected_text(const zl_ui_obj *o, char *buf, size_t n);
+zl_ui_obj *zl_ui_tabview_create(zl_ui_obj *parent);
+zl_ui_obj *zl_ui_tabview_add(zl_ui_obj *tv, const char *name);   /* returns the page */
+zl_ui_obj *zl_ui_tileview_create(zl_ui_obj *parent);
+zl_ui_obj *zl_ui_tileview_add(zl_ui_obj *tv);                    /* returns the tile */
+zl_ui_obj *zl_ui_dots_create(zl_ui_obj *parent, int count, int current);   /* page dots */
+zl_ui_obj *zl_ui_window_create(zl_ui_obj *parent, const char *title, bool back_button);
+zl_ui_obj *zl_ui_window_content(zl_ui_obj *win);
+zl_ui_obj *zl_ui_msgbox_create(const char *title, const char *text, const char *buttons);   /* modal */
+void zl_ui_msgbox_close(zl_ui_obj *mb);
+zl_ui_obj *zl_ui_toast_show(const char *text, uint32_t ms);
+zl_ui_obj *zl_ui_statusbar_create(zl_ui_obj *parent);
+void zl_ui_statusbar_set(zl_ui_obj *sb, const char *time, int wifi_bars, int battery_pct);
+zl_ui_obj *zl_ui_menu_create(zl_ui_obj *parent, const char *title);
+zl_ui_obj *zl_ui_menu_page(zl_ui_obj *menu, const char *title);   /* sub page (hidden) */
+zl_ui_obj *zl_ui_menu_link(zl_ui_obj *page, const char *icon, const char *text, zl_ui_obj *to_page);
+zl_ui_obj *zl_ui_menu_root(zl_ui_obj *menu);
+zl_ui_obj *zl_ui_tooltip_create(zl_ui_obj *anchor, const char *text);
+zl_ui_obj *zl_ui_accordion_create(zl_ui_obj *parent, const char *title, bool open);
+zl_ui_obj *zl_ui_accordion_content(zl_ui_obj *acc);
+
+/* ------------------------------------------------------------------ widgets: data and gauges */
+
+zl_ui_obj *zl_ui_chart_create(zl_ui_obj *parent, uint8_t kind, int points);   /* line / bar / area */
+enum { ZL_UI_CHART_LINE, ZL_UI_CHART_BAR, ZL_UI_CHART_AREA };
+int  zl_ui_chart_series(zl_ui_obj *ch, zl_color c);       /* index or -1 (max 4) */
+void zl_ui_chart_push(zl_ui_obj *ch, int series, int16_t v);   /* shift in a new point */
+void zl_ui_chart_set(zl_ui_obj *ch, int series, int idx, int16_t v);
+void zl_ui_chart_range(zl_ui_obj *ch, int16_t min, int16_t max);
+zl_ui_obj *zl_ui_sparkline_create(zl_ui_obj *parent, int points);
+zl_ui_obj *zl_ui_pie_create(zl_ui_obj *parent, bool donut);
+void zl_ui_pie_add(zl_ui_obj *pie, int32_t value, zl_color c);
+zl_ui_obj *zl_ui_table_create(zl_ui_obj *parent, int rows, int cols);
+void zl_ui_table_set(zl_ui_obj *t, int row, int col, const char *text);
+zl_ui_obj *zl_ui_calendar_create(zl_ui_obj *parent, int year, int month, int day);
+void zl_ui_calendar_get(const zl_ui_obj *c, int *year, int *month, int *day);
+zl_ui_obj *zl_ui_gauge_create(zl_ui_obj *parent, int32_t min, int32_t max, int32_t val, const char *unit);
+zl_ui_obj *zl_ui_scale_create(zl_ui_obj *parent, int32_t min, int32_t max, int major, int minor, bool vertical);
+zl_ui_obj *zl_ui_clock_create(zl_ui_obj *parent, int h, int m, int s);
+void zl_ui_clock_set(zl_ui_obj *c, int h, int m, int s);
+zl_ui_obj *zl_ui_segment_display_create(zl_ui_obj *parent, const char *text, int digit_h);   /* 7-segment */
+void zl_ui_segment_display_set(zl_ui_obj *s, const char *text);
+zl_ui_obj *zl_ui_battery_create(zl_ui_obj *parent, int percent, bool charging);
+zl_ui_obj *zl_ui_signal_create(zl_ui_obj *parent, int bars);   /* 0..4 */
+zl_ui_obj *zl_ui_thermometer_create(zl_ui_obj *parent, int32_t min, int32_t max, int32_t val);
+zl_ui_obj *zl_ui_compass_create(zl_ui_obj *parent, int heading_deg);
+zl_ui_obj *zl_ui_canvas_create(zl_ui_obj *parent, zl_coord w, zl_coord h, uint32_t *px);   /* XRGB8888 user buffer */
+zl_ui_obj *zl_ui_heatmap_create(zl_ui_obj *parent, int cols, int rows, const uint8_t *cells);  /* 0..255 */
+
+#ifdef __cplusplus
+}
+#endif
+#endif
