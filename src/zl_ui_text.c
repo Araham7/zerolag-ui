@@ -228,6 +228,45 @@ void zl_ui_draw_glyph_idx(zl_ui_draw *d, int x, int y, const zl_ui_font *f, cons
 	if (g->w) draw_gl(d, x, y, f, of, g, c, opa);
 }
 
+/* Reads a packed (RLE) glyph one row at a time into normal 4-bit rows. */
+typedef struct { const uint8_t *p; int run, lit; uint8_t val, hi; } rle_rd;
+static unsigned rle_px(rle_rd *r)
+{
+	for (;;) {
+		if (r->run) { r->run--; return r->val; }
+		if (r->lit) {
+			r->lit--;
+			unsigned v = r->hi ? *r->p >> 4 : *r->p++ & 15;
+			r->hi = !r->hi;
+			return v;
+		}
+		if (!r->hi) { r->p++; r->hi = 1; }                 /* a literal block ended inside a byte */
+		uint8_t b = *r->p++;
+		if (b < 0x80) { r->run = (b & 63) + 1; r->val = b & 0x40 ? 15 : 0; }
+		else r->lit = (b & 127) + 1;
+	}
+}
+static void rle_row(rle_rd *r, uint8_t *row, int w)
+{
+	for (int x = 0; x < w; x += 2) {
+		unsigned a = rle_px(r), b = x + 1 < w ? rle_px(r) : 0;
+		row[x >> 1] = (uint8_t)(a << 4 | b);
+	}
+}
+
+void zl_ui_glyph_alpha(const zl_ui_font *f, const zl_ui_glyph *g, uint8_t *out)
+{
+	int stride = (g->w + 1) / 2;
+	uint8_t row[128];
+	rle_rd r = { f->bmp + g->ofs, 0, 0, 0, 1 };
+	for (int y = 0; y < g->h; y++) {
+		const uint8_t *src = row;
+		if (f->bpp & ZL_UI_FONT_RLE) rle_row(&r, row, g->w);
+		else src = f->bmp + g->ofs + (size_t)y * stride;
+		for (int x = 0; x < g->w; x++) out[y * g->w + x] = (uint8_t)(((src[x >> 1] >> ((x & 1) ? 0 : 4)) & 15) * 17);
+	}
+}
+
 static void draw_gl(zl_ui_draw *d, int x, int y, const zl_ui_font *f, const zl_ui_font *of, const zl_ui_glyph *g, zl_color c, uint8_t opa)
 {
 	int gx = x + g->x, gy = y + g->y + (f->base - of->base);
@@ -237,10 +276,16 @@ static void draw_gl(zl_ui_draw *d, int x, int y, const zl_ui_font *f, const zl_u
 	int stride = (g->w + 1) / 2, bw = d->buf_a.x1 - d->buf_a.x0;
 	const uint8_t *b = of->bmp + g->ofs;
 	unsigned op = (unsigned)opa * d->opa / 255;
+	/* packed glyph: unpack the rows we draw, one at a time */
+	bool rle = of->bpp & ZL_UI_FONT_RLE;
+	uint8_t rowbuf[128];
+	rle_rd rr = { b, 0, 0, 0, 1 };
+	if (rle) for (int j = gy; j < cl.y0; j++) rle_row(&rr, rowbuf, g->w);
 	if (d->fmt == ZL_UI_FMT_XRGB8888) {                   /* fast path: straight into the buffer */
 		unsigned cr = c >> 16 & 255, cg = c >> 8 & 255, cb = c & 255;
 		for (int j = cl.y0; j < cl.y1; j++) {
 			const uint8_t *row = b + (j - gy) * stride;
+			if (rle) { rle_row(&rr, rowbuf, g->w); row = rowbuf; }
 			uint32_t *p = (uint32_t *)d->buf + (size_t)(j - d->buf_a.y0) * bw + (cl.x0 - d->buf_a.x0);
 			for (int i = cl.x0; i < cl.x1; i++, p++) {
 				int k = i - gx;
@@ -256,6 +301,7 @@ static void draw_gl(zl_ui_draw *d, int x, int y, const zl_ui_font *f, const zl_u
 	}
 	for (int j = cl.y0; j < cl.y1; j++) {
 		const uint8_t *row = b + (j - gy) * stride;
+		if (rle) { rle_row(&rr, rowbuf, g->w); row = rowbuf; }
 		for (int i = cl.x0; i < cl.x1; i++) {
 			int k = i - gx;
 			unsigned v = (row[k >> 1] >> ((k & 1) ? 0 : 4)) & 15;

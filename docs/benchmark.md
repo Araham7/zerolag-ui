@@ -112,4 +112,4 @@ The machine is shared with other work, so single runs move a lot: in one of the 
 | CPU renderer | 6.1 ms |
 | OpenGL ES 2 on llvmpipe | 11.4 ms |
 
-The pictures match (0.000% of pixels differ by more than 24 of 255, biggest channel difference 3). A normal page is one draw call. Because llvmpipe runs on the CPU, this is **not** the speed of a real GPU, and we have not compared with LVGL's GPU support. Real GPU numbers (Raspberry Pi, Adreno on the Poco F1) will be added here when they are measured. See [gpu.md](gpu.md).
+The 5 language pages (Hindi, Bangla, Urdu, 20 languages, Nastaliq) match too. The pictures match (0.000% of pixels differ by more than 24 of 255, biggest channel difference 3). A normal page is one draw call. Because llvmpipe runs on the CPU, this is **not** the speed of a real GPU, and we have not compared with LVGL's GPU support. Real GPU numbers (Raspberry Pi, Adreno on the Poco F1) will be added here when they are measured. See [gpu.md](gpu.md).

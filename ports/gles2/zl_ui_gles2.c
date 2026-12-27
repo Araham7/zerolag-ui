@@ -398,11 +398,7 @@ static bool atlas_get(zl_ui_gles2 *g, const zl_ui_font *f, const zl_ui_glyph *gl
 				if (n > GHASH / 2) break;                      /* table too full */
 				if (g->ax + gl->w + 1 > ATLAS) { g->ax = 0; g->ay += g->shelf_h + 1; g->shelf_h = 0; }
 				if (g->ay + gl->h > ATLAS) break;                /* atlas full */
-				int stride = (gl->w + 1) / 2;
-				const uint8_t *b = f->bmp + gl->ofs;
-				for (int y = 0; y < gl->h; y++)
-					for (int x = 0; x < gl->w; x++)
-						g->tmp[y * gl->w + x] = (uint8_t)(((b[y * stride + (x >> 1)] >> ((x & 1) ? 0 : 4)) & 15) * 17);
+				zl_ui_glyph_alpha(f, gl, g->tmp);
 				glActiveTexture(GL_TEXTURE0);
 				glBindTexture(GL_TEXTURE_2D, g->atlas);
 				glTexSubImage2D(GL_TEXTURE_2D, 0, g->ax, g->ay, gl->w, gl->h, GL_ALPHA, GL_UNSIGNED_BYTE, g->tmp);

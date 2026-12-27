@@ -57,8 +57,13 @@ typedef struct zl_ui_otl {
 	uint8_t script, px;                        /* ZL_UI_SCRIPT_*, pixel size */
 } zl_ui_otl;
 
+/* bpp: 4 = 4-bit pixels, two in a byte, rows of (w + 1) / 2 bytes.
+ * 4 | ZL_UI_FONT_RLE = the same pixels packed (script fonts): per glyph, from bmp + ofs, codes
+ * 0x00-0x3F = 1-64 empty pixels, 0x40-0x7F = 1-64 full pixels, 0x80-0xFF = 1-128 pixels
+ * given next, two in a byte. Read a glyph with zl_ui_glyph_alpha(). */
+#define ZL_UI_FONT_RLE 0x10
 typedef struct zl_ui_font {
-	uint8_t line_h, base, bpp;                 /* base = baseline from line top; bpp 4 */
+	uint8_t line_h, base, bpp;                 /* base = baseline from line top; bpp 4 (| ZL_UI_FONT_RLE) */
 	uint16_t count;                            /* glyphs with a code point */
 	const uint32_t *cp;                        /* sorted code points */
 	const zl_ui_glyph *gl;                     /* count glyphs, then (script fonts) shaped forms */
@@ -81,6 +86,7 @@ typedef struct zl_ui_font {
 enum { ZL_UI_SCRIPT_LATN, ZL_UI_SCRIPT_DEVA, ZL_UI_SCRIPT_BENG, ZL_UI_SCRIPT_GURU, ZL_UI_SCRIPT_GUJR,
        ZL_UI_SCRIPT_ORYA, ZL_UI_SCRIPT_TAML, ZL_UI_SCRIPT_TELU, ZL_UI_SCRIPT_KNDA, ZL_UI_SCRIPT_MLYM,
        ZL_UI_SCRIPT_ARAB = 20, ZL_UI_SCRIPT_HEBR, ZL_UI_SCRIPT_THAI, ZL_UI_SCRIPT_ETHI };
+void zl_ui_glyph_alpha(const zl_ui_font *f, const zl_ui_glyph *g, uint8_t *out);  /* w*h bytes 0..255, for GPU code */
 int  zl_ui_font_add(const zl_ui_font *f);          /* 0 ok, -1 list full (ZL_UI_MAX_FONTS) */
 void zl_ui_font_clear(void);                       /* forget all added fonts */
 void zl_ui_font_add_world(void);                   /* every script font below (big: about 2.5 MB flash) */

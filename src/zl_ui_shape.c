@@ -30,6 +30,15 @@ typedef struct {
 static gi B[NMAX + 32];
 static int N;
 static bool RUN_RTL;      /* direction of the run being shaped (for cursive attachment) */
+
+/* Only for tools/shape-trace.c: report every glyph the buffer ever holds, so a font can
+ * be cut down to what an app's text needs. Not built into the library. */
+#ifdef ZL_UI_SHAPE_TRACE
+void zl_ui_shape_trace(uint16_t g);
+#define TRACE_BUF() do { for (int t_ = 0; t_ < N; t_++) zl_ui_shape_trace(B[t_].g); } while (0)
+#else
+#define TRACE_BUF() do { } while (0)
+#endif
 static const zl_ui_otl *O;
 static uint8_t next_lig;
 
@@ -148,8 +157,10 @@ static void apply_lookup(int li, uint32_t mask, bool per_syl, bool auto_zwj, boo
 		int nx = i + 1, dl = 0;
 		bool done = false;
 		for (int s = 0; s < L[3] && !done; s++) done = apply_one(&c, type, SUBT(((uint32_t)L[4] << 16 | L[5]) + (uint32_t)s), i, &nx, &dl);
+		if (done) TRACE_BUF();
 		i = done ? nx : i + 1;
 	}
+	TRACE_BUF();
 }
 
 static void apply_lookup_at(int li, int i, const lctx *outer, int *delta)
@@ -161,6 +172,7 @@ static void apply_lookup_at(int li, int i, const lctx *outer, int *delta)
 	for (int s = 0; s < L[3]; s++)
 		if (apply_one(&c, L[0], SUBT(((uint32_t)L[4] << 16 | L[5]) + (uint32_t)s), i, &nx, &dl)) break;
 	*delta += dl;
+	TRACE_BUF();
 }
 
 /* context / chain context, encoded as chain rules (see make-script-font.py) */
@@ -477,7 +489,8 @@ static const uint16_t *find_feature(uint32_t tag, int table)
 /* Apply the lookups of these features together, in lookup order (one "stage"). */
 static void stage(const fspec *fs, int n, int table)
 {
-	struct { uint16_t lk; uint32_t mask; uint8_t flags; } L[160];
+	typedef struct { uint16_t lk; uint32_t mask; uint8_t flags; } stl;
+	stl L[160];
 	int nl = 0;
 	for (int k = 0; k < n; k++) {
 		const uint16_t *f = find_feature(fs[k].tag, table);
@@ -490,7 +503,7 @@ static void stage(const fspec *fs, int n, int table)
 		}
 	}
 	for (int a = 1; a < nl; a++)                              /* sort by lookup index */
-		for (int b = a; b > 0 && L[b - 1].lk > L[b].lk; b--) { __typeof__(L[0]) t = L[b]; L[b] = L[b - 1]; L[b - 1] = t; }
+		for (int b = a; b > 0 && L[b - 1].lk > L[b].lk; b--) { stl t = L[b]; L[b] = L[b - 1]; L[b - 1] = t; }
 	for (int k = 0; k < nl; k++) {
 		if (table == 0) apply_lookup(L[k].lk, L[k].mask, L[k].flags & 1, !(L[k].flags & 2), !(L[k].flags & 2));
 		else {
@@ -503,6 +516,7 @@ static void stage(const fspec *fs, int n, int table)
 				for (int s = 0; s < Lh[3] && !done; s++) done = gpos_apply(&c, Lh[0], SUBT(((uint32_t)Lh[4] << 16 | Lh[5]) + (uint32_t)s), i, &nx, &dl);
 				i = done ? nx : i + 1;
 			}
+			TRACE_BUF();
 		}
 	}
 }
@@ -1064,6 +1078,7 @@ static int shape_run(const zl_ui_font *f, const uint32_t *cps, const uint16_t *c
 		if (cps[i] == 0x200D) b->flags |= GF_ZWJ;
 		if (cps[i] == 0x200C) b->flags |= GF_ZWNJ;
 	}
+	TRACE_BUF();
 	int s = O->script;
 	if (s >= ZL_UI_SCRIPT_DEVA && s <= ZL_UI_SCRIPT_MLYM) shape_indic(f);
 	else if (s == ZL_UI_SCRIPT_ARAB) shape_arabic();

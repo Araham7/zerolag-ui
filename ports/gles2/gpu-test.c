@@ -4,6 +4,18 @@
 #define main gallery_main
 #include "../../demos/gallery.c"
 #undef main
+/* the language pages too (Hindi, Bangla, Urdu, 20 languages, Nastaliq): packed script fonts */
+#define main languages_main
+#define pool lpool
+#define page lpage
+#define row lrow
+#define text ltext
+#include "../../demos/languages.c"
+#undef main
+#undef pool
+#undef page
+#undef row
+#undef text
 
 #include "zl_ui_egl.h"
 #include "zl_ui_gles2.h"
@@ -42,11 +54,14 @@ int main(int argc, char **argv)
 	uint32_t *cpu = malloc((size_t)N * 4);
 	zl_ui_sim sim;
 	if (zl_ui_sim_open(&sim, W, H, ZL_UI_FMT_XRGB8888, 40, pool, sizeof pool)) return 1;
-	static void (*const pg[])(void) = { basic, values, text_page, list_page, tabs_page, win_page, overlay_page, chart_page, gauge_page, table_page, dark_page };
-	static const char *nm[] = { "01-basic", "02-values", "03-text", "04-lists", "05-tabs", "06-menu-window", "07-popups", "08-charts", "09-gauges", "10-table-calendar", "11-dark-theme" };
+	static void (*const pg[])(void) = { basic, values, text_page, list_page, tabs_page, win_page, overlay_page, chart_page, gauge_page, table_page, dark_page,
+		hindi, bangla, urdu, world, nastaliq };
+	static const char *nm[] = { "01-basic", "02-values", "03-text", "04-lists", "05-tabs", "06-menu-window", "07-popups", "08-charts", "09-gauges", "10-table-calendar", "11-dark-theme",
+		"lang-01-hindi", "lang-02-bangla", "lang-03-urdu", "lang-04-world", "lang-05-nastaliq" };
 	int fails = 0;
 	double cpu_us = 0, gpu_us = 0;
-	for (int i = 0; i < 11; i++) {
+	for (int i = 0; i < 16; i++) {
+		if (i == 11) { zl_ui_use_theme(0); zl_ui_font_add_world(); }
 		zl_ui_obj_clean(zl_ui_top_layer());
 		use_gpu(&sim, false);
 		pg[i](); zl_ui_sim_wait(400);
@@ -79,7 +94,7 @@ int main(int argc, char **argv)
 		if (!ok) fails++;
 		printf("%-18s %s  differ %.3f%% of pixels (max %d)  draw calls %u, quads %u  full redraw CPU %u us, GPU %u us\n",
 		       nm[i], ok ? "ok  " : "FAIL", pct, maxd, calls, quads, best_c, best_g);
-		cpu_us += best_c; gpu_us += best_g;
+		if (i < 11) { cpu_us += best_c; gpu_us += best_g; }
 		char p[256];
 		snprintf(p, sizeof p, "%s/gpu-%s.png", out, nm[i]);
 		zl_ui_sim_png(&sim, p);
@@ -89,7 +104,7 @@ int main(int argc, char **argv)
 			zl_ui_sim_png(&sim, p);
 		}
 	}
-	printf("all pages: CPU %.0f us, GPU %.0f us (renderer: %s)\n", cpu_us, gpu_us, ren);
+	printf("all 11 gallery pages: CPU %.0f us, GPU %.0f us (renderer: %s)\n", cpu_us, gpu_us, ren);
 	printf("gpu-test: %s\n", fails ? "FAIL" : "PASS");
 	zl_ui_sim_close(&sim);
 	zl_ui_gles2_destroy(gl);
