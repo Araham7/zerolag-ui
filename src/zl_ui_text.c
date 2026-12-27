@@ -91,6 +91,7 @@ void zl_ui_draw_glyph(zl_ui_draw *d, int x, int y, const zl_ui_font *f, uint32_t
 	int gx = x + g->x, gy = y + g->y + (f->base - of->base);
 	zl_ui_area ga = { (zl_coord)gx, (zl_coord)gy, (zl_coord)(gx + g->w), (zl_coord)(gy + g->h) }, cl;
 	if (!zl_ui_area_clip(&cl, &ga, &d->clip)) return;
+	if (d->gpu && d->gpu->glyph && d->gpu->glyph(d->gpu, d, gx, gy, of, g, c, (uint8_t)(opa * d->opa / 255))) return;
 	int stride = (g->w + 1) / 2, bw = d->buf_a.x1 - d->buf_a.x0;
 	const uint8_t *b = of->bmp + g->ofs;
 	unsigned op = (unsigned)opa * d->opa / 255;

@@ -15,6 +15,7 @@ All screens: [**gallery**](docs/gallery.md).
 
 - **60 widgets**: buttons, sliders, arcs, knobs, switches, lists, menus, tabs, keyboard, charts, gauges, calendar, table, clock, 7-segment display, compass, heatmap and more ([full list](docs/widgets.md)).
 - **Faster than LVGL 9.6.1** in every test of our benchmark on a PC: touch to screen 2.4 to 4.1 times faster, slider update 2.7 to 4 times faster, full redraw 1.5 to 2 times faster, 1.8 to 3.4 times less UI memory ([numbers and method](docs/benchmark.md)).
+- **GPU when there is one, CPU always**: a full **OpenGL ES 2** renderer (Raspberry Pi, phone GPUs, Linux), and the **STM32 DMA2D** and **ESP32-P4 PPA** 2D engines. Whatever a GPU does not draw, the CPU draws, so it works on every chip ([GPU and 2D engines](docs/gpu.md)).
 - **No malloc**: you give one memory pool. A 240x320 screen with a few widgets needs about 7 KB of it.
 - **Adaptive, 20 themes**: the theme picks sizes for the screen (small MCU screen, tablet, phone), and 20 ready color themes (light, dark, AMOLED black, high contrast, ZeroLag, ocean, forest, sunset, retro terminal...) switch while the app runs with one call ([themes](docs/themes.md)).
 - **Touch, buttons, rotary encoder and keyboard**, scrolling with momentum and snap, long press, animations, timers.
@@ -33,6 +34,7 @@ flowchart LR
         L["Layout<br/>row / column / grow"]
         D["Dirty areas<br/>only what changed"]
         R["Draw<br/>antialiased, into a small buffer"]
+        GP["GPU / 2D engine (optional)<br/>OpenGL ES 2, DMA2D, PPA"]
         I["Input<br/>touch, keys, encoder"]
         T["Timers and animations"]
     end
@@ -42,6 +44,7 @@ flowchart LR
         C["tick(ms) from a clock"]
     end
     W --> L --> D --> R --> F
+    R -. "what the GPU can do" .-> GP --> F
     P --> I --> W
     C --> T --> W
     F --> S["Screen: ILI9341, ST7789,<br/>Linux /dev/fb0, ZeroLag compositor"]
@@ -100,6 +103,9 @@ Step by step guides for each board are in [**tutorials/**](tutorials/README.md).
 | ESP32 (ESP-IDF 5) | `ports/esp-idf/example` | Written, not built (no ESP-IDF here) |
 | Arduino 32-bit (ESP32, RP2040, SAMD, Due, Teensy, STM32duino) | `examples/*.ino` | Compiled and run on PC with stand-in Arduino headers |
 | STM32 (HAL, CubeIDE) | `ports/stm32-hal` | Compiled with arm-none-eabi-gcc (Cortex-M4 and M0+) |
+| GPU: OpenGL ES 2 | `ports/gles2` | Runs on PC with Mesa llvmpipe (software GPU); all 11 gallery pages match the CPU picture. Real GPU not tested yet |
+| GPU: STM32 DMA2D | `ports/stm32-hal/zl_ui_dma2d.c` | Checked on PC against a DMA2D model (`tests/test_dma2d.c`); not run on a board |
+| GPU: ESP32-P4 PPA | `ports/esp-idf/ppa` | Compiled on PC against the ESP-IDF 5.4 PPA headers; not built with ESP-IDF, not run |
 | Arduino Uno / Nano / Mega (lite) | `lite/examples` | Built with avr-gcc for ATmega328P: 4-screen demo 12.7 KB flash, 756 B RAM; all 45 widgets of 0.2 in one program 30.3 KB flash, 2.1 KB RAM (Mega) |
 
 Drivers in `src/drivers/` (written from the datasheets): displays **ILI9341, ST7789** (with offsets, rotation, inversion); touch **XPT2046, FT6206/FT6336, GT911, CST816**. They need only 2 or 3 bus functions from your board.
@@ -134,11 +140,11 @@ On a microcontroller the times are longer (slower CPU, SPI bus), but the ratio s
 src/            the toolkit (zl_ui.h is the only header you need)
 src/drivers/    ILI9341, ST7789, XPT2046, FT6206, GT911, CST816
 src/fonts/      DejaVu Sans fonts as C arrays (+ their license)
-ports/          sim, zerolag, linux-fb, esp-idf, stm32-hal
+ports/          sim, zerolag, linux-fb, esp-idf (+ ppa), stm32-hal (+ dma2d), gles2 (GPU)
 examples/       Arduino sketches (32-bit boards)
 lite/           zerolag-ui-lite for Uno / Nano / Mega: 46 widgets, 143 icons (own Arduino library)
 demos/          gallery.c, draws every widget page
-tests/          core tests, Arduino compile check
+tests/          core tests, DMA2D model test, Arduino compile check
 bench/          speed comparison with LVGL
 docs/           design, widgets, porting, benchmark, lite
 tutorials/      step by step guides with full code for each board
@@ -152,6 +158,7 @@ tools/          font maker
 - [docs/design.md](docs/design.md): how the core works (objects, layout, redraw, memory, input)
 - [docs/widgets.md](docs/widgets.md): every widget with its functions
 - [docs/porting.md](docs/porting.md): put zerolag-ui on a new board
+- [docs/gpu.md](docs/gpu.md): **GPU and 2D engines** (OpenGL ES 2, STM32 DMA2D, ESP32-P4 PPA)
 - [docs/benchmark.md](docs/benchmark.md): the LVGL comparison, method and raw numbers
 - [docs/lite.md](docs/lite.md): **zerolag-ui-lite for small RAM boards**
 - [tutorials/](tutorials/README.md): ESP32, Arduino, STM32, Raspberry Pi, ZeroLag OS, Uno, wiring

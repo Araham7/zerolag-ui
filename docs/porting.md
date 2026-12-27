@@ -107,6 +107,10 @@ t.primary = ZL_UI_RGB(0, 160, 120);
 zl_ui_set_theme(&t);
 ```
 
+## 7. GPU or 2D engine (optional)
+
+If your chip has one, set `disp.gpu` before `zl_ui_init()`: `zl_ui_dma2d_gpu()` (STM32 with DMA2D), `zl_ui_ppa_gpu(bytes)` (ESP32-P4), or `zl_ui_gles2_gpu(g)` (OpenGL ES 2 on Linux / Raspberry Pi / ZeroLag OS). Anything the engine does not draw is drawn by the CPU, so a wrong or missing engine never leaves a hole. Details and the interface for your own engine: [gpu.md](gpu.md).
+
 ## Checklist when the screen stays black or looks wrong
 
 | What you see | Look at |
