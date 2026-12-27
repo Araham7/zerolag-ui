@@ -45,6 +45,7 @@ screens: all build/lite-gallery
 	build/gallery screenshots
 	build/themes screenshots
 	build/hello screenshots/hello.png
+	build/test_lcd build/tmp && cp build/tmp/gc9a01-round.png screenshots/driver-gc9a01-round.png && cp build/tmp/st7796-rot0.png screenshots/driver-st7796.png
 	build/lite-gallery screenshots
 
 GL_LIBS ?= -lEGL -lGLESv2

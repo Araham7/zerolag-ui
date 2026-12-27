@@ -1,6 +1,6 @@
 # 01: Any microcontroller (generic port)
 
-This guide puts zerolag-ui on any 32-bit microcontroller with an SPI display (ILI9341 or ST7789) and a touch chip. You write 3 small bus functions for your chip; zerolag-ui's own drivers do the rest. ESP32, STM32, RP2040, nRF52, GD32, CH32V, i.MX RT, SAMD all work the same way.
+This guide puts zerolag-ui on any 32-bit microcontroller with an SPI display (ILI9341, ST7789, ST7796S or the round GC9A01) and a touch chip. You write 3 small bus functions for your chip; zerolag-ui's own drivers do the rest. ESP32, STM32, RP2040, nRF52, GD32, CH32V, i.MX RT, SAMD all work the same way.
 
 **You need:** a 32-bit MCU with at least about 64 KB flash and 32 KB RAM (less if you use fewer fonts and a smaller pool), an SPI display, optional touch, and your chip's normal build tools.
 
@@ -13,7 +13,7 @@ flowchart LR
         D["millis()"]
     end
     subgraph ZL["zerolag-ui gives"]
-        E["zl_ui_lcd_init / zl_ui_lcd_flush<br/>(ILI9341, ST7789)"]
+        E["zl_ui_lcd_init / zl_ui_lcd_flush<br/>(ILI9341, ST7789, ST7796S, GC9A01)"]
         F["zl_ui_xpt2046_read, zl_ui_ft6x06_read,<br/>zl_ui_gt911_read, zl_ui_cst816_read"]
         G["widgets, layout, drawing"]
     end
@@ -105,7 +105,7 @@ int main(void)
 	pin_rst(0); delay_ms(10); pin_rst(1); delay_ms(120);
 
 	lcd.bus.cmd = lcd_cmd; lcd.bus.pixels = lcd_pixels; lcd.bus.delay_ms = wait_ms;
-	lcd.type = ZL_UI_LCD_ILI9341;                /* or ZL_UI_LCD_ST7789 (then usually lcd.invert = 1) */
+	lcd.type = ZL_UI_LCD_ILI9341;                /* or ZL_UI_LCD_ST7789 (then usually lcd.invert = 1), ZL_UI_LCD_ST7796, ZL_UI_LCD_GC9A01 */
 	lcd.rotation = 0; lcd.bgr = 1; lcd.w = W; lcd.h = H;
 	zl_ui_lcd_init(&lcd);
 

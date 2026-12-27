@@ -1,5 +1,5 @@
 /* zl_ui_drivers.c: see zl_ui_drivers.h. Register values are from the ILI9341, ST7789,
- * XPT2046, FT6x06, GT911 and CST816 datasheets. */
+ * ST7796S, GC9A01, XPT2046, FT6x06, GT911 and CST816 datasheets. */
 #include "zl_ui_drivers.h"
 
 /* ------------------------------------------------------------ display */
@@ -23,14 +23,23 @@ void zl_ui_lcd_init(zl_ui_lcd *l)
 		cn(l, 0xC5, vm1, 2); cn(l, 0xC7, vm2, 1);   /* VCOM control 1, 2 */
 		cn(l, 0xB1, frm, 2);                        /* frame rate 70 Hz */
 		cn(l, 0xB6, dfun, 3);                       /* display function control */
+	} else if (l->type == ZL_UI_LCD_GC9A01) {
+		c0(l, 0xFE);                                /* inter register enable 1 */
+		c0(l, 0xEF);                                /* inter register enable 2 */
 	}
-	static const uint8_t colmod[] = { 0x55 };      /* 16 bits per pixel */
+	/* ST7796S: its reset values (power, VCOM, gamma) work for most panels; only the pixel
+	 * format has to change (it wakes up in 18-bit mode). */
+	static const uint8_t colmod[] = { 0x55 };      /* 16 bits per pixel (DPI and DBI) */
 	cn(l, 0x3A, colmod, 1);
-	/* rotation */
+	/* rotation: ILI9341 and ST7796S modules have the glass mirrored (MX at rotation 0) */
 	static const uint8_t rot_ili[4] = { MADCTL_MX, MADCTL_MV, MADCTL_MY, MADCTL_MX | MADCTL_MY | MADCTL_MV };
 	static const uint8_t rot_st[4] = { 0, MADCTL_MX | MADCTL_MV, MADCTL_MX | MADCTL_MY, MADCTL_MY | MADCTL_MV };
-	uint8_t mad = (l->type == ZL_UI_LCD_ILI9341 ? rot_ili : rot_st)[l->rotation & 3] | (l->bgr ? MADCTL_BGR : 0);
+	bool ili = l->type == ZL_UI_LCD_ILI9341 || l->type == ZL_UI_LCD_ST7796;
+	uint8_t mad = (ili ? rot_ili : rot_st)[l->rotation & 3] | (l->bgr ? MADCTL_BGR : 0);
+	if (l->mirror) mad ^= MADCTL_MX;              /* column order: flips left-right as seen */
 	cn(l, 0x36, &mad, 1);
+	for (const uint8_t *p = l->init_seq; p && !(p[0] == 0x00 && p[1] == 0xFF); p += 2 + p[1])
+		cn(l, p[0], p + 2, p[1]);
 	c0(l, l->invert ? 0x21 : 0x20);               /* inversion on / off */
 	c0(l, 0x11);                                  /* sleep out */
 	l->bus.delay_ms(120);

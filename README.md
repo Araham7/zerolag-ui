@@ -54,7 +54,7 @@ flowchart LR
     R -. "what the GPU can do" .-> GP --> F
     P --> I --> W
     C --> T --> W
-    F --> S["Screen: ILI9341, ST7789,<br/>Linux /dev/fb0, ZeroLag compositor"]
+    F --> S["Screen: ILI9341, ST7789, ST7796S,<br/>GC9A01 (round), Linux /dev/fb0,<br/>ZeroLag compositor"]
 ```
 
 A touch is drawn **right away** inside `zl_ui_pointer()`, not at the next timer tick. Only the changed part of the screen is drawn, in strips that fit a small buffer, so a 240x320 screen works with a 7.5 KB buffer (16 rows). See [docs/design.md](docs/design.md).
@@ -115,10 +115,11 @@ Step by step guides for each board are in [**tutorials/**](tutorials/README.md).
 | GPU: OpenGL ES 2 | `ports/gles2` | Runs on PC with Mesa llvmpipe (software GPU); all 11 gallery pages match the CPU picture. Real GPU not tested yet |
 | GPU: STM32 DMA2D | `ports/stm32-hal/zl_ui_dma2d.c` | Checked on PC against a DMA2D model (`tests/test_dma2d.c`); not run on a board |
 | GPU: ESP32-P4 PPA | `ports/esp-idf/ppa` | Compiled on PC against the ESP-IDF 5.4 PPA headers; not built with ESP-IDF, not run |
+| Display drivers ST7796S, GC9A01 | `src/drivers`, `examples/OwnDrivers_GC9A01_CST816` | Checked on PC against a model of the panel chip (`tests/test_lcd.c`): init order, 16-bit mode, and all 4 rotations show the picture turned, never mirrored ([round screen](screenshots/driver-gc9a01-round.png)). Not run on a real panel yet |
 | Languages (shaping, bidi) | `src/zl_ui_shape.c`, `demos/languages.c` | Runs on PC: same glyphs as HarfBuzz on all test words of 12 scripts (`tools/shape-check.py`), `tests/test_shape.c` passes. Not drawn on a board or real GPU yet |
 | Arduino Uno / Nano / Mega (lite) | `lite/examples`, `sim-boards/uno` | Built with avr-gcc for ATmega328P and **run on the simavr simulator** (cycle-exact CPU, SSD1306 model): 4-screen demo 12.6 KB flash, 751 B RAM; whole screen 31 to 93 ms, key press 29 ms, most of it the 400 kHz I2C bus ([numbers](docs/lite.md#measured-on-a-simulated-uno-simavr)); all 45 widgets of 0.2 in one program 30.3 KB flash, 2.1 KB RAM (Mega). Not yet on a real Uno |
 
-Drivers in `src/drivers/` (written from the datasheets): displays **ILI9341, ST7789** (with offsets, rotation, inversion); touch **XPT2046, FT6206/FT6336, GT911, CST816**. They need only 2 or 3 bus functions from your board.
+Drivers in `src/drivers/` (written from the datasheets): displays **ILI9341, ST7789, ST7796S (320x480), GC9A01 (240x240 round)** (with offsets, rotation, mirror, inversion, and an optional init table from your module's datasheet); touch **XPT2046, FT6206/FT6336, GT911, CST816**. They need only 2 or 3 bus functions from your board.
 
 ## Size on a microcontroller (Cortex-M4, -Os)
 
@@ -150,13 +151,13 @@ On a microcontroller the times are longer (slower CPU, SPI bus), but the ratio s
 
 ```
 src/            the toolkit (zl_ui.h is the only header you need)
-src/drivers/    ILI9341, ST7789, XPT2046, FT6206, GT911, CST816
+src/drivers/    ILI9341, ST7789, ST7796S, GC9A01, XPT2046, FT6206, GT911, CST816
 src/fonts/      DejaVu Sans fonts, and script fonts made from Noto (Hindi, Bangla, Urdu...) as C arrays (+ their licenses)
 ports/          sim, zerolag, linux-fb, esp-idf (+ ppa), stm32-hal (+ dma2d), gles2 (GPU)
 examples/       Arduino sketches (32-bit boards)
 lite/           zerolag-ui-lite for Uno / Nano / Mega: 46 widgets, 143 icons (own Arduino library)
 demos/          gallery.c (every widget page), languages.c (Hindi, Bangla, Urdu, 20 languages)
-tests/          core tests, shaping test, DMA2D model test, Arduino compile check, word lists (tests/text)
+tests/          core tests, shaping test, DMA2D model test, LCD panel model test, Arduino compile check, word lists (tests/text)
 bench/          speed comparison with LVGL
 sim-boards/     the toolkit on simulated boards: Uno on simavr, Cortex-M4 and ESP32 on QEMU (with LVGL)
 docs/           design, widgets, porting, benchmark, lite

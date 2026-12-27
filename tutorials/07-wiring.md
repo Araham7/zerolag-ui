@@ -50,6 +50,49 @@ In code: `lcd.type = ZL_UI_LCD_ST7789`, `lcd.invert = 1`, and the offsets of the
 
 Offsets differ between makers. If the picture is moved or has a border of noise, try these and adjust.
 
+## ST7796S SPI displays (3.5" / 4.0" 320x480)
+
+Same pins as the ILI9341 modules above (VCC, GND, SCK, MOSI, MISO, CS, DC, RST, LED; touch CS if the module has XPT2046 resistive touch, or SDA / SCL for a capacitive one).
+
+In code: `lcd.type = ZL_UI_LCD_ST7796`, `lcd.bgr = 1`, `lcd.w = 320`, `lcd.h = 480` (rotation 1 or 3: 480 x 320). The driver sets 16-bit pixels and keeps the chip's own reset values for power and gamma. Most modules are not inverted (`lcd.invert = 0`); IPS ones may need 1.
+
+![ST7796S 320x480 through the driver (panel model)](../screenshots/driver-st7796.png)
+
+## GC9A01 round displays (1.28", 240x240)
+
+| Module pin | What it is | Connect to |
+|---|---|---|
+| VCC, GND | power | 3V3, GND |
+| SCL | clock | SPI SCK |
+| SDA | data | SPI MOSI (no MISO) |
+| DC | data / command | any GPIO |
+| CS | select | any GPIO |
+| RST | reset | any GPIO |
+| BL | backlight | 3V3 or a PWM pin |
+
+Many of these modules also have a CST816S touch chip on I2C (address 0x15): SDA, SCL, INT, RST.
+
+In code: `lcd.type = ZL_UI_LCD_GC9A01`, `lcd.invert = 1`, `lcd.bgr = 1`, `lcd.w = lcd.h = 240`. The sketch `examples/OwnDrivers_GC9A01_CST816` has it all, touch included.
+
+The glass is round: the corners of the 240x240 memory are not visible. Keep widgets inside the circle (the gauge in the example is 200x200, centered). zerolag-ui Studio shows the round outline when you pick the GC9A01 board.
+
+![GC9A01 240x240 round, drawn through the driver (panel model)](../screenshots/driver-gc9a01-round.png)
+
+**If the screen stays dark or looks pale.** The GC9A01 datasheet describes the standard commands, and the driver sends only those. Some modules also need power and gamma values that their maker gives with the module. zerolag-ui does not ship copies of other libraries' tables; put the values from your module's datasheet into `lcd.init_seq`, and the driver sends them after its own setup and before sleep out:
+
+```c
+static const uint8_t my_panel[] = {
+	0xC3, 1, 0x13,          /* command, number of bytes, bytes: values from your module's sheet */
+	0xC4, 1, 0x13,
+	0x00, 0xFF              /* end */
+};
+lcd.init_seq = my_panel;
+```
+
+If the picture is mirrored, set `lcd.mirror = 1`.
+
+**Tested:** on a PC, against a model of the panel chip written from the datasheets (`tests/test_lcd.c`): the command order, 16-bit mode, the module table, and that all 4 rotations show the picture turned and never mirrored. Not yet on a real module.
+
 ## I2C capacitive touch chips
 
 | Chip | Found on | I2C address | Pins |

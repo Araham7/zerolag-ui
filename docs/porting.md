@@ -49,11 +49,11 @@ The pixels are packed rows of the area (row length = area width). Pick the pixel
 
 | Screen | `fmt` |
 |---|---|
-| SPI or 8080 panel (ILI9341, ST7789, ILI9488 in 16-bit, ST7735...) | `ZL_UI_FMT_RGB565_SWAP` |
+| SPI or 8080 panel (ILI9341, ST7789, ST7796S, GC9A01, ILI9488 in 16-bit, ST7735...) | `ZL_UI_FMT_RGB565_SWAP` |
 | RGB panel or DMA2D / LTDC in little endian RGB565 | `ZL_UI_FMT_RGB565` |
 | Linux framebuffer 32 bpp, ZeroLag OS, PC | `ZL_UI_FMT_XRGB8888` |
 
-If your board has a ready driver, use it: `zl_ui_lcd_flush` (with `display.user = &lcd`) drives ILI9341 and ST7789 through your `cmd` and `pixels` bus functions.
+If your board has a ready driver, use it: `zl_ui_lcd_flush` (with `display.user = &lcd`) drives ILI9341, ST7789, ST7796S and GC9A01 through your `cmd` and `pixels` bus functions.
 
 ### With DMA (two buffers)
 
@@ -122,6 +122,8 @@ Add the script fonts your product needs, once, after `zl_ui_init()`: `zl_ui_font
 | Nothing at all | backlight pin, reset pin, `zl_ui_lcd_init` called after reset, SPI mode 0, CS low while sending |
 | Colors wrong (blue and red swapped) | `lcd.bgr` (try 0 or 1) |
 | Colors inverted | `lcd.invert` (most ST7789 need 1, ILI9341 0) |
+| Picture mirrored (text reads backwards) | `lcd.mirror = 1` |
+| Dark, pale or wrong contrast (often GC9A01, some ST7796S) | your module's power / gamma table in `lcd.init_seq` (see [wiring](../tutorials/07-wiring.md#gc9a01-round-displays-128-240x240)) |
 | Picture moved, garbage border | `lcd.x_off`, `lcd.y_off` (240x240 and 135x240 ST7789 panels) |
 | Noise in blocks | wrong `fmt` (use `RGB565_SWAP` for SPI panels) or the buffer is reused before the DMA finished (add `wait`) |
 | Touch lands in the wrong place | the calibration numbers, `swap_xy`, `flip_x`, `flip_y`, display `rotation` |

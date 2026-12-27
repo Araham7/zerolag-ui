@@ -26,6 +26,7 @@ lib_deps = https://github.com/Araham7/zerolag-ui
 |---|---|---|
 | **TFT_eSPI** library | ESP32 / RP2040, you already use TFT_eSPI, many panel types | `TFT_eSPI_Settings` |
 | **zerolag-ui's own drivers** | any board with the Arduino SPI library, ILI9341 or ST7789, no other library | `OwnDrivers_ILI9341_XPT2046` |
+| **own drivers, round screen** | 1.28" GC9A01 240x240 with CST816 touch (also ST7796S 320x480) | `OwnDrivers_GC9A01_CST816` |
 
 ## Way A: with TFT_eSPI
 
