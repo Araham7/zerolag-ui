@@ -53,6 +53,7 @@ void zl_ui_blend_px(zl_ui_draw *d, int x, int y, zl_color c, unsigned a);   /* a
 /* Text helpers */
 uint32_t zl_ui_utf8_next(const char **s);
 int  zl_ui_utf8_len(uint32_t cp);
+extern void (*zl_ui_thai_seg_fn)(const uint32_t *cp, int n, uint8_t *brk);   /* set by zl_ui_use_thai_words() */
 const zl_ui_glyph *zl_ui_glyph_get(const zl_ui_font *f, uint32_t cp, const zl_ui_font **owner);
 void zl_ui_draw_glyph(zl_ui_draw *d, int x, int y, const zl_ui_font *f, uint32_t cp, zl_color c, uint8_t opa);
 int  zl_ui_text_line_end(const char *s, const zl_ui_font *f, int max_w, bool wrap, int *width);

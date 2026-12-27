@@ -135,7 +135,16 @@ int zl_ui_text_width(const char *s, const zl_ui_font *f, int n)
  * Returns the length to draw; *width gets its width. The caller skips one '\n' or ' '. */
 /* Chinese and Japanese may break between any two characters, except before closing
  * punctuation and small kana, and after opening brackets. Korean breaks at spaces. */
-static bool cjk_break(uint32_t c) { return (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF01 && c <= 0xFF60) || (c >= 0x0E00 && c <= 0x0E7F); }
+static bool cjk_break(uint32_t c) { return (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF01 && c <= 0xFF60); }
+/* Thai: without the word list, lines break only between letter clusters (never before a
+ * vowel sign or tone mark, never after a vowel written before its consonant). */
+void (*zl_ui_thai_seg_fn)(const uint32_t *cp, int n, uint8_t *brk);
+static bool is_thai(uint32_t c) { return c >= 0x0E01 && c <= 0x0E7F; }
+static bool thai_edge(uint32_t prev, uint32_t c)
+{
+	if (c == 0x0E2F || (c >= 0x0E30 && c <= 0x0E3A) || (c >= 0x0E45 && c <= 0x0E4E)) return false;
+	return !(prev >= 0x0E40 && prev <= 0x0E44);
+}
 static bool no_break_before(uint32_t c)
 {
 	static const uint16_t cl[] = { 0x3001, 0x3002, 0x3005, 0x3009, 0x300B, 0x300D, 0x300F, 0x3011, 0x3015, 0x3017, 0x3019, 0x301B,
@@ -160,15 +169,35 @@ static int line_end_complex(const char *s, const zl_ui_font *f, int max_w, bool 
 	int w = lay_width(s, all, f);
 	if (!wrap || w <= max_w) { *width = w; return all; }
 	int best = -1, bw = 0;
+	/* Thai words: find them once for the whole line */
+	static uint32_t tcp[ZL_UI_SHAPE_MAX];
+	static uint8_t tbrk[ZL_UI_SHAPE_MAX];
+	int nt = 0;
+	if (zl_ui_thai_seg_fn) {
+		const char *t = s;
+		while (t < p && nt < ZL_UI_SHAPE_MAX) tcp[nt++] = zl_ui_utf8_next(&t);
+		if (nt > 0) memset(tbrk, 0, (size_t)nt);
+		for (int a = 0; a < nt;) {
+			if (!is_thai(tcp[a])) { a++; continue; }
+			int b = a;
+			while (b < nt && is_thai(tcp[b])) b++;
+			zl_ui_thai_seg_fn(tcp + a, b - a, tbrk + a);
+			a = b;
+		}
+	}
 	const char *q = s;
 	uint32_t prev = 0;
+	int k = 0;
 	while (q < p) {
 		const char *r = q;
 		uint32_t c = zl_ui_utf8_next(&r);
 		int cut = -1;
 		if (c == ' ') cut = (int)(q - s);
+		else if (q > s && is_thai(c) && is_thai(prev)) {
+			if (zl_ui_thai_seg_fn ? (k < nt && tbrk[k]) : thai_edge(prev, c)) cut = (int)(q - s);
+		}
 		else if (q > s && (cjk_break(c) || cjk_break(prev)) && prev != ' ' && !no_break_before(c) && !no_break_after(prev)) cut = (int)(q - s);
-		prev = c;
+		prev = c; k++;
 		if (cut > 0) {
 			int cw = lay_width(s, cut, f);
 			if (cw > max_w) break;

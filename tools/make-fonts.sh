@@ -25,7 +25,7 @@ mk $NOTO/NotoSansTelugu-Regular.ttf     telu telu 16
 mk $NOTO/NotoSansKannada-Regular.ttf    knda knda 16
 mk $NOTO/NotoSansMalayalam-Regular.ttf  mlym mlym 16
 mk $NOTO/NotoSansHebrew-Regular.ttf     hebr hebr 16
-mk $NOTO/NotoSansThai-Regular.ttf       thai thai 16
+mk $NOTO/NotoSansThai-Regular.ttf       thai thai 16 20 28
 mk $NOTO/NotoSansEthiopic-Regular.ttf   ethi ethi 16
 # Chinese, Japanese, Korean: the small fonts for demos/languages.c (only its text), always.
 CJK=${CJK:-/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc}
