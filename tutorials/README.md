@@ -28,6 +28,7 @@ flowchart TD
 | 06 | [ZeroLag OS app](06-zerolag-os.md) | ZeroLag OS | Run against a stand-in compositor on PC |
 | 07 | [Wiring: displays and touch chips](07-wiring.md) | all | Pin tables from datasheets |
 | 08 | [Arduino Uno / Nano / Mega with zerolag-ui-lite](08-uno-nano-mega-lite.md) (46 widgets, 143 icons) | 8-bit AVR + OLED | Compiled on PC; built with avr-gcc for ATmega328P |
+| 09 | [Measure zerolag-ui on your own board](09-measure-on-your-board.md) (ESP32 + ILI9341, Uno + OLED) | ESP32, Uno | Compiled and run on PC with stand-in Arduino headers |
 
 **Design the screen visually**: [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio) lets you drag widgets onto a screen in the browser, to plan the screens before you write them with the guides below.
 
