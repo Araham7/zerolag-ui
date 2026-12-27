@@ -6,6 +6,8 @@ All pictures here are made by the code itself, on the PC simulator (`make screen
 - **ESP32 size**: 240x320, 16-bit color (ILI9341 / ST7789 screens); the theme picks smaller padding and fonts by itself
 - **Lite edition**: 128x64 1-bit OLED (Arduino Uno / Nano / Mega), drawn 4 times bigger
 
+The same widgets and themes can be laid out by drag and drop in [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio).
+
 ## First app (tutorial 00)
 
 ![hello](../screenshots/hello.png)

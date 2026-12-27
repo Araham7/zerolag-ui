@@ -23,6 +23,7 @@ All screens: [**gallery**](docs/gallery.md). Languages: [**docs/languages.md**](
 - **No malloc**: you give one memory pool. A 240x320 screen with a few widgets needs about 7 KB of it.
 - **Adaptive, 20 themes**: the theme picks sizes for the screen (small MCU screen, tablet, phone), and 20 ready color themes (light, dark, AMOLED black, high contrast, ZeroLag, ocean, forest, sunset, retro terminal...) switch while the app runs with one call ([themes](docs/themes.md)).
 - **Touch, buttons, rotary encoder and keyboard**, scrolling with momentum and snap, long press, animations, timers.
+- **Design screens by drag and drop**: [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio) is the visual designer for zerolag-ui: all 60 widgets, 20 themes and the lite widgets, drag and drop, move, resize, several screens, undo, saved as JSON. It runs in the browser on phone, tablet and PC (its website will open at [araham7.github.io/zerolag-ui-studio](https://araham7.github.io/zerolag-ui-studio)).
 - **Two editions**:
   - **zerolag-ui** (this folder `src/`): for 32-bit chips and Linux, color screens.
   - **zerolag-ui-lite** (folder [`lite/`](lite/)): for **Arduino Uno, Nano and Mega** (2 KB RAM) on small OLED screens. **46 widgets and 143 hand drawn icons** (8x8 and 16x16, also drawn 2x to 4x bigger), 22 bytes of RAM per widget, and each widget's code and each icon is linked only when used. A 4-screen app is 12.7 KB flash and 756 B RAM on an Uno. [Read about it](docs/lite.md).
@@ -171,6 +172,7 @@ tools/          font makers (simple and script fonts), Unicode table maker, shap
 - [docs/gpu.md](docs/gpu.md): **GPU and 2D engines** (OpenGL ES 2, STM32 DMA2D, ESP32-P4 PPA)
 - [docs/benchmark.md](docs/benchmark.md): the LVGL comparison, method and raw numbers
 - [docs/lite.md](docs/lite.md): **zerolag-ui-lite for small RAM boards**
+- [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio): **drag and drop screen designer** for zerolag-ui (in the browser)
 - [tutorials/](tutorials/README.md): ESP32, Arduino, STM32, Raspberry Pi, ZeroLag OS, Uno, wiring
 
 ## Names

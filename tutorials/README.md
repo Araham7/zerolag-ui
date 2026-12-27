@@ -29,6 +29,8 @@ flowchart TD
 | 07 | [Wiring: displays and touch chips](07-wiring.md) | all | Pin tables from datasheets |
 | 08 | [Arduino Uno / Nano / Mega with zerolag-ui-lite](08-uno-nano-mega-lite.md) (46 widgets, 143 icons) | 8-bit AVR + OLED | Compiled on PC; built with avr-gcc for ATmega328P |
 
+**Design the screen visually**: [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio) lets you drag widgets onto a screen in the browser, to plan the screens before you write them with the guides below.
+
 **Hindi, Urdu, Bangla or another language in your app?** Every guide works the same: after `zl_ui_init()` add the script font, for example `zl_ui_font_add(&zl_ui_font_deva_16);`, and write the text in that language. Fonts, sizes and flash needs: [docs/languages.md](../docs/languages.md).
 
 **Honest status: none of these has been run on a real board yet.** The code is complete and compiles; the first person to run it on hardware may still meet a wrong pin, a wrong calibration number or a panel that needs another init setting. The checklist at the end of [docs/porting.md](../docs/porting.md) helps then.
