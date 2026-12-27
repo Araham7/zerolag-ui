@@ -261,5 +261,5 @@ void zll_oled_flip(zll_oled *o, bool upside_down);       /* turn the picture by 
 #ifdef __cplusplus
 }
 #endif
-#include "zll_icons.h"   /* 67 icons of 8x8 and 76 of 16x16, each linked only when used */
+#include "zll_icons.h"   /* 67 icons of 8x8 and 192 of 16x16, each linked only when used */
 #endif

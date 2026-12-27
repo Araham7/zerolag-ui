@@ -150,6 +150,12 @@ extern const zl_ui_font zl_ui_font_mono_12, zl_ui_font_mono_14;
 #define ZL_UI_SYM_PLAY     "\xE2\x96\xB6"
 #define ZL_UI_SYM_SHIFT    "\xE2\x87\xA7"
 
+/* The zerolag-ui icon set: ZL_UI_ICON_HOME, ZL_UI_ICON_WIFI... (docs/icons.md, own drawings). Add one
+ * or both sizes at start, then use the names in any text and in every widget that takes an icon:
+ *   zl_ui_icons_add(&zl_ui_icons_16); */
+#include "zl_ui_icons.h"
+extern const zl_ui_font zl_ui_icons_16, zl_ui_icons_24;   /* 24 and 39 KB of flash, linked only when used */
+
 /* ------------------------------------------------------------------ display port */
 
 enum { ZL_UI_FMT_RGB565, ZL_UI_FMT_RGB565_SWAP, ZL_UI_FMT_XRGB8888 };

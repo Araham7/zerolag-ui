@@ -4,7 +4,7 @@
 
 - 1-bit OLED screens: SSD1306 and SH1106, 128x64 or 128x32, I2C or SPI
 - 51 widgets: label, marquee, button, check box, toggle, radio, list, roller, tabs, spin box, bar, slider, number, big number, 7-segment, level meter, gauge, knob, thermometer, compass, digital and analog clock, calendar, sparkline, line chart, bar chart, table, scroll bar, page dots, stepper, status bar, battery, signal, spinner, LED, message box, icon bar, on / off tile, toast, alert, text input, key pad, icon, 20 symbols, frame, separator, progress text
-- 143 icons drawn by hand: 67 of 8x8 and 76 of 16x16 (home, Wi-Fi, battery, weather, smileys, robot, rocket, game...), any of them 2x to 4x bigger
+- 259 own icons: 67 of 8x8 and 192 of 16x16 (home, Wi-Fi, battery, weather, smileys, robot, rocket, game...), any of them 2x to 4x bigger
 - Each widget's code and each icon is linked only when your sketch uses it
 - Styles for 1-bit screens: inverted screen, contrast, 180 degree flip
 - No framebuffer: one 128-byte page buffer; only changed pages are sent

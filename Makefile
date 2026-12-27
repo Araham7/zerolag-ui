@@ -17,7 +17,7 @@ TST  := $(patsubst tests/%.c,build/%,$(wildcard tests/*.c))
 
 all: build/libzerolag-ui.a $(EX) $(TST)
 
-build/%.o: %.c src/zl_ui.h src/zl_ui_conf.h src/zl_ui_int.h
+build/%.o: %.c src/zl_ui.h src/zl_ui_icons.h src/zl_ui_conf.h src/zl_ui_int.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -Isrc -c $< -o $@
 
@@ -52,6 +52,7 @@ screens: all build/lite-gallery
 	build/gallery screenshots
 	build/themes screenshots
 	build/shell screenshots
+	build/icons screenshots
 	build/panel screenshots
 	build/google_fonts screenshots
 	build/notices screenshots build/tmp

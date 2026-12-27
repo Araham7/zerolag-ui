@@ -123,6 +123,16 @@ Moving (`demos/notices.c`): the marquee in English, Hindi and Urdu, and only the
 |---|---|
 | ![11-dark-theme phone](../screenshots/phone-11-dark-theme.png) | ![11-dark-theme esp32](../screenshots/esp32-11-dark-theme.png) |
 
+## Icons: 194 own icons, 16 and 24 px
+
+Made by `demos/icons.c`. All names: [icons.md](icons.md).
+
+| Phone 480x800, 24 px | ESP32 240x320, 16 px |
+|---|---|
+| ![icons phone](../screenshots/phone-icons.png) | ![icons esp32](../screenshots/esp32-icons.png) |
+| ![icons in use phone](../screenshots/phone-icons-in-use.png) | ![icons in use esp32](../screenshots/esp32-icons-in-use.png) |
+| ![icons in use phone dark](../screenshots/phone-icons-in-use-dark.png) | ![icons in use esp32 dark](../screenshots/esp32-icons-in-use-dark.png) |
+
 ## Languages: Hindi, Bangla, Urdu and 20 more
 
 Made by `demos/languages.c` (480x800). Hindi conjuncts and matras, Bangla, Urdu right to left with joining letters, and one page with 20 languages. More in [languages.md](languages.md).
@@ -178,7 +188,7 @@ The same pages drawn by the OpenGL ES 2 renderer instead of the CPU (Mesa llvmpi
 | ![15-meters](../screenshots/lite-15-meters.png) | ![16-inverted](../screenshots/lite-16-inverted.png) |
 | 7-segment digits, level meters with peak, vertical bar | The whole screen inverted (zll_set_inverted) |
 
-### Lite icons: 67 of 8x8 and 76 of 16x16, drawn by hand
+### Lite icons: 67 of 8x8 and 192 of 16x16
 
 ![8x8 icons](../screenshots/lite-icons-8.png)
 

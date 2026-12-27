@@ -346,6 +346,21 @@ def cols(bits, w, h):     # column bytes, page after page, bit 0 = top
 
 top = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 src = os.path.join(top, 'lite', 'src')
+N_HAND16 = len(I16)
+# More 16x16: the set of the full edition (tools/icon-set.txt, also drawn for zerolag-ui), as
+# one-bit line icons. Left out: what is above under another name, and what needs gray to be read.
+import importlib.util
+_s = importlib.util.spec_from_file_location('draw_icons', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'draw-icons.py'))
+_d = importlib.util.module_from_spec(_s); _s.loader.exec_module(_d)
+_d.TINT = 0
+SAME = 'bluetooth battery help ok close flame sprout chip gamepad'.split()
+GRAY = 'bell_off eye_off wifi_off antenna waves layers shower rotate'.split()
+_all = _d.load(); _steps = {n: st for n, _, st in _all}; _have = {n for n, _ in I16}
+for n, _, _ in _all:
+    if n in _have or n in SAME or n in GRAY: continue
+    p = _d.draw(n, 16, _steps)
+    I16.append((n, [[p[y * 16 + x] >= 8 for x in range(16)] for y in range(16)]))
+
 names8 = [n for n, _ in I8]; names16 = [n for n, _ in I16]
 assert len(set(names8)) == len(names8) and len(set(names16)) == len(names16)
 
@@ -402,4 +417,4 @@ def sheet(items, size, scale, path, per_row):
     im.save(path, optimize=True)
 shots = os.path.join(top, 'screenshots')
 sheet(I8, 8, 6, os.path.join(shots, 'lite-icons-8.png'), 10)
-sheet(I16, 16, 4, os.path.join(shots, 'lite-icons-16.png'), 8)
+sheet(I16, 16, 4, os.path.join(shots, 'lite-icons-16.png'), 16)

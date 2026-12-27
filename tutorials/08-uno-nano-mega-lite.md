@@ -1,6 +1,6 @@
 # 08: Arduino Uno, Nano and Mega with zerolag-ui-lite
 
-The Uno has 2 KB of RAM, so the full zerolag-ui does not fit. **zerolag-ui-lite** is made for it: 51 widgets and 143 icons (menus, tabs, buttons, sliders, clocks, calendar, gauges, charts, tables, popups, text entry...) on a 0.96" or 1.3" OLED; a 4-screen app takes about 13 KB of flash and 0.75 KB of RAM. Why and how it stays so small: [docs/lite.md](../docs/lite.md).
+The Uno has 2 KB of RAM, so the full zerolag-ui does not fit. **zerolag-ui-lite** is made for it: 51 widgets and 259 icons (menus, tabs, buttons, sliders, clocks, calendar, gauges, charts, tables, popups, text entry...) on a 0.96" or 1.3" OLED; a 4-screen app takes about 13 KB of flash and 0.75 KB of RAM. Why and how it stays so small: [docs/lite.md](../docs/lite.md).
 
 **Status:** the three sketches compile and run on a PC against stand-in Arduino headers; the same library code was built with avr-gcc for the ATmega328P (12.7 KB flash, 756 B RAM for the 4-screen demo). **Not yet run on a real Uno.**
 
@@ -291,7 +291,7 @@ void loop()
 
 ## Step 7: icons (a good first project for kids)
 
-zerolag-ui-lite has 143 icons drawn by hand: 67 small (8x8) and 76 big (16x16), and any of them can be shown 2, 3 or 4 times bigger. A sketch only pays for the icons it uses (8 or 32 bytes each). The names are in `lite/src/zll_icons.h`; all of them with pictures: [docs/lite.md](../docs/lite.md#icons-67-small-8x8-and-76-big-16x16).
+zerolag-ui-lite has 259 own icons: 67 small (8x8) and 192 big (16x16), and any of them can be shown 2, 3 or 4 times bigger. A sketch only pays for the icons it uses (8 or 32 bytes each). The names are in `lite/src/zll_icons.h`; all of them with pictures: [docs/lite.md](../docs/lite.md#icons-67-small-8x8-and-192-big-16x16).
 
 ```cpp
 zll_icon(&a, 0, 0, ZLL_ICON16(rocket));          /* 16x16 */

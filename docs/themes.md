@@ -93,3 +93,9 @@ A tank takes `primary`, `danger` below the low limit and `warning` above the hig
 ## The lite edition (1-bit OLED)
 
 A 1-bit screen has only two colors, so the lite edition has its own small style options instead (inverted screen and the OLED contrast). See [lite.md](lite.md).
+
+## Icons in every theme
+
+The [icon set](icons.md) has no colors of its own: an icon takes the text or accent color of its widget, and the light fill inside it is the same color at 28%. So it fits all 20 themes.
+
+![Icons in the 20 themes](../screenshots/icons-themes.png)

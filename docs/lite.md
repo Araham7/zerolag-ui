@@ -1,8 +1,8 @@
 # zerolag-ui-lite: for Arduino Uno, Nano, Mega and other small RAM boards
 
-> **Short answer: the full zerolag-ui does not fit an Arduino Uno. zerolag-ui-lite does, with 51 widgets and 143 icons.**
+> **Short answer: the full zerolag-ui does not fit an Arduino Uno. zerolag-ui-lite does, with 51 widgets and 259 icons.**
 >
-> An Uno (ATmega328P) has **2 KB RAM and 32 KB flash**. The full toolkit needs a color screen buffer, a memory pool of several KB and about 72 KB of code plus fonts, so it is made for 32-bit boards. zerolag-ui-lite is a separate, much smaller toolkit for 1-bit OLED screens: **51 widgets and 143 hand drawn icons; each widget is only 22 bytes of RAM, and each widget's code and each icon is linked only if your sketch uses it.**
+> An Uno (ATmega328P) has **2 KB RAM and 32 KB flash**. The full toolkit needs a color screen buffer, a memory pool of several KB and about 72 KB of code plus fonts, so it is made for 32-bit boards. zerolag-ui-lite is a separate, much smaller toolkit for 1-bit OLED screens: **51 widgets and 259 own icons; each widget is only 22 bytes of RAM, and each widget's code and each icon is linked only if your sketch uses it.**
 
 ![Menu](../screenshots/lite-1-menu.png) ![Navigation](../screenshots/lite-05-navigation.png)
 
@@ -116,9 +116,9 @@ Input is by keys: `ZLL_KEY_UP`, `DOWN` (move the focus or a list cursor), `LEFT`
 
 **Popups.** `zll_popup(&box)` puts a message box on top of the current screen and gives it all keys until the user picks a button; then the focus goes back where it was. `zll_toast()` shows a note for some milliseconds and removes itself.
 
-## Icons: 67 small (8x8) and 76 big (16x16)
+## Icons: 67 small (8x8) and 192 big (16x16)
 
-Every icon is drawn by hand for zerolag-ui-lite (`lite/tools/icons.py`, as rows of pixels or small drawing steps); none is copied from another icon set. **Each icon is its own array in flash, so a sketch only pays for the icons it uses: 8 bytes for an 8x8 icon, 32 bytes for a 16x16 icon.** They need no RAM. Adding all 143 icons to the library did not change the size of the 4-screen demo by one byte (12,686 B before and after), because it uses none of them.
+Every icon is drawn by hand for zerolag-ui-lite (`lite/tools/icons.py`, as rows of pixels or small drawing steps); none is copied from another icon set. **Each icon is its own array in flash, so a sketch only pays for the icons it uses: 8 bytes for an 8x8 icon, 32 bytes for a 16x16 icon.** They need no RAM. Adding the first 143 icons to the library did not change the size of the 4-screen demo by one byte (12,686 B before and after), because it uses none of them.
 
 ```cpp
 static zll_obj a, b, c;
@@ -136,11 +136,15 @@ Icons are drawn with XOR, so they also show on an inverted label or status bar.
 
 `wifi`, `bt`, `bell`, `home`, `gear`, `lock`, `heart`, `sun`, `drop`, `temp`, `bolt`, `alarm`, `mail`, `ok`, `no`, `warn`, `play`, `pause`, `music`, `fan`, `up`, `down`, `left`, `right`, `back`, `menu`, `search`, `plus`, `minus`, `power`, `batt_full`, `batt_low`, `plug`, `cloud`, `rain`, `snow`, `moon`, `wind`, `bulb`, `motor`, `key`, `unlock`, `user`, `camera`, `mic`, `speaker`, `mute`, `phone`, `star`, `flag`, `folder`, `file`, `trash`, `edit`, `save`, `refresh`, `download`, `upload`, `calendar`, `smile`, `sad`, `game`, `car`, `leaf`, `fire`, `pin`, `hourglass`
 
-### 16x16 icons (76)
+### 16x16 icons (192)
 
 ![16x16 icons](../screenshots/lite-icons-16.png)
 
 `home`, `menu`, `gear`, `back`, `forward`, `search`, `user`, `users`, `wifi`, `bt`, `signal`, `battery_full`, `battery_half`, `battery_low`, `charging`, `plug`, `power`, `bulb`, `bulb_on`, `fan`, `motor`, `lock`, `unlock`, `key`, `bell`, `mail`, `chat`, `phone`, `camera`, `music`, `play`, `pause`, `stop`, `next`, `volume`, `sun`, `cloud`, `rain`, `snow`, `storm`, `moon`, `thermometer`, `humidity`, `plant`, `fire`, `clock`, `alarm`, `calendar`, `heart`, `star`, `smile`, `laugh`, `sad`, `wink`, `love`, `angry`, `robot`, `car`, `rocket`, `game`, `trophy`, `gift`, `folder`, `file`, `trash`, `check`, `cross`, `warning`, `info`, `question`, `location`, `settings`, `refresh`, `download`, `upload`, `cpu`
+
+The other 116 are line icons from the [icon set of the full edition](icons.md), drawn at one bit per pixel. They have the same names there:
+
+`more`, `grid`, `arrow_up`, `arrow_down`, `chev_left`, `chev_right`, `chev_up`, `chev_down`, `expand`, `shrink`, `swap`, `exit`, `external`, `plus`, `minus`, `zoom_in`, `zoom_out`, `edit`, `save`, `copy`, `paste`, `undo`, `redo`, `share`, `filter`, `sort`, `link`, `print`, `error`, `eye`, `thumbs_up`, `flag`, `bookmark`, `shield`, `target`, `image`, `id_card`, `timer`, `hourglass`, `book`, `globe`, `calculator`, `record`, `prev`, `fast`, `rewind`, `mute`, `mic`, `mic_off`, `headphones`, `video`, `usb`, `ethernet`, `sd_card`, `display`, `keyboard`, `terminal`, `code`, `database`, `cursor`, `qr`, `lamp`, `door`, `window`, `blinds`, `bed`, `sofa`, `tv`, `fridge`, `washer`, `oven`, `tap`, `garage`, `fog`, `wind`, `snowflake`, `sunrise`, `umbrella`, `leaf`, `tree`, `sliders`, `toggle`, `knob`, `gauge`, `pump`, `valve`, `pipe`, `tank`, `conveyor`, `robot_arm`, `sensor`, `contact`, `estop`, `factory`, `wrench`, `flask`, `sine`, `square_wave`, `pulse`, `chart_line`, `chart_bar`, `chart_pie`, `truck`, `bus`, `bike`, `train`, `plane`, `ship`, `map`, `compass`, `cart`, `card`, `rupee`, `cup`, `pill`, `first_aid`
 
 ### On the OLED
 
@@ -282,7 +286,7 @@ lite/
 
 ## Changes in 0.3
 
-- 67 icons of 8x8 and 76 icons of 16x16, each linked only when used (`zll_icons.h`, `ZLL_ICON8()`, `ZLL_ICON16()`).
+- 67 icons of 8x8 and 192 icons of 16x16, each linked only when used (`zll_icons.h`, `ZLL_ICON8()`, `ZLL_ICON16()`).
 - `zll_icon_big()` draws any icon 2, 3 or 4 times bigger.
 - `Icon_Room_Menu` example.
 

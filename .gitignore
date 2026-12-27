@@ -11,3 +11,4 @@ ports/zerolag/*.png
 sim-boards/uno/bench.elf
 sim-boards/uno/uno-sim
 sim-boards/esp32/sdkconfig
+__pycache__/

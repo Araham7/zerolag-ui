@@ -10,6 +10,9 @@ zerolag-ui is written from scratch for [ZeroLag OS](https://github.com/Araham7/z
 | ![Alerts, big numbers, marquee](screenshots/phone-12-notices.png) | ![The same screen moving, 240x320](screenshots/notices.gif) |
 | ![ESP32 screen: gauges](screenshots/esp32-09-gauges.png) | ![Uno OLED: menu](screenshots/lite-1-menu.png) |
 
+| ![194 icons](screenshots/phone-icons.png) | ![Icons in use](screenshots/phone-icons-in-use-dark.png) |
+|---|---|
+
 | ![Hindi](screenshots/lang-01-hindi.png) | ![Urdu](screenshots/lang-03-urdu.png) |
 |---|---|
 
@@ -27,12 +30,13 @@ All screens: [**gallery**](docs/gallery.md). Languages: [**docs/languages.md**](
 - **Any Google Font by its name**: `tools/google-font.py Poppins 16 20` downloads the font and writes the C files, Hindi, Bangla, Urdu and other scripts included ([Google Fonts](docs/google-fonts.md)).
 - **No malloc**: you give one memory pool. A 240x320 screen with a few widgets needs about 7 KB of it.
 - **Adaptive, 20 themes**: the theme picks sizes for the screen (small MCU screen, tablet, phone), and 20 ready color themes (light, dark, AMOLED black, high contrast, ZeroLag, ocean, forest, sunset, retro terminal...) switch while the app runs with one call ([themes](docs/themes.md)).
+- **194 own icons** at 16 and 24 px, drawn for zerolag-ui on its own grid: home, media, devices, weather, farm, machines, transport... One name works in every text and widget (`ZL_UI_ICON_PUMP`), and a tool makes a small font with only the icons you use ([icons](docs/icons.md)).
 - **Round and shaped screens**: give a table of the visible part of each row (`zl_ui_display.visible`, made by zerolag-ui Studio) and nothing outside the glass is drawn or sent ([porting.md](docs/porting.md#round-and-shaped-screens)).
 - **Touch, buttons, rotary encoder and keyboard**, scrolling with momentum and snap, long press, animations, timers.
 - **Design screens by drag and drop**: [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio) is the visual designer for zerolag-ui: 60 of the 74 widgets (the newest ones are not in it yet), 20 themes and the lite widgets, drag and drop, move, resize, several screens, undo, saved as JSON. It runs in the browser on phone, tablet and PC (its website will open at [araham7.github.io/zerolag-ui-studio](https://araham7.github.io/zerolag-ui-studio)).
 - **Two editions**:
   - **zerolag-ui** (this folder `src/`): for 32-bit chips and Linux, color screens.
-  - **zerolag-ui-lite** (folder [`lite/`](lite/)): for **Arduino Uno, Nano and Mega** (2 KB RAM) on small OLED screens. **51 widgets and 143 hand drawn icons** (8x8 and 16x16, also drawn 2x to 4x bigger), 22 bytes of RAM per widget, and each widget's code and each icon is linked only when used. A 4-screen app is 12.7 KB flash and 756 B RAM on an Uno. [Read about it](docs/lite.md).
+  - **zerolag-ui-lite** (folder [`lite/`](lite/)): for **Arduino Uno, Nano and Mega** (2 KB RAM) on small OLED screens. **51 widgets and 259 own icons** (8x8 and 16x16, also drawn 2x to 4x bigger), 22 bytes of RAM per widget, and each widget's code and each icon is linked only when used. A 4-screen app is 12.7 KB flash and 756 B RAM on an Uno. [Read about it](docs/lite.md).
 
 ## How it works
 
@@ -136,6 +140,7 @@ Drivers in `src/drivers/` (written from the datasheets): displays **ILI9341, ST7
 | Each font: 12 / 14 / 16 / 20 / 28 / 40 px | 12 / 15 / 17 / 25 / 25 / 49 KB |
 | Letters of one width (DejaVu Sans Mono) for the log, 12 or 14 px, linked only if used | 5 KB each |
 | Digits only, 64 px (`zl_ui_font_num_64`, linked only if used) | 15 KB |
+| Icon set, 16 px / 24 px, 194 icons (only if added) | 24 / 39 KB; 12 icons in both sizes: 3.7 KB |
 | Shaper + bidi + Unicode tables (only if you add a script font) | about 32 KB |
 | Script fonts (rules + 16 px): Hindi / Bangla / Urdu | 121 / 70 / 83 KB; made from your app's text only: Hindi 4 sizes 39 KB ([details](docs/languages.md#flash-size)) |
 | Whole STM32 firmware (`ports/stm32-hal`) with the 14 and 16 px fonts | 52 KB flash, 45 KB RAM (24 KB pool + two 9.6 KB buffers) |
@@ -164,14 +169,14 @@ src/drivers/    ILI9341, ST7789, ST7796S, GC9A01, XPT2046, FT6206, GT911, CST816
 src/fonts/      DejaVu Sans fonts, and script fonts made from Noto (Hindi, Bangla, Urdu...) as C arrays (+ their licenses)
 ports/          sim, zerolag, linux-fb, esp-idf (+ ppa), stm32-hal (+ dma2d), gles2 (GPU)
 examples/       Arduino sketches (32-bit boards)
-lite/           zerolag-ui-lite for Uno / Nano / Mega: 51 widgets, 143 icons (own Arduino library)
-demos/          gallery.c (every widget page), languages.c (Hindi, Bangla, Urdu, 20 languages), notices.c (marquee, big number, scroll bar, alerts), shell.c (app bar, navigation, settings, shade), panel.c (PIN, swipe, tanks, alarms, log), google_fonts.c (fonts from Google Fonts), themes.c
+lite/           zerolag-ui-lite for Uno / Nano / Mega: 51 widgets, 259 icons (own Arduino library)
+demos/          gallery.c (every widget page), languages.c (Hindi, Bangla, Urdu, 20 languages), notices.c (marquee, big number, scroll bar, alerts), shell.c (app bar, navigation, settings, shade), panel.c (PIN, swipe, tanks, alarms, log), google_fonts.c (fonts from Google Fonts), icons.c (icon set), themes.c
 tests/          core tests, one test per widget file, shaping test, DMA2D model test, LCD panel model test, Arduino compile check, word lists (tests/text)
 bench/          speed comparison with LVGL
 sim-boards/     the toolkit on simulated boards: Uno on simavr, Cortex-M4 and ESP32 on QEMU (with LVGL)
 docs/           design, widgets, porting, benchmark, lite
 tutorials/      step by step guides with full code for each board
-tools/          font makers (Google Fonts by name, simple and script fonts), Unicode table maker, shaping check vs HarfBuzz
+tools/          font makers (Google Fonts by name, simple and script fonts), icon drawing tool and icon set, Unicode table maker, shaping check vs HarfBuzz
 ```
 
 ## Documents
@@ -180,6 +185,7 @@ tools/          font makers (Google Fonts by name, simple and script fonts), Uni
 - [docs/themes.md](docs/themes.md): the 20 themes, theme picker, your own theme
 - [docs/design.md](docs/design.md): how the core works (objects, layout, redraw, memory, input)
 - [docs/widgets.md](docs/widgets.md): every widget with its functions
+- [docs/icons.md](docs/icons.md): the 194 icons, how to use them, a small font with only yours
 - [docs/porting.md](docs/porting.md): put zerolag-ui on a new board
 - [docs/languages.md](docs/languages.md): **Hindi, Urdu, Bangla and other languages** (fonts, how shaping works, test results, limits)
 - [docs/google-fonts.md](docs/google-fonts.md): **any Google Font by its name** (use, flash, limits, licenses)

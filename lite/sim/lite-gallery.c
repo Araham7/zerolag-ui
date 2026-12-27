@@ -127,7 +127,7 @@ int main(int argc, char **argv)
 	make_screens3();
 	zll_show(&s_i8); SHOT("17-icons-8x8");
 	zll_show(&s_i16);
-	for (int pg = 0; pg * 21 < N_I16; pg++) {
+	for (int pg = 0; pg < 4; pg++) {                   /* the rest: screenshots/lite-icons-16.png */
 		char nm[32]; icons16_page(pg); zll_render();
 		snprintf(nm, sizeof nm, "18-icons-16x16-%d", pg + 1); SHOT(nm);
 	}
