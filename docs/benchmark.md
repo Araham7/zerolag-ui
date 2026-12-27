@@ -2,7 +2,7 @@
 
 **Result: zerolag-ui was faster than LVGL 9.6.1 in every test, at every screen size, and used less memory.** Touch to screen was 2.4 to 4.1 times faster, a slider change 2.7 to 4.1 times faster, a full redraw 1.5 to 2 times faster, and UI memory 1.8 to 3.4 times smaller.
 
-These numbers are from a **PC** (x86, shared cloud machine). On a microcontroller every time is longer, and the SPI transfer to the screen often costs more than the drawing, so measure on your own board before you promise numbers. The test is in `bench/` so anyone can run it again.
+These numbers are from a **PC** (x86, shared cloud machine). On simulated microcontrollers (QEMU, instruction counts) the picture is closer: zerolag-ui still needs 1.4 to 2.1 times less work for a slider or a touch and 3.3 times less UI memory, but a full redraw costs about the same on a Cortex-M4 and LVGL needs 12% less on an ESP32 ([Cortex-M4](#on-a-simulated-cortex-m4-the-stm32f4-core), [ESP32](#on-a-simulated-esp32-espressifs-qemu)). On a real microcontroller every time is longer, and the SPI transfer to the screen often costs more than the drawing, so measure on your own board before you promise numbers. The test is in `bench/` so anyone can run it again.
 
 ## What is measured
 
@@ -81,7 +81,22 @@ LVGL can be made much smaller by turning features off in `lv_conf.h`; this line 
 
 So on this core the full redraw costs the same in both; zerolag-ui needs about half the work for the small updates a user causes (slider, touch), and much less memory and flash. The flash figure is the whole program (toolkit, its fonts, the screen, printf); both have a 64 KB memory pool for this test.
 
-## Why zerolag-ui is faster here
+## On a simulated ESP32 (Espressif's QEMU)
+
+`sim-boards/esp32/run.sh` builds the same benchmark screen with **ESP-IDF 5.4** (the real xtensa-esp32-elf-gcc 14.2, `-O2`, one core) for both toolkits and runs each on **Espressif's own QEMU** (esp_develop 9.0.0) for the ESP32, again with `-icount 0`, so the numbers are **instructions executed** (exact, read from the ESP32's own `esp_timer`, so to the nearest 1,000), not a real ESP32's speed. Run on 2026-12-27:
+
+| Test (fewer is better) | LVGL 9.6.1 | zerolag-ui | |
+|---|---|---|---|
+| Full screen redraw | **1,627 k instructions** | 1,850 k | LVGL does 12% less work |
+| Slider value change | 290 k | **178 k** | 1.6x less work |
+| Touch to pixels sent | 344 k | **248 k** | 1.4x less work |
+| Scroll (frames per 1 s of instructions) | 571 | 569 | about the same |
+| UI memory used | 16.3 KB | **4.9 KB** | 3.3x less |
+| App image (`idf.py size`, ESP-IDF included) | 489 KB | **320 KB** | 1.5x less |
+
+On the ESP32's Xtensa core LVGL needs less work for a full redraw; zerolag-ui still needs less for the updates a user causes, and much less memory. Of the image, zerolag-ui has 102 KB of code and 170 KB of constants (mostly its fonts); LVGL has 395 KB of code and 45 KB of constants. Static RAM (DRAM used, both with a 64 KB pool): zerolag-ui 96 KB, LVGL 89 KB; zerolag-ui fills only 4.9 KB of its pool, so a real app can give it a much smaller one.
+
+## Why zerolag-ui is faster on the PC
 
 - **Render on input**: a touch is drawn inside the input call, there is no timer or event queue between the finger and the pixels.
 - **Small dirty areas**: a slider change redraws the old and new knob boxes, not the whole widget row.
@@ -91,7 +106,7 @@ So on this core the full redraw costs the same in both; zerolag-ui needs about h
 
 ## Where the result can be different
 
-- **Real MCUs**: the CPU is 10 to 50 times slower than this PC and caches are tiny. The ratios should stay similar for drawing, but the SPI bus time is the same for both toolkits, so the whole "touch to light" time gets closer. To measure your own board, flash `examples/Board_Bench` (ESP32 + ILI9341) or `lite/examples/Uno_Bench` and send the printed `ZLBENCH` line: [tutorials/09](../tutorials/09-measure-on-your-board.md). Real numbers go here once measured.
+- **Real MCUs**: the CPU is 10 to 50 times slower than this PC and caches are tiny. The simulated Cortex-M4 and ESP32 above show the full-redraw lead of the PC is gone on these cores, while the small updates keep most of it. The SPI bus time is the same for both toolkits, so the whole "touch to light" time gets closer. To measure your own board, flash `examples/Board_Bench` (ESP32 + ILI9341) or `lite/examples/Uno_Bench` and send the printed `ZLBENCH` line: [tutorials/09](../tutorials/09-measure-on-your-board.md). Real numbers go here once measured.
 - **GPU or DMA2D**: LVGL has drivers for 2D accelerators (DMA2D, VGLite, SDL...). zerolag-ui now has OpenGL ES 2, DMA2D and PPA too ([gpu.md](gpu.md)), but they are not yet run on real hardware, and the numbers above are CPU only. On a chip with an accelerator LVGL may still win the full redraw until we measure.
 - **Features**: LVGL has more features (styles with states and transitions, many image formats, file systems...). zerolag-ui is smaller partly because it does less. For languages, zerolag-ui has its own shaper and bidi (Hindi, Bangla, Urdu and 20+ more, [languages.md](languages.md)); LVGL has bidi and Arabic/Persian joining built in but needs HarfBuzz (through FreeType) for Hindi or Bangla conjuncts. The tests above use English text only.
 
