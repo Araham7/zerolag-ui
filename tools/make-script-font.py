@@ -78,7 +78,14 @@ def legacy_set(enc):
 
 src = TTFont(path, fontNumber=font_no)
 cmap = src.getBestCmap()
-want = legacy_set(ranges) if isinstance(ranges, str) else {cp for lo, hi in ranges for cp in range(lo, hi + 1)}
+CJK_R = {"gb2312": [(0x2E80, 0x2FFF), (0x3000, 0x303F), (0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF), (0xFF00, 0xFFEF)],
+         "euc_jp": [(0x2E80, 0x2FFF), (0x3000, 0x30FF), (0x31F0, 0x31FF), (0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF), (0xFF00, 0xFFEF)],
+         "euc_kr": [(0x1100, 0x11FF), (0x3000, 0x303F), (0x3130, 0x318F), (0xAC00, 0xD7AF), (0xFF00, 0xFFEF)]}
+if isinstance(ranges, str):
+    in_script = {cp for lo, hi in CJK_R[ranges] for cp in range(lo, hi + 1)}
+    want = in_script if text_file else legacy_set(ranges) & in_script   # --text: any character of the script
+else:
+    want = {cp for lo, hi in ranges for cp in range(lo, hi + 1)}
 def text_lines(fn):
     """The app's text: string literals of a C file, or the lines of any other file; every
     line also word by word, because a label may wrap at any space."""

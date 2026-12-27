@@ -101,6 +101,12 @@ extern const zl_ui_font zl_ui_font_latn_14, zl_ui_font_latn_16, zl_ui_font_latn_
 extern const zl_ui_font zl_ui_font_guru_16, zl_ui_font_gujr_16, zl_ui_font_orya_16, zl_ui_font_taml_16,
                         zl_ui_font_telu_16, zl_ui_font_knda_16, zl_ui_font_mlym_16, zl_ui_font_hebr_16,
                         zl_ui_font_thai_16, zl_ui_font_ethi_16;
+/* Chinese (simplified), Japanese, Korean: tools/make-fonts.sh cjk makes zl_ui_font_hans_16,
+ * zl_ui_font_jpan_16 and zl_ui_font_kore_16 (the common sets, 300 to 500 KB each); or make a
+ * small one from your app's text with --text. The *_demo fonts hold only demos/languages.c's text. */
+extern const zl_ui_font zl_ui_font_hans_16, zl_ui_font_jpan_16, zl_ui_font_kore_16;
+extern const zl_ui_font zl_ui_font_hans_demo_16, zl_ui_font_hans_demo_20, zl_ui_font_jpan_demo_16,
+                        zl_ui_font_jpan_demo_20, zl_ui_font_kore_demo_16, zl_ui_font_kore_demo_20;
 
 extern const zl_ui_font zl_ui_font_12, zl_ui_font_14, zl_ui_font_16, zl_ui_font_20, zl_ui_font_28, zl_ui_font_40;
 

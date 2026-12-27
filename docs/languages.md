@@ -6,7 +6,7 @@ zerolag-ui draws text in many languages and scripts with **its own code**: no Ha
 |---|---|
 | ![Hindi](../screenshots/lang-01-hindi.png) | ![Urdu](../screenshots/lang-03-urdu.png) |
 | ![Bangla](../screenshots/lang-02-bangla.png) | ![20 languages](../screenshots/lang-04-world.png) |
-| ![Urdu Nastaliq](../screenshots/lang-05-nastaliq.png) | |
+| ![Urdu Nastaliq](../screenshots/lang-05-nastaliq.png) | ![Chinese, Japanese, Korean](../screenshots/lang-06-cjk.png) |
 
 ## Use it
 
@@ -31,8 +31,9 @@ That is all. Nothing else changes in your app:
 - English and digits stay in the widget's normal font.
 - Hindi conjuncts (क्ष, त्र, ज्ञ, श्री, द्ध), half forms, reph (र्), matras (कि, की, कु, कृ, कै, कौ), nukta (क़, ज़), anusvara and chandrabindu (कं, कँ) are formed by the font's own rules, like a phone or a browser does.
 - Urdu and Arabic letters join (isolated, start, middle, end forms), harakat sit on the letters, and the line goes **right to left**. A right-to-left paragraph is right aligned by itself, and numbers and English words inside it stay left to right (Unicode bidi).
-- Lines wrap at spaces. Long lines wrap the same way as plain text.
+- Lines wrap at spaces. Chinese and Japanese also wrap between characters, but never before 。、，！？ or small kana and never after an opening bracket; Korean wraps at spaces, as Korean books do.
 - **Urdu in Nastaliq** (the usual calligraphic style): use `zl_ui_font_nast_20` for Urdu text, for example `zl_ui_set_font(label, &zl_ui_font_nast_20);`, or add it with `zl_ui_font_add()` instead of the Naskh font. English words and numbers in that text come from the theme's normal fonts by themselves.
+- **Chinese, Japanese, Korean**: `tools/make-fonts.sh cjk` makes `zl_ui_font_hans_16` (simplified Chinese, the 3755 common characters of GB 2312 level 1), `zl_ui_font_jpan_16` (kana and the 2965 kanji of JIS X 0208 level 1) and `zl_ui_font_kore_16` (the 2350 Hangul syllables of KS X 1001), from Noto Sans CJK. Add the one your language needs: the same Han character is drawn a bit differently in Chinese and Japanese, and the first added font wins. Or make a small font from your app's text (`--text`, below): the demo's CJK fonts hold about 50 to 90 characters each, 5 to 11 KB per size.
 - Want every language at once (a phone or Linux app)? `zl_ui_font_add_world();` adds all 25 fonts below.
 
 Before the first `zl_ui_font_add()` nothing of this runs or is linked, and plain English text is drawn exactly as before (same pixels, same speed).
@@ -56,6 +57,7 @@ Before the first `zl_ui_font_add()` nothing of this runs or is linked, and plain
 | Hebrew | Hebrew, Yiddish | `zl_ui_font_hebr_16` | 16 |
 | Thai | Thai | `zl_ui_font_thai_16` | 16 |
 | Ethiopic | Amharic, Tigrinya | `zl_ui_font_ethi_16` | 16 |
+| Chinese, Japanese, Korean | Mandarin (simplified), Japanese, Korean | `zl_ui_font_hans_16`, `zl_ui_font_jpan_16`, `zl_ui_font_kore_16` (Noto Sans CJK), made by `tools/make-fonts.sh cjk`; in the repo only the small `*_demo_16` / `*_demo_20` fonts for the demo | 16 (any with the tool) |
 
 English and basic Latin are in the normal fonts (`zl_ui_font_12` ... `zl_ui_font_40`).
 
@@ -127,6 +129,7 @@ A script font has two parts: `script_deva.c` holds its code points and shaping r
 | Urdu/Arabic Naskh: rules + 14 / 16 / 20 / 28 px | 31 KB + 46 / 52 / 67 / 103 KB |
 | Urdu Nastaliq: rules + 20 px | 399 KB + 74 KB |
 | Thai, Hebrew 16 px with rules | 11, 11 KB |
+| Chinese / Japanese / Korean 16 px, common sets | 515 / 411 / 303 KB |
 | All fonts (`zl_ui_font_add_world()` and Nastaliq) | about 2.3 MB |
 
 ### A font with only your app's text (the big saving)
@@ -155,7 +158,7 @@ So on an ESP32 or STM32: use `--text` fonts for the product, or add only the one
 
 Honest list, so you know before you build on it:
 
-- **Chinese, Japanese, Korean**: line breaking is ready, but no CJK font comes with zerolag-ui (it would be several MB). You can make one with the tool, without shaping rules it works as a simple font.
+- **Chinese, Japanese, Korean** whole fonts are not in the repo (300 to 500 KB each at 16 px, 1 to 1.6 MB of C text): one command makes them (`tools/make-fonts.sh cjk`, needs the Noto Sans CJK font file). Only the common characters are in them (GB 2312, JIS X 0208, KS X 1001 level 1); rare characters need `--text` or a bigger set. Traditional Chinese is not made yet (the tool can, from font 3 of the same file). No vertical text.
 - **Thai** lines break at any character, not at word ends (Thai has no spaces and needs a dictionary).
 - **Bidi**: no explicit embedding or isolate characters (U+202A to U+202E, U+2066 to U+2069). Normal mixed text works.
 - One line is shaped up to 256 characters (`ZL_UI_SHAPE_MAX` in `src/zl_ui_conf.h`).
@@ -167,6 +170,7 @@ Honest list, so you know before you build on it:
 
 The script fonts are made from fonts by other people and keep their own licenses:
 
+- **Noto Sans CJK** (Chinese, Japanese, Korean) by Adobe and Google: SIL Open Font License 1.1 (same license file).
 - **Noto** fonts (Noto Sans Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada, Malayalam, Hebrew, Thai, Ethiopic, Noto Naskh Arabic and Noto Nastaliq Urdu) by Google and the Noto project: SIL Open Font License 1.1, [src/fonts/LICENSE-Noto-OFL.txt](../src/fonts/LICENSE-Noto-OFL.txt).
 - **DejaVu Sans** (Latin extended, Greek, Cyrillic, Armenian, Georgian): Bitstream Vera license, [src/fonts/LICENSE-DejaVu.txt](../src/fonts/LICENSE-DejaVu.txt).
 

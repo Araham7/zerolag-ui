@@ -55,12 +55,12 @@ int main(int argc, char **argv)
 	zl_ui_sim sim;
 	if (zl_ui_sim_open(&sim, W, H, ZL_UI_FMT_XRGB8888, 40, pool, sizeof pool)) return 1;
 	static void (*const pg[])(void) = { basic, values, text_page, list_page, tabs_page, win_page, overlay_page, chart_page, gauge_page, table_page, dark_page,
-		hindi, bangla, urdu, world, nastaliq };
+		hindi, bangla, urdu, world, nastaliq, cjk };
 	static const char *nm[] = { "01-basic", "02-values", "03-text", "04-lists", "05-tabs", "06-menu-window", "07-popups", "08-charts", "09-gauges", "10-table-calendar", "11-dark-theme",
-		"lang-01-hindi", "lang-02-bangla", "lang-03-urdu", "lang-04-world", "lang-05-nastaliq" };
+		"lang-01-hindi", "lang-02-bangla", "lang-03-urdu", "lang-04-world", "lang-05-nastaliq", "lang-06-cjk" };
 	int fails = 0;
 	double cpu_us = 0, gpu_us = 0;
-	for (int i = 0; i < 16; i++) {
+	for (int i = 0; i < 17; i++) {
 		if (i == 11) { zl_ui_use_theme(0); zl_ui_font_add_world(); }
 		zl_ui_obj_clean(zl_ui_top_layer());
 		use_gpu(&sim, false);

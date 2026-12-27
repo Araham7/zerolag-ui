@@ -47,7 +47,7 @@ const zl_ui_font *zl_ui_font_for(const zl_ui_font *f, uint32_t cp, int *idx)
 		if (dd < 0) dd = -dd;
 		if (dd < bd) { bd = dd; best = x; bi = m; }
 	}
-	if (!best && f0 && f0->otl && zl_ui_screen()) {        /* a script font as widget font: Latin from the theme */
+	if (!best && f0 && (f0->otl || (f0->bpp & ZL_UI_FONT_RLE)) && zl_ui_screen()) {        /* a script font as widget font: Latin from the theme */
 		const zl_ui_theme *t = zl_ui_theme_get();
 		const zl_ui_font *tf[5] = { 0 };
 		if (t) { tf[0] = t->small; tf[1] = t->normal; tf[2] = t->large; tf[3] = t->title; tf[4] = t->huge; }
@@ -133,7 +133,23 @@ int zl_ui_text_width(const char *s, const zl_ui_font *f, int n)
 
 /* Bytes of the line starting at s that fit max_w (breaks at spaces when wrapping).
  * Returns the length to draw; *width gets its width. The caller skips one '\n' or ' '. */
-static bool cjk_break(uint32_t c) { return (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xAC00 && c <= 0xD7AF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0x0E00 && c <= 0x0E7F); }
+/* Chinese and Japanese may break between any two characters, except before closing
+ * punctuation and small kana, and after opening brackets. Korean breaks at spaces. */
+static bool cjk_break(uint32_t c) { return (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF01 && c <= 0xFF60) || (c >= 0x0E00 && c <= 0x0E7F); }
+static bool no_break_before(uint32_t c)
+{
+	static const uint16_t cl[] = { 0x3001, 0x3002, 0x3005, 0x3009, 0x300B, 0x300D, 0x300F, 0x3011, 0x3015, 0x3017, 0x3019, 0x301B,
+		0x301E, 0x3041, 0x3043, 0x3045, 0x3047, 0x3049, 0x3063, 0x3083, 0x3085, 0x3087, 0x308E, 0x309D, 0x309E, 0x30A1, 0x30A3,
+		0x30A5, 0x30A7, 0x30A9, 0x30C3, 0x30E3, 0x30E5, 0x30E7, 0x30EE, 0x30F5, 0x30F6, 0x30FB, 0x30FC, 0x30FD, 0x30FE,
+		0xFF01, 0xFF09, 0xFF0C, 0xFF0E, 0xFF1A, 0xFF1B, 0xFF1F, 0xFF3D, 0xFF5D, 0xFF60 };
+	for (unsigned i = 0; i < sizeof cl / sizeof cl[0]; i++) if (cl[i] == c) return true;
+	return c == ',' || c == '.' || c == '!' || c == '?' || c == ':' || c == ';' || c == ')';
+}
+static bool no_break_after(uint32_t c)
+{
+	return c == 0x3008 || c == 0x300A || c == 0x300C || c == 0x300E || c == 0x3010 || c == 0x3014 || c == 0x3016 ||
+	       c == 0x3018 || c == 0x301A || c == 0x301D || c == 0xFF08 || c == 0xFF3B || c == 0xFF5B || c == 0xFF5F || c == '(';
+}
 
 /* Same as below for shaped text: widths come from the layout of the whole piece. */
 static int line_end_complex(const char *s, const zl_ui_font *f, int max_w, bool wrap, int *width)
@@ -145,12 +161,14 @@ static int line_end_complex(const char *s, const zl_ui_font *f, int max_w, bool 
 	if (!wrap || w <= max_w) { *width = w; return all; }
 	int best = -1, bw = 0;
 	const char *q = s;
+	uint32_t prev = 0;
 	while (q < p) {
 		const char *r = q;
 		uint32_t c = zl_ui_utf8_next(&r);
 		int cut = -1;
 		if (c == ' ') cut = (int)(q - s);
-		else if (cjk_break(c) && q > s) cut = (int)(q - s);
+		else if (q > s && (cjk_break(c) || cjk_break(prev)) && prev != ' ' && !no_break_before(c) && !no_break_after(prev)) cut = (int)(q - s);
+		prev = c;
 		if (cut > 0) {
 			int cw = lay_width(s, cut, f);
 			if (cw > max_w) break;

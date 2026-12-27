@@ -78,6 +78,10 @@ int main(void)
 	/* sizes: a 16 px widget takes the 16 px script font, not a smaller one */
 	CHECK(zl_ui_font_for(&zl_ui_font_16, 0x0627, &idx) == &zl_ui_font_arab_16, "Arabic ALEF -> arab 16");
 
+	/* Chinese: a CJK font holds no rules, it is picked like any other */
+	zl_ui_font_add(&zl_ui_font_hans_demo_16);
+	CHECK(zl_ui_font_for(&zl_ui_font_16, 0x4F60, &idx) == &zl_ui_font_hans_demo_16, "Chinese NI -> hans 16");
+
 	/* with no fonts added, plain text takes the old fast path */
 	zl_ui_font_clear();
 	CHECK(zl_ui_layout_fn == NULL, "no shaper without added fonts");
