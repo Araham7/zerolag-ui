@@ -82,7 +82,7 @@ LVGL can be made much smaller by turning features off in `lv_conf.h`; this line 
 
 ## Text in other languages
 
-`demos/languages.c` draws four 480x800 pages with label, buttons, checkbox and lists in Hindi, Bangla, Urdu and 20 languages. Full redraw on the same PC (x86, -O2, 2026-12-27, one run): Hindi 2.6 ms, Bangla 1.6 ms, Urdu 0.8 ms, 20 languages 1.6 ms; memory pool used 5.8 KB. Shaping is done again each time text is drawn, so a busy Hindi screen costs more than the same screen in English. Not compared with LVGL + HarfBuzz yet.
+`demos/languages.c` draws four 480x800 pages with label, buttons, checkbox and lists in Hindi, Bangla, Urdu and 20 languages. Full redraw on the same PC (x86, -O2, 2026-12-27, one run): Hindi 2.7 ms, Bangla 2.0 ms, Urdu 1.0 ms, 20 languages 1.6 ms, Urdu Nastaliq 9.3 ms; memory pool used 5.8 KB. Shaping is done again each time text is drawn, so a busy Hindi screen costs more than the same screen in English. Not compared with LVGL + HarfBuzz yet.
 
 ## Run it yourself
 

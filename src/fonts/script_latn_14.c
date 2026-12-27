@@ -6009,4 +6009,4 @@ static const uint32_t sub[1] = { 0 };
 static const uint32_t look[1] = { 0 };
 static const zl_ui_otl otl = { d, sub, look, 0, 1805, 3610, 3610, 3610,
 	1805, 2048, 0, 0, 0, 0, 0, 0, 14 };
-const zl_ui_font zl_ui_font_latn_14 = { 17, 13, 4, 1649, cp, gl, bmp, NULL, &otl };
+const zl_ui_font zl_ui_font_latn_14 = { 17, 13, 4, 1649, cp, gl, bmp, NULL, &otl, 14 };

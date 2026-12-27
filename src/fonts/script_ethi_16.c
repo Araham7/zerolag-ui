@@ -2196,4 +2196,4 @@ static const uint32_t sub[2] = { 993, 997 };
 static const uint32_t look[1] = { 2828 };
 static const zl_ui_otl otl = { d, sub, look, 0, 496, 2834, 992, 2839,
 	496, 1000, 1, 1, 1, 0, 0, 23, 16 };
-const zl_ui_font zl_ui_font_ethi_16 = { 23, 18, 4, 496, cp, gl, bmp, NULL, &otl };
+const zl_ui_font zl_ui_font_ethi_16 = { 23, 18, 4, 496, cp, gl, bmp, NULL, &otl, 16 };

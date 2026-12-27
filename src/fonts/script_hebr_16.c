@@ -476,4 +476,4 @@ static const uint32_t sub[4] = { 278, 309, 1284, 2672 };
 static const uint32_t look[4] = { 303, 1278, 2666, 2957 };
 static const zl_ui_otl otl = { d, sub, look, 0, 139, 2963, 278, 2979,
 	139, 1000, 4, 3, 0, 0, 0, 21, 16 };
-const zl_ui_font zl_ui_font_hebr_16 = { 23, 18, 4, 136, cp, gl, bmp, NULL, &otl };
+const zl_ui_font zl_ui_font_hebr_16 = { 23, 18, 4, 136, cp, gl, bmp, NULL, &otl, 16 };

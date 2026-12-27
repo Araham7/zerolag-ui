@@ -1895,4 +1895,4 @@ static const uint32_t sub[28] = { 830, 853, 874, 888, 945, 1095, 1109, 1123, 121
 static const uint32_t look[24] = { 847, 868, 882, 939, 1089, 1103, 1117, 1205, 1288, 1372, 1445, 2323, 2401, 2422, 2431, 2500, 2528, 2794, 2809, 2824, 3022, 3037, 4964, 6451 };
 static const zl_ui_otl otl = { d, sub, look, 0, 415, 6457, 830, 6531,
 	415, 1000, 24, 14, 0, 0, 0, 5, 16 };
-const zl_ui_font zl_ui_font_orya_16 = { 23, 18, 4, 93, cp, gl, bmp, NULL, &otl };
+const zl_ui_font zl_ui_font_orya_16 = { 23, 18, 4, 93, cp, gl, bmp, NULL, &otl, 16 };

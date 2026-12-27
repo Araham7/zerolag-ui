@@ -438,4 +438,4 @@ static const uint32_t sub[23] = { 256, 263, 294, 306, 341, 361, 379, 415, 440, 4
 static const uint32_t look[12] = { 300, 335, 552, 609, 640, 657, 674, 695, 1228, 1759, 1816, 2065 };
 static const zl_ui_otl otl = { d, sub, look, 0, 127, 2071, 254, 2099,
 	127, 1000, 12, 5, 2, 0, 0, 22, 16 };
-const zl_ui_font zl_ui_font_thai_16 = { 25, 17, 4, 90, cp, gl, bmp, NULL, &otl };
+const zl_ui_font zl_ui_font_thai_16 = { 25, 17, 4, 90, cp, gl, bmp, NULL, &otl, 16 };

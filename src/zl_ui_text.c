@@ -30,6 +30,8 @@ static int find_cp(const zl_ui_font *f, uint32_t cp)
 	return -1;
 }
 
+static int fpx(const zl_ui_font *f) { return f->px ? f->px : f->base; }
+
 /* The widget's font and its fallbacks first, then the added font with the closest size. */
 const zl_ui_font *zl_ui_font_for(const zl_ui_font *f, uint32_t cp, int *idx)
 {
@@ -41,9 +43,22 @@ const zl_ui_font *zl_ui_font_for(const zl_ui_font *f, uint32_t cp, int *idx)
 		const zl_ui_font *x = zl_ui_xfont[i];
 		int m = find_cp(x, cp);
 		if (m < 0) continue;
-		int dd = f0 ? x->base - f0->base : 0;
+		int dd = f0 ? fpx(x) - fpx(f0) : 0;
 		if (dd < 0) dd = -dd;
 		if (dd < bd) { bd = dd; best = x; bi = m; }
+	}
+	if (!best && f0 && f0->otl && zl_ui_screen()) {        /* a script font as widget font: Latin from the theme */
+		const zl_ui_theme *t = zl_ui_theme_get();
+		const zl_ui_font *tf[5] = { 0 };
+		if (t) { tf[0] = t->small; tf[1] = t->normal; tf[2] = t->large; tf[3] = t->title; tf[4] = t->huge; }
+		for (int i = 0; i < 5; i++) {
+			if (!tf[i]) continue;
+			int m = find_cp(tf[i], cp);
+			if (m < 0) continue;
+			int dd = fpx(tf[i]) - fpx(f0);
+			if (dd < 0) dd = -dd;
+			if (dd < bd) { bd = dd; best = tf[i]; bi = m; }
+		}
 	}
 	*idx = bi;
 	return best;
