@@ -110,6 +110,7 @@ Step by step guides for each board are in [**tutorials/**](tutorials/README.md).
 | ESP32 (ESP-IDF 5) | `ports/esp-idf/example` | Written, not built (no ESP-IDF here) |
 | Arduino 32-bit (ESP32, RP2040, SAMD, Due, Teensy, STM32duino) | `examples/*.ino` | Compiled and run on PC with stand-in Arduino headers |
 | STM32 (HAL, CubeIDE) | `ports/stm32-hal` | Compiled with arm-none-eabi-gcc (Cortex-M4 and M0+) |
+| Cortex-M4 (STM32F4 core), simulated | `sim-boards/cortex-m4` | Built with arm-none-eabi-gcc and **run on QEMU** next to LVGL 9.6.1: same work for a full redraw, about half for slider and touch, 3.3x less UI memory, 1.75x less flash ([numbers](docs/benchmark.md#on-a-simulated-cortex-m4-the-stm32f4-core)); instruction counts, not real chip speed |
 | GPU: OpenGL ES 2 | `ports/gles2` | Runs on PC with Mesa llvmpipe (software GPU); all 11 gallery pages match the CPU picture. Real GPU not tested yet |
 | GPU: STM32 DMA2D | `ports/stm32-hal/zl_ui_dma2d.c` | Checked on PC against a DMA2D model (`tests/test_dma2d.c`); not run on a board |
 | GPU: ESP32-P4 PPA | `ports/esp-idf/ppa` | Compiled on PC against the ESP-IDF 5.4 PPA headers; not built with ESP-IDF, not run |
@@ -156,7 +157,7 @@ lite/           zerolag-ui-lite for Uno / Nano / Mega: 46 widgets, 143 icons (ow
 demos/          gallery.c (every widget page), languages.c (Hindi, Bangla, Urdu, 20 languages)
 tests/          core tests, shaping test, DMA2D model test, Arduino compile check, word lists (tests/text)
 bench/          speed comparison with LVGL
-sim-boards/     the toolkit on simulated boards: Uno on simavr (more boards coming)
+sim-boards/     the toolkit on simulated boards: Uno on simavr, Cortex-M4 on QEMU (with LVGL)
 docs/           design, widgets, porting, benchmark, lite
 tutorials/      step by step guides with full code for each board
 tools/          font makers (simple and script fonts), Unicode table maker, shaping check vs HarfBuzz

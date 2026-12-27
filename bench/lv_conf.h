@@ -5,7 +5,9 @@
 #define LV_COLOR_DEPTH 16
 #endif
 #define LV_USE_OS LV_OS_NONE
+#ifndef LV_MEM_SIZE
 #define LV_MEM_SIZE (256 * 1024)
+#endif
 #define LV_USE_LOG 0
 #define LV_FONT_MONTSERRAT_14 1
 #define LV_FONT_MONTSERRAT_20 1

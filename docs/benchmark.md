@@ -66,6 +66,21 @@ Both programs build the same screen: a title label, slider, switch, checkbox, bu
 
 LVGL can be made much smaller by turning features off in `lv_conf.h`; this line only compares the two as they come.
 
+## On a simulated Cortex-M4 (the STM32F4 core)
+
+`sim-boards/cortex-m4/run.sh` builds the same benchmark screen (240x320, 16-bit, same draw buffer, `-O2`, same flags) for both toolkits with the real **arm-none-eabi-gcc 13.2** for a Cortex-M4 with FPU, and runs each on **QEMU 8.2**'s MPS2 AN386 board (a Cortex-M4). QEMU runs with `-icount 0`, so every instruction counts as 1 ns: the numbers below are **instructions executed**, an exact count of the work, not the speed of a real chip (a real STM32F4 also has wait states, caches and about 1.2 to 1.5 cycles per instruction, the same for both toolkits). Run on 2026-12-27:
+
+| Test (fewer is better) | LVGL 9.6.1 | zerolag-ui | |
+|---|---|---|---|
+| Full screen redraw | 1,497 k instructions | **1,474 k** | about the same |
+| Slider value change | 264 k | **127 k** | 2.1x less work |
+| Touch to pixels sent | 314 k | **179 k** | 1.75x less work |
+| Scroll (frames per 1 s of instructions) | 629 | **634** | about the same |
+| UI memory used | 16.3 KB | **4.9 KB** | 3.3x less |
+| Whole program flash (`arm-none-eabi-size`) | 351 KB | **201 KB** | 1.75x less |
+
+So on this core the full redraw costs the same in both; zerolag-ui needs about half the work for the small updates a user causes (slider, touch), and much less memory and flash. The flash figure is the whole program (toolkit, its fonts, the screen, printf); both have a 64 KB memory pool for this test.
+
 ## Why zerolag-ui is faster here
 
 - **Render on input**: a touch is drawn inside the input call, there is no timer or event queue between the finger and the pixels.

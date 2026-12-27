@@ -2,7 +2,10 @@
 #include "bench_common.h"
 #include "zl_ui.h"
 
-static uint8_t pool[256 * 1024];
+#ifndef POOL_KB
+#define POOL_KB 256
+#endif
+static uint8_t pool[POOL_KB * 1024];
 static void flush(zl_ui_display *d, const zl_ui_area *a, const void *px) { (void)d; (void)a; (void)px; flushes++; }
 static uint32_t now_ms;
 
