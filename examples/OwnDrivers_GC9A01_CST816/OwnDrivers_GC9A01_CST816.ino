@@ -21,6 +21,19 @@ static uint8_t pool[24 * 1024];
 static zl_ui_display disp;
 static zl_ui_lcd lcd;
 static zl_ui_i2c_touch touch;
+/* The round glass: visible x0, x1 per row. zerolag-ui then skips the hidden corners
+ * (about 20% less to draw and send). zerolag-ui Studio exports this as a const table. */
+static uint16_t round_rows[2 * SCREEN_H];
+static void make_round_rows(void)
+{
+	long r2 = (long)SCREEN_W * SCREEN_W;               /* in half pixels: (2r)^2 */
+	for (int y = 0; y < SCREEN_H; y++) {
+		long dy = 2 * y + 1 - SCREEN_H, h = 0;
+		while ((h + 1) * (h + 1) + dy * dy <= r2) h++;    /* h = sqrt(r2 - dy^2), in half pixels */
+		round_rows[2 * y] = (uint16_t)((SCREEN_W - h) / 2);
+		round_rows[2 * y + 1] = (uint16_t)((SCREEN_W + h + 1) / 2);
+	}
+}
 
 /* ---- bus functions for the drivers ---- */
 static void lcd_cmd(void *u, uint8_t c, const uint8_t *d, size_t n)
@@ -89,6 +102,8 @@ void setup()
 	disp.w = SCREEN_W; disp.h = SCREEN_H; disp.fmt = ZL_UI_FMT_RGB565_SWAP;
 	disp.buf = buf; disp.buf_px = SCREEN_W * 20;
 	disp.flush = zl_ui_lcd_flush; disp.user = &lcd;
+	make_round_rows();
+	disp.visible = round_rows;                     /* the ST7796S is square: leave this out there */
 	zl_ui_init(&disp, pool, sizeof pool);
 
 	zl_ui_use_theme(ZL_UI_THEME_DARK);

@@ -87,6 +87,10 @@ static void span(zl_ui_draw *d, int y, int x0, int x1, zl_color c, unsigned a)
 	if (y < d->clip.y0 || y >= d->clip.y1) return;
 	if (x0 < d->clip.x0) x0 = d->clip.x0;
 	if (x1 > d->clip.x1) x1 = d->clip.x1;
+	if (d->vis) {                                     /* shaped screen: only the visible part */
+		if (x0 < d->vis[2 * y]) x0 = d->vis[2 * y];
+		if (x1 > d->vis[2 * y + 1]) x1 = d->vis[2 * y + 1];
+	}
 	if (x1 <= x0) return;
 	a = a * d->opa / 255;
 	if (a < 2) return;
@@ -131,6 +135,7 @@ void zl_ui_blend_px(zl_ui_draw *d, int x, int y, zl_color c, unsigned a)
 {
 	a = a * d->opa >> 8;
 	if (a < 2) return;
+	if (d->vis && (x < d->vis[2 * y] || x >= d->vis[2 * y + 1])) return;
 	size_t i = (size_t)(y - d->buf_a.y0) * (d->buf_a.x1 - d->buf_a.x0) + (x - d->buf_a.x0);
 	if (d->fmt == ZL_UI_FMT_XRGB8888) {
 		uint32_t *p = (uint32_t *)d->buf + i, q = *p;

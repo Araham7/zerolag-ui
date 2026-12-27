@@ -164,6 +164,13 @@ struct zl_ui_display {
 	void *user;
 	/* Optional GPU / 2D engine (see "GPU" below). NULL = everything is drawn by the CPU. */
 	const struct zl_ui_gpu *gpu;
+	/* Optional: the part of the screen the glass shows, for round or other shaped screens.
+	 * Two numbers per row, h rows: x0 and x1 (x1 not included), in screen coordinates (after
+	 * rotation); x0 >= x1 = nothing visible in that row. NULL = the whole rectangle.
+	 * Nothing outside is drawn or sent, so a round 240x240 screen does about 22% less work.
+	 * The table is yours (a const array in flash is fine) and must stay while it is set.
+	 * zerolag-ui Studio exports it as ui_visible_rows for the display shape you pick. */
+	const uint16_t *visible;
 };
 
 /* ------------------------------------------------------------------ objects */
@@ -295,6 +302,9 @@ const char *zl_ui_theme_names(void);
 
 /* pool = your memory for objects and text (NULL + 0 = malloc if ZL_UI_USE_MALLOC). 0 = ok. */
 int  zl_ui_init(zl_ui_display *disp, void *pool, size_t pool_size);
+/* Change zl_ui_display.visible at run time (another shape, a new rotation); NULL = all.
+ * The whole screen is drawn again. */
+void zl_ui_display_set_visible(const uint16_t *rows);
 zl_ui_display *zl_ui_display_get(void);
 zl_ui_obj *zl_ui_screen(void);                 /* the active screen */
 zl_ui_obj *zl_ui_top_layer(void);              /* above the screen: popups, toasts */
@@ -384,6 +394,7 @@ struct zl_ui_draw {
 	zl_ui_area clip;
 	uint8_t opa;
 	const struct zl_ui_gpu *gpu;               /* from the display, NULL = CPU only */
+	const uint16_t *vis;                       /* display's visible rows (x0, x1 per row) or NULL */
 };
 
 /* ------------------------------------------------------------------ GPU (optional)

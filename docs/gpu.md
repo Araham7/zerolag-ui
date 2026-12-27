@@ -34,7 +34,7 @@ flowchart TD
 There are two kinds of backends:
 
 - **2D engines** (DMA2D, PPA) work on the normal draw buffer. They take the big jobs: the inside of a box (the straight rows between the rounded corners), plain fills and images. The CPU still draws the corners, the antialiased edges and the text into the same buffer. Every engine call waits until the engine is done, so the CPU and the engine never touch the same pixels at the same time.
-- **Full renderers** (OpenGL ES 2) draw every call themselves into their own target (an FBO texture). The draw buffer is not used. `full = true` tells the core to draw each dirty area in one pass instead of strips.
+- **Full renderers** (OpenGL ES 2) draw every call themselves into their own target (an FBO texture). The draw buffer is not used. `full = true` tells the core to draw each dirty area in one pass instead of strips. On a shaped screen (`zl_ui_display.visible`) a full renderer gets the dirty areas cut to the visible box, and its row fills stop at the edge of the glass; the 2D engines may fill a little outside, which the glass doesn't show.
 
 ## The interface
 

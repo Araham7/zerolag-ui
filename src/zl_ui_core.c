@@ -322,11 +322,39 @@ static zl_ui_area area_union(const zl_ui_area *a, const zl_ui_area *b)
 	return r;
 }
 
+/* Shaped screens: the box of what is visible of a (false: nothing). */
+static bool visible_box(zl_ui_area *a)
+{
+	const uint16_t *v = G.disp->visible;
+	if (!v) return true;
+	int x0 = a->x1, x1 = a->x0, y0 = -1, y1 = -1;
+	for (int y = a->y0; y < a->y1; y++) {
+		int s = ZMAX(v[2 * y], a->x0), e = ZMIN(v[2 * y + 1], a->x1);
+		if (s >= e) continue;
+		if (y0 < 0) y0 = y;
+		y1 = y + 1;
+		x0 = ZMIN(x0, s); x1 = ZMAX(x1, e);
+	}
+	if (y0 < 0) return false;
+	a->x0 = (zl_coord)x0; a->x1 = (zl_coord)x1; a->y0 = (zl_coord)y0; a->y1 = (zl_coord)y1;
+	return true;
+}
+
+void zl_ui_display_set_visible(const uint16_t *rows)
+{
+	if (!G.disp) return;
+	G.disp->visible = rows;
+	zl_ui_area all = { 0, 0, G.disp->w, G.disp->h };
+	G.ndirty = 0;
+	zl_ui_invalidate_area(&all);
+}
+
 void zl_ui_invalidate_area(const zl_ui_area *a0)
 {
 	if (!G.disp) return;
 	zl_ui_area scr = { 0, 0, G.disp->w, G.disp->h }, a;
 	if (!zl_ui_area_clip(&a, a0, &scr)) return;
+	if (!visible_box(&a)) return;
 	for (int i = 0; i < G.ndirty; i++) {             /* join with one it touches if that is cheap */
 		zl_ui_area u = area_union(&G.dirty[i], &a);
 		if (area_size(&u) <= area_size(&G.dirty[i]) + area_size(&a) + 64) {
@@ -582,6 +610,30 @@ static void draw_tree(zl_ui_obj *o, zl_ui_draw *d, const zl_ui_area *clip)
 	d->opa = save_opa;
 }
 
+/* Shaped screens: the next strip of area a from row y. It takes rows while they fit in the
+ * buffer and the box around their visible parts stays tight (at most 1/16 of it outside the
+ * glass), so a round screen sends little more than the circle. false: rows y.. are hidden
+ * up to *next. */
+static bool shaped_strip(const zl_ui_area *a, int y, uint32_t buf_px, zl_ui_area *box, int *next)
+{
+	const uint16_t *v = G.disp->visible;
+	while (y < a->y1 && ZMAX(v[2 * y], a->x0) >= ZMIN(v[2 * y + 1], a->x1)) y++;   /* hidden rows */
+	if (y >= a->y1) { *next = a->y1; return false; }
+	int x0 = ZMAX(v[2 * y], a->x0), x1 = ZMIN(v[2 * y + 1], a->x1), n = 1;
+	long vis = x1 - x0;
+	while (y + n < a->y1) {
+		int s = ZMAX(v[2 * (y + n)], a->x0), e = ZMIN(v[2 * (y + n) + 1], a->x1);
+		if (s >= e) break;
+		int nx0 = ZMIN(x0, s), nx1 = ZMAX(x1, e);
+		long bx = (long)(nx1 - nx0) * (n + 1), nv = vis + (e - s);
+		if ((uint32_t)bx > buf_px || (bx - nv) * 16 > bx) break;
+		x0 = nx0; x1 = nx1; vis = nv; n++;
+	}
+	box->x0 = (zl_coord)x0; box->x1 = (zl_coord)x1; box->y0 = (zl_coord)y; box->y1 = (zl_coord)(y + n);
+	*next = y + n;
+	return true;
+}
+
 void zl_ui_refresh(void)
 {
 	if (!G.disp || G.in_refresh) return;
@@ -596,10 +648,14 @@ void zl_ui_refresh(void)
 		int w = a.x1 - a.x0, rows = (int)(ds->buf_px / (uint32_t)w);
 		if (rows < 1) rows = 1;
 		if (ds->gpu && ds->gpu->full) rows = a.y1 - a.y0;     /* the GPU target holds the whole screen */
-		for (int y = a.y0; y < a.y1; y += rows) {
+		bool shaped = ds->visible && !(ds->gpu && ds->gpu->full);
+		for (int y = a.y0, next; y < a.y1; y = next) {
+			zl_ui_area box = { a.x0, (zl_coord)y, a.x1, (zl_coord)ZMIN(y + rows, a.y1) };
+			next = box.y1;
+			if (shaped && !shaped_strip(&a, y, ds->buf_px, &box, &next)) continue;   /* not on the glass */
 			void *buf = (ds->buf2 && G.buf_idx) ? ds->buf2 : ds->buf;
 			if (ds->wait) ds->wait(ds, buf);
-			zl_ui_draw d = { buf, ds->fmt, { a.x0, (zl_coord)y, a.x1, (zl_coord)ZMIN(y + rows, a.y1) }, { 0, 0, 0, 0 }, 255, ds->gpu };
+			zl_ui_draw d = { buf, ds->fmt, box, { 0, 0, 0, 0 }, 255, ds->gpu, ds->visible };
 			d.clip = d.buf_a;
 			if (d.gpu && d.gpu->begin) d.gpu->begin(d.gpu, &d);
 			draw_tree(G.scr, &d, &d.buf_a);

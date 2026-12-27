@@ -68,6 +68,8 @@ When something changes, its box (plus its shadow and focus ring) goes into a lis
 
 At refresh, each dirty area is drawn in **strips**: as many full rows of the area as fit the draw buffer (`buf_px` pixels). For each strip, every object that touches it draws itself, clipped to the strip, and then `flush()` sends the strip. A 240x320 screen needs only one line of buffer (480 bytes) to work; 16 to 32 rows is a good size.
 
+**Shaped screens.** With `zl_ui_display.visible` (x0, x1 per row) a dirty area is first cut to the box of its visible part. Strips then take rows only while the box around their visible parts stays tight (at most 1/16 of it outside the glass), rows with nothing visible are skipped, and the CPU fills stop at each row's x0 and x1. Details in [porting.md](porting.md#round-and-shaped-screens).
+
 **Two buffers (DMA).** Give `buf2` and a `wait()` function: zerolag-ui draws the next strip into one buffer while the DMA still sends the other. `wait(d, buf)` must block until that buffer is free again.
 
 **Frame callback.** `frame()` is called once after the last strip of a refresh. Ports that show whole frames (ZeroLag OS, Linux framebuffer with page flip) commit there.

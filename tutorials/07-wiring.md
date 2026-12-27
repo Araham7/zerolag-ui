@@ -74,7 +74,7 @@ Many of these modules also have a CST816S touch chip on I2C (address 0x15): SDA,
 
 In code: `lcd.type = ZL_UI_LCD_GC9A01`, `lcd.invert = 1`, `lcd.bgr = 1`, `lcd.w = lcd.h = 240`. The sketch `examples/OwnDrivers_GC9A01_CST816` has it all, touch included.
 
-The glass is round: the corners of the 240x240 memory are not visible. Keep widgets inside the circle (the gauge in the example is 200x200, centered). zerolag-ui Studio shows the round outline when you pick the GC9A01 board.
+The glass is round: the corners of the 240x240 memory are not visible. Keep widgets inside the circle (the gauge in the example is 200x200, centered). zerolag-ui Studio shows the round outline when you pick the GC9A01 board. Set `disp.visible` to the round table (the example makes it, Studio exports it) and zerolag-ui skips the corners: about a fifth less to draw and send. See [porting.md](../docs/porting.md#round-and-shaped-screens).
 
 ![GC9A01 240x240 round, drawn through the driver (panel model)](../screenshots/driver-gc9a01-round.png)
 

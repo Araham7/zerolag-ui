@@ -115,6 +115,35 @@ If your chip has one, set `disp.gpu` before `zl_ui_init()`: `zl_ui_dma2d_gpu()` 
 
 Add the script fonts your product needs, once, after `zl_ui_init()`: `zl_ui_font_add(&zl_ui_font_deva_16);` (Hindi), `zl_ui_font_add(&zl_ui_font_arab_16);` (Urdu)... Each font is its own `.c` file, so the linker keeps only the fonts you add. Plan the flash: about 32 KB for the shaper, the script's rules once (20 to 60 KB, Nastaliq 400 KB) and 40 to 130 KB per size. Much less with a font made from your app's own text (`--text`, a Hindi screen set in about 15 KB, see [languages.md](languages.md#flash-size)). Put the fonts in flash, not RAM: they are `const`. Nothing in your port changes.
 
+## Round and shaped screens
+
+A round (GC9A01 240x240), oval or cut-corner screen only shows part of its rectangle. Tell zerolag-ui which part, and it draws and sends nothing outside:
+
+```c
+/* two numbers per row: first visible x, and the x after the last visible one */
+static const uint16_t ui_visible_rows[2 * 240] = { 104, 136, 96, 144, /* ... */ };
+disp.visible = ui_visible_rows;      /* before zl_ui_init; or zl_ui_display_set_visible(rows) later */
+```
+
+- **Rows:** `h` rows, in screen coordinates after rotation. `x0 >= x1` means the row shows nothing. One run per row; for a shape with a notch or hole, give the outer edges.
+- **The table is yours:** a const array in flash is fine (4 bytes per row, 960 B for 240 rows, no RAM). It must stay valid while it is set. `zl_ui_display_set_visible(NULL)` goes back to the whole rectangle, and a new table (another rotation) draws the whole screen again.
+- **zerolag-ui Studio** exports the table as `ui_visible_rows` for the display shape you draw (circle, ellipse, rounded rectangle, polygon, your own points).
+
+```mermaid
+flowchart LR
+    T["ui_visible_rows<br/>(x0, x1 per row)"] --> I["dirty areas cut to<br/>their visible box"]
+    I --> S["strips: rows whose visible<br/>parts fit one tight box"]
+    S --> P["CPU fills and edges stop<br/>at x0 and x1 of each row"]
+    S --> F["flush sends only the box<br/>(hidden rows never)"]
+```
+
+What changes and what doesn't:
+
+- Inside the visible part the picture is exactly the same as without the table (`tests/test_clip.c` checks it pixel for pixel, also after touch changes).
+- A whole round 240x240 screen sends about 81% of the pixels instead of 100%, in more but smaller flushes. Strips keep at most 1/16 of their box outside the glass. Rows that show nothing are never sent. The buffer pixels outside the visible part are not drawn, so the panel gets whatever was there: the glass doesn't show them.
+- With a GPU that draws the whole screen (`full`), only the dirty areas are cut; DMA2D and PPA fills may still cover a little outside, which is not visible.
+- Touch is not changed: the touch chip only reports points on the glass anyway.
+
 ## Checklist when the screen stays black or looks wrong
 
 | What you see | Look at |
