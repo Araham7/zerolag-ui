@@ -86,11 +86,25 @@ The same screen in every ready theme, switched while the app runs. Details and e
 
 ## Lite edition: Arduino Uno / Nano / Mega, 128x64 OLED
 
+45 widgets on a 1-bit OLED, drawn 4 times bigger. Widget list and sizes: [lite.md](lite.md).
+
 | | |
 |---|---|
-| ![menu](../screenshots/lite-1-menu.png) | ![controls](../screenshots/lite-2-controls.png) |
+| ![1-menu](../screenshots/lite-1-menu.png) | ![2-controls](../screenshots/lite-2-controls.png) |
 | Menu: inverted title, signal, battery, list with scroll bar | Controls: check box, toggle, radio, slider, button |
-| ![dashboard](../screenshots/lite-3-dashboard.png) | ![gauge](../screenshots/lite-4-gauge.png) |
+| ![3-dashboard](../screenshots/lite-3-dashboard.png) | ![4-gauge](../screenshots/lite-4-gauge.png) |
 | Dashboard: icon, spinner, numbers, sparkline, bar | Gauge, big number, frame, progress text |
+| ![05-navigation](../screenshots/lite-05-navigation.png) | ![06-time](../screenshots/lite-06-time.png) |
+| Tabs, spin box, roller (being turned), page dots | Status bar with time, analog and digital clock, LEDs, marquee text |
+| ![07-calendar](../screenshots/lite-07-calendar.png) | ![08-dials](../screenshots/lite-08-dials.png) |
+| Month calendar, picking a day | Knob, compass, thermometer |
+| ![09-charts](../screenshots/lite-09-charts.png) | ![10-table](../screenshots/lite-10-table.png) |
+| Line chart with grid and last value, bar chart | Table with header row, scroll bar, stepper |
+| ![11-text-entry](../screenshots/lite-11-text-entry.png) | ![12-message-box](../screenshots/lite-12-message-box.png) |
+| Text input and key pad | Message box over a list |
+| ![13-toast](../screenshots/lite-13-toast.png) | ![14-symbols-alert](../screenshots/lite-14-symbols-alert.png) |
+| Toast after the delete | 20 hand drawn symbols, blinking alert banner |
+| ![15-meters](../screenshots/lite-15-meters.png) | ![16-inverted](../screenshots/lite-16-inverted.png) |
+| 7-segment digits, level meters with peak, vertical bar | The whole screen inverted (zll_set_inverted) |
 
 Make them again: `make screens` (writes `screenshots/`). The widget list with functions is in [widgets.md](widgets.md) and [lite.md](lite.md).

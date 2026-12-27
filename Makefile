@@ -29,8 +29,8 @@ build/%: demos/%.c build/libzerolag-ui.a $(SIM)
 build/%: tests/%.c build/libzerolag-ui.a $(SIM)
 	$(CC) $(CFLAGS) $< $(SIM) build/libzerolag-ui.a -o $@ $(LDLIBS)
 
-LITE := lite/src/zl_lite.c lite/src/zll_font.c lite/sim/zll_sim.c
-build/lite-gallery: lite/sim/lite-gallery.c $(LITE) lite/src/zl_lite.h lite/sim/screens.h
+LITE := $(wildcard lite/src/*.c) lite/sim/zll_sim.c
+build/lite-gallery: lite/sim/lite-gallery.c $(LITE) lite/src/zl_lite.h lite/src/zll_int.h lite/sim/screens.h lite/sim/screens2.h
 	@mkdir -p build
 	$(CC) -O2 -std=c99 -Wall -Ilite/src -Ilite/sim lite/sim/lite-gallery.c $(LITE) -o $@
 

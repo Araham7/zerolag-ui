@@ -175,4 +175,4 @@ The same pages on a 240x320 ESP32 style screen, with the small size class picked
 | Gauges and indicators | 9 |
 | **Total** | **60** |
 
-The lite edition for Uno / Nano / Mega has its own 19 widgets: see [lite.md](lite.md).
+The lite edition for Uno / Nano / Mega has its own 45 widgets: see [lite.md](lite.md).

@@ -12,8 +12,7 @@ for ino in examples/*/*.ino; do
 done
 for ino in lite/examples/*/*.ino; do
 	n=$(basename "$ino" .ino)
-	gcc -std=c99 -O1 -Wall -c lite/src/zl_lite.c -o build/arduino/zl_lite.o
-	gcc -std=c99 -O1 -Wall -c lite/src/zll_font.c -o build/arduino/zll_font.o
-	g++ -std=gnu++11 -O1 -Wall -Wno-unused-parameter -Itests/stubs/arduino -Ilite/src -x c++ "$ino" -x c++ tests/stubs/arduino/main.cpp -x none build/arduino/zl_lite.o build/arduino/zll_font.o -o "build/arduino/$n"
+	for c in lite/src/*.c; do gcc -std=c99 -O1 -Wall -Wextra -c "$c" -o "build/arduino/lite-$(basename "$c" .c).o"; done
+	g++ -std=gnu++11 -O1 -Wall -Wno-unused-parameter -Itests/stubs/arduino -Ilite/src -x c++ "$ino" -x c++ tests/stubs/arduino/main.cpp -x none build/arduino/lite-*.o -o "build/arduino/$n"
 	"build/arduino/$n" && echo "ok   $n (lite)"
 done
