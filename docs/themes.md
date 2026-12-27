@@ -38,7 +38,7 @@ t.radius  = 0;                                          /* square corners */
 zl_ui_set_theme(&t);
 ```
 
-`zl_ui_theme` holds: `bg`, `surface`, `surface2`, `primary`, `on_primary` (text on primary), `text`, `muted`, `border`, `success`, `warning`, `danger`, `shadow`, the sizes `radius`, `pad`, `gap`, `border_w`, `shadow_size`, `touch` (smallest touch target), the fonts `small`, `normal`, `large`, `title`, `huge`, and `dark`.
+`zl_ui_theme` holds: `bg`, `surface`, `surface2`, `primary`, `on_primary` (text on primary), `text`, `muted`, `border`, `success`, `warning`, `danger`, `shadow`, the sizes `radius`, `pad`, `gap`, `border_w`, `shadow_size`, `touch` (smallest touch target), the fonts `small`, `normal`, `large`, `title`, `huge`, and `dark`. The fonts can be [any Google Font](google-fonts.md).
 
 Colors you give a widget yourself (`zl_ui_set_bg`, `zl_ui_set_text_color`...) are replaced at a theme switch. For chart series use `ZL_UI_COLOR_PRIMARY` to follow the theme.
 

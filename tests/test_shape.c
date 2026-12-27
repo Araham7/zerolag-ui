@@ -1,7 +1,12 @@
 /* test_shape.c: zerolag-ui's own text shaper and bidi, against golden results.
  * The golden lines were made with tools/shape-dump and are the same as HarfBuzz
- * gives on the same Noto fonts (checked with tools/shape-check.py). */
+ * gives on the same fonts (checked with tools/shape-check.py). */
 #include "zl_ui_int.h"
+#include "fonts/font_gulzar.h"
+#include "fonts/font_ramabhadra.h"
+#include "fonts/font_rozhaone.h"
+#include "fonts/font_tirobangla.h"
+#include "fonts/font_tirokannada.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -25,6 +30,16 @@ static const struct { const char *sc, *text, *want; } gold[] = {
 	{ "nast", "پاکستان", "3503 384:3201:0:0 938:3201:0:0 215:3295:-212:0 361:2895:0:2 802:2509:462:4 938:2509:0:4 686:1780:186:6 464:1439:0:8 211:1678:-529:8 331:1102:0:10 334:0:0:12 217:508:-1:12" },
 	{ "nast", "شکریہ", "2213 469:1436:436:0 938:1436:0:0 212:1859:-9:0 796:1190:481:2 432:673:0:4 419:294:-44:6 939:294:0:6 214:488:-241:6 379:0:0:8" },
 	{ "nast", "بِسْمِ", "1731 411:1412:1030:0 938:1412:0:0 213:1464:773:0 69:1464:499:2 589:561:733:4 71:1165:312:6 382:0:0:8 69:388:-291:10" },
+	{ "rozha", "राष्ट्र", "2503 12:0:0:0 17:764:0:3 39:1378:0:6" },
+	{ "rozha", "श्रेष्ठ", "2390 35:0:0:0 20:1249:0:9 37:1249:0:12" },
+	{ "ramabhadra", "నమస్కారం,", "6574 4:0:0:0 5:1034:0:3 19:2509:0:6 20:4100:0:12 7:4737:0:18 0:5659:0:21" },
+	{ "ramabhadra", "ధన్యవాదాలు", "7280 3:0:0:0 4:1015:0:3 21:2049:0:9 18:2608:0:12 17:4206:0:18 22:5795:0:24" },
+	{ "tirobangla", "বাংলা,", "3752 4:0:0:0 12:959:0:3 0:1398:0:6 8:2093:0:9 21:3319:0:12" },
+	{ "tirobangla", "সোনার", "4654 22:0:0:3 10:710:0:0 12:1792:0:3 3:2231:0:6 12:3256:0:9 7:3695:0:12" },
+	{ "tirokannada", "ನಮಸ್ಕಾರ,", "6709 2:0:0:0 3:1249:0:3 11:3285:0:6 12:5383:0:9 4:5562:0:18" },
+	{ "tirokannada", "ಕನ್ನಡ", "3976 0:0:0:0 2:1127:0:3 13:2376:0:6 1:2493:0:12" },
+	{ "a-gulzar", "زندہ", "2276 5:1548:0:0 39:1871:914:0 17:1222:242:2 39:1150:690:2 19:502:0:4 12:0:0:6" },
+	{ "a-gulzar", "شکریہ", "2822 28:1865:767:0 42:2081:1358:0 24:1443:776:2 26:729:0:4 32:534:242:6 38:301:-564:6 20:0:0:8" },
 };
 
 static const zl_ui_font *font_of(const char *sc)
@@ -32,6 +47,12 @@ static const zl_ui_font *font_of(const char *sc)
 	if (!strcmp(sc, "deva")) return &zl_ui_font_deva_16;
 	if (!strcmp(sc, "beng")) return &zl_ui_font_beng_16;
 	if (!strcmp(sc, "nast")) return &zl_ui_font_nast_20;      /* Urdu Nastaliq: cursive attachment */
+	/* fonts from Google Fonts (tools/google-font.py), each needs another kind of rule */
+	if (!strcmp(sc, "rozha")) return &zl_ui_font_rozhaone_deva_32;      /* first generation Hindi rules */
+	if (!strcmp(sc, "ramabhadra")) return &zl_ui_font_ramabhadra_telu_28;     /* the same, Telugu */
+	if (!strcmp(sc, "tirobangla")) return &zl_ui_font_tirobangla_beng_28;     /* word end forms (rclt) */
+	if (!strcmp(sc, "tirokannada")) return &zl_ui_font_tirokannada_knda_28;   /* below forms in context rules */
+	if (!strcmp(sc, "a-gulzar")) return &zl_ui_font_gulzar_arab_28;           /* reverse chaining */
 	return &zl_ui_font_arab_16;
 }
 

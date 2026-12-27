@@ -18,6 +18,14 @@ The same screen in every ready theme, switched while the app runs. Details and e
 
 ![All themes](../screenshots/themes-all.png)
 
+## Google Fonts
+
+Fonts made by `tools/google-font.py` from their name ([google-fonts.md](google-fonts.md)): Latin fonts, other scripts, and every widget in Poppins.
+
+| | | |
+|---|---|---|
+| ![Latin fonts](../screenshots/google-fonts-1-latin.png) | ![Other scripts](../screenshots/google-fonts-2-scripts.png) | ![Widgets in Poppins](../screenshots/google-fonts-3-widgets.png) |
+
 ## Full edition: 74 widgets
 
 ### Basic widgets: label, buttons, checkbox, radio, switch, LED, badge, chip, card, icon, avatar, divider, line

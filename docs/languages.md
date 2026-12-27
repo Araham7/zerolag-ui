@@ -64,6 +64,8 @@ English and basic Latin are in the normal fonts (`zl_ui_font_12` ... `zl_ui_font
 
 ### Any other font, size or script
 
+**A Google Font?** `tools/google-font.py "Hind Siliguri" 16` downloads it by name and does everything below for you: [google-fonts.md](google-fonts.md).
+
 `tools/make-fonts.sh` makes every font in `src/fonts/` again from the Noto and DejaVu `.ttf` files. Make one yourself from any `.ttf` / `.otf` font (needs Python with `fonttools` and `freetype-py`, only on your PC):
 
 ```sh
@@ -71,7 +73,7 @@ tools/make-script-font.py NotoSansDevanagari-Regular.ttf deva deva 24          #
 tools/make-script-font.py NotoSansCJK-Regular.ttc#2 hans hans 16               # font 2 of a collection
 ```
 
-Arguments: the font file, the script (`deva beng guru gujr orya taml telu knda mlym arab hebr thai ethi latn hans jpan kore`), a name, and one or more pixel sizes; `--out DIR` writes somewhere else than `src/fonts`, `--text FILE` keeps only the text of your app (below). The tool writes the glyph pictures (4-bit, antialiased, packed) and the font's own shaping rules (OpenType GSUB, GPOS and GDEF) into zerolag-ui's own compact table format. The shaper in `src/zl_ui_shape.c` reads those tables at run time. A font for a script that the list above does not have works when its rules use the same OpenType steps (simple scripts like Greek, Cyrillic or Hebrew always do).
+Arguments: the font file, the script (`deva beng guru gujr orya taml telu knda mlym arab hebr thai ethi latn hans hant jpan kore`), a name, and one or more pixel sizes; `--out DIR` writes somewhere else than `src/fonts`, `--text FILE` keeps only the text of your app (below). The tool writes the glyph pictures (4-bit, antialiased, packed) and the font's own shaping rules (OpenType GSUB, GPOS and GDEF) into zerolag-ui's own compact table format. The shaper in `src/zl_ui_shape.c` reads those tables at run time. A font for a script that the list above does not have works when its rules use the same OpenType steps (simple scripts like Greek, Cyrillic or Hebrew always do).
 
 ## How it works
 
@@ -93,7 +95,7 @@ flowchart LR
 1. **Font per character**: the widget's font first, then the added fonts.
 2. **Bidi**: a subset of the Unicode bidi algorithm (rules W1 to W7, N1, N2, I1, I2, L1, L2 and mirrored brackets) gives each character a level, so right-to-left and left-to-right parts are put in the right visual order.
 3. **Script steps**: for Indic scripts the text is split into syllables, the base consonant, reph and pre-base matra are found and moved as the OpenType Indic specification says; for Arabic each letter gets its joining form; marks are put in canonical order.
-4. **Font rules**: the font's GSUB lookups (types 1 to 6) and GPOS lookups (types 1 to 8, with cursive attachment for Nastaliq, where each letter hangs on the next one and the word steps down diagonally) are applied, feature by feature, in the font's own order.
+4. **Font rules**: the font's GSUB lookups (types 1 to 6 and 8) and GPOS lookups (types 1 to 8, with cursive attachment for Nastaliq, where each letter hangs on the next one and the word steps down diagonally) are applied, feature by feature, in the font's own order.
 5. **Draw**: the glyphs go to the same glyph drawer as normal text, so they work with the CPU renderer and the GPU renderers ([docs/gpu.md](gpu.md)).
 
 The library has no list of conjuncts or words of its own: all of it comes from the font's rules plus the Unicode tables in `src/zl_ui_unidata.c` (made from the Unicode Character Database by `tools/make-unidata.py`). So it is not tied to one font or one language.
@@ -117,6 +119,8 @@ The random strings that differ are rare mark orders (two different vowel signs o
 `tests/test_shape.c` (run by `make test`) keeps a set of these results and the bidi order of a mixed Urdu and English line, so a change that breaks them fails the tests.
 
 Speed on a PC (x86, -O2), whole 480x800 screen with the text pages above: Hindi 2.7 ms, Bangla 2.0 ms, Urdu 1.0 ms, 20 languages 1.6 ms, Urdu Nastaliq 9.3 ms (Nastaliq has about 200 rules, many more than Naskh). When you change one label, only that label is drawn and shaped again.
+
+The same check on 36 fonts from Google Fonts (12 scripts, also fonts with only the first generation of Indic rules, such as Rozha One and Ramabhadra): 1908 of 1909 words the same.
 
 ## Flash size
 
@@ -160,7 +164,7 @@ So on an ESP32 or STM32: use `--text` fonts for the product, or add only the one
 
 Honest list, so you know before you build on it:
 
-- **Chinese, Japanese, Korean** fonts come at 16 px only (270 to 500 KB of flash each); other sizes with the tool. Only the common characters are in them (GB 2312, JIS X 0208, KS X 1001 level 1); rare characters need `--text` or a bigger set. Traditional Chinese is not made yet (the tool can, from font 3 of the same file). No vertical text.
+- **Chinese, Japanese, Korean** fonts come at 16 px only (270 to 500 KB of flash each); other sizes with the tool. Only the common characters are in them (GB 2312, JIS X 0208, KS X 1001 level 1); rare characters need `--text` or a bigger set. Traditional Chinese (script `hant`, the common characters of Big5) does not come ready in the repo; make it with the tool. No vertical text.
 - **Thai** words that are not in the word list (new words, names) are kept whole and break only at their letter clusters. Lao, Khmer and Burmese (also written without spaces) have no word list yet.
 - **Bidi**: no explicit embedding or isolate characters (U+202A to U+202E, U+2066 to U+2069). Normal mixed text works.
 - One line is shaped up to 256 characters (`ZL_UI_SHAPE_MAX` in `src/zl_ui_conf.h`).

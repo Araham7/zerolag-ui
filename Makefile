@@ -24,6 +24,13 @@ build/%.o: %.c src/zl_ui.h src/zl_ui_conf.h src/zl_ui_int.h
 build/libzerolag-ui.a: $(OBJ)
 	$(AR) rcs $@ $^
 
+# fonts made by tools/google-font.py, for the demo and the shaping test only
+GF := $(wildcard demos/fonts/*.c)
+build/google_fonts: demos/google_fonts.c $(GF) build/libzerolag-ui.a $(SIM)
+	$(CC) $(CFLAGS) $< $(GF) $(SIM) build/libzerolag-ui.a -o $@ $(LDLIBS)
+build/test_shape: tests/test_shape.c $(GF) build/libzerolag-ui.a $(SIM)
+	$(CC) $(CFLAGS) -Idemos $< $(GF) $(SIM) build/libzerolag-ui.a -o $@ $(LDLIBS)
+
 build/%: demos/%.c build/libzerolag-ui.a $(SIM)
 	$(CC) $(CFLAGS) $< $(SIM) build/libzerolag-ui.a -o $@ $(LDLIBS)
 
@@ -46,6 +53,7 @@ screens: all build/lite-gallery
 	build/themes screenshots
 	build/shell screenshots
 	build/panel screenshots
+	build/google_fonts screenshots
 	build/notices screenshots build/tmp
 	-ffmpeg -v error -y -framerate 12.5 -i build/tmp/f%03d.png -vf "split[a][b];[a]palettegen[p];[b][p]paletteuse" screenshots/notices.gif
 	build/hello screenshots/hello.png

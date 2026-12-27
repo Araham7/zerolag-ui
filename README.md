@@ -13,6 +13,9 @@ zerolag-ui is written from scratch for [ZeroLag OS](https://github.com/Araham7/z
 | ![Hindi](screenshots/lang-01-hindi.png) | ![Urdu](screenshots/lang-03-urdu.png) |
 |---|---|
 
+| ![Google Fonts](screenshots/google-fonts-1-latin.png) | ![Google Fonts: Hindi, Bangla, Urdu, Telugu, Kannada](screenshots/google-fonts-2-scripts.png) |
+|---|---|
+
 All screens: [**gallery**](docs/gallery.md). Languages: [**docs/languages.md**](docs/languages.md).
 
 ## In short
@@ -21,6 +24,7 @@ All screens: [**gallery**](docs/gallery.md). Languages: [**docs/languages.md**](
 - **Faster than LVGL 9.6.1** in every test of our benchmark on a PC: touch to screen 2.4 to 4.1 times faster, slider update 2.7 to 4 times faster, full redraw 1.5 to 2 times faster, 1.8 to 3.4 times less UI memory ([numbers and method](docs/benchmark.md)).
 - **GPU when there is one, CPU always**: a full **OpenGL ES 2** renderer (Raspberry Pi, phone GPUs, Linux), and the **STM32 DMA2D** and **ESP32-P4 PPA** 2D engines. Whatever a GPU does not draw, the CPU draws, so it works on every chip ([GPU and 2D engines](docs/gpu.md)).
 - **Hindi, Urdu, Bangla, English and 20+ languages**, mixed in one line: Hindi conjuncts, matras and reph, Bangla, Urdu (Naskh and **Nastaliq**) and Arabic letters that join and run **right to left**, Tamil, Telugu, Kannada, Malayalam, Gujarati, Punjabi, Odia, Thai, Hebrew, Amharic, Russian, Greek, Vietnamese, **Chinese, Japanese, Korean**... Shaped by zerolag-ui's **own code** from the font's own rules (no HarfBuzz, no FreeType), and the same as HarfBuzz on all our test words. Any `.ttf` font can be made into one with the tool ([languages](docs/languages.md)).
+- **Any Google Font by its name**: `tools/google-font.py Poppins 16 20` downloads the font and writes the C files, Hindi, Bangla, Urdu and other scripts included ([Google Fonts](docs/google-fonts.md)).
 - **No malloc**: you give one memory pool. A 240x320 screen with a few widgets needs about 7 KB of it.
 - **Adaptive, 20 themes**: the theme picks sizes for the screen (small MCU screen, tablet, phone), and 20 ready color themes (light, dark, AMOLED black, high contrast, ZeroLag, ocean, forest, sunset, retro terminal...) switch while the app runs with one call ([themes](docs/themes.md)).
 - **Round and shaped screens**: give a table of the visible part of each row (`zl_ui_display.visible`, made by zerolag-ui Studio) and nothing outside the glass is drawn or sent ([porting.md](docs/porting.md#round-and-shaped-screens)).
@@ -161,13 +165,13 @@ src/fonts/      DejaVu Sans fonts, and script fonts made from Noto (Hindi, Bangl
 ports/          sim, zerolag, linux-fb, esp-idf (+ ppa), stm32-hal (+ dma2d), gles2 (GPU)
 examples/       Arduino sketches (32-bit boards)
 lite/           zerolag-ui-lite for Uno / Nano / Mega: 51 widgets, 143 icons (own Arduino library)
-demos/          gallery.c (every widget page), languages.c (Hindi, Bangla, Urdu, 20 languages), notices.c (marquee, big number, scroll bar, alerts), shell.c (app bar, navigation, settings, shade), panel.c (PIN, swipe, tanks, alarms, log), themes.c
+demos/          gallery.c (every widget page), languages.c (Hindi, Bangla, Urdu, 20 languages), notices.c (marquee, big number, scroll bar, alerts), shell.c (app bar, navigation, settings, shade), panel.c (PIN, swipe, tanks, alarms, log), google_fonts.c (fonts from Google Fonts), themes.c
 tests/          core tests, one test per widget file, shaping test, DMA2D model test, LCD panel model test, Arduino compile check, word lists (tests/text)
 bench/          speed comparison with LVGL
 sim-boards/     the toolkit on simulated boards: Uno on simavr, Cortex-M4 and ESP32 on QEMU (with LVGL)
 docs/           design, widgets, porting, benchmark, lite
 tutorials/      step by step guides with full code for each board
-tools/          font makers (simple and script fonts), Unicode table maker, shaping check vs HarfBuzz
+tools/          font makers (Google Fonts by name, simple and script fonts), Unicode table maker, shaping check vs HarfBuzz
 ```
 
 ## Documents
@@ -178,6 +182,7 @@ tools/          font makers (simple and script fonts), Unicode table maker, shap
 - [docs/widgets.md](docs/widgets.md): every widget with its functions
 - [docs/porting.md](docs/porting.md): put zerolag-ui on a new board
 - [docs/languages.md](docs/languages.md): **Hindi, Urdu, Bangla and other languages** (fonts, how shaping works, test results, limits)
+- [docs/google-fonts.md](docs/google-fonts.md): **any Google Font by its name** (use, flash, limits, licenses)
 - [docs/gpu.md](docs/gpu.md): **GPU and 2D engines** (OpenGL ES 2, STM32 DMA2D, ESP32-P4 PPA)
 - [docs/benchmark.md](docs/benchmark.md): the LVGL comparison, method and raw numbers
 - [docs/lite.md](docs/lite.md): **zerolag-ui-lite for small RAM boards**
@@ -192,4 +197,4 @@ C functions and types start with `zl_ui_` (lite: `zll_`). Files start with `zl_u
 
 The license will be chosen by the author, Araham Abeddin. Until a LICENSE file is added, all rights are reserved.
 
-The fonts in `src/fonts/` are made from fonts by other people and keep their own free licenses: `font_*.c` and `script_latn_*.c` from **DejaVu Sans** and **DejaVu Sans Mono** ([src/fonts/LICENSE-DejaVu.txt](src/fonts/LICENSE-DejaVu.txt), Bitstream Vera license), and the other `script_*.c` fonts from the **Noto** fonts by Google ([src/fonts/LICENSE-Noto-OFL.txt](src/fonts/LICENSE-Noto-OFL.txt), SIL Open Font License 1.1). The Unicode tables in `src/zl_ui_unidata.c` are made from the Unicode Character Database, and the Thai word list in `src/zl_ui_thai_words.c` from ICU's word list (both Unicode License V3, [src/LICENSE-Unicode.txt](src/LICENSE-Unicode.txt)). The CJK fonts are made from Noto Sans CJK (Adobe and Google, OFL). The lite edition's 5x7 font is drawn by hand for this project.
+The fonts in `src/fonts/` are made from fonts by other people and keep their own free licenses: `font_*.c` and `script_latn_*.c` from **DejaVu Sans** and **DejaVu Sans Mono** ([src/fonts/LICENSE-DejaVu.txt](src/fonts/LICENSE-DejaVu.txt), Bitstream Vera license), and the other `script_*.c` fonts from the **Noto** fonts by Google ([src/fonts/LICENSE-Noto-OFL.txt](src/fonts/LICENSE-Noto-OFL.txt), SIL Open Font License 1.1). The Unicode tables in `src/zl_ui_unidata.c` are made from the Unicode Character Database, and the Thai word list in `src/zl_ui_thai_words.c` from ICU's word list (both Unicode License V3, [src/LICENSE-Unicode.txt](src/LICENSE-Unicode.txt)). The CJK fonts are made from Noto Sans CJK (Adobe and Google, OFL). The demo fonts in `demos/fonts/` come from Google Fonts (Poppins, Rozha One, Pacifico, Bebas Neue, JetBrains Mono, Tiro Bangla, Tiro Kannada, Gulzar, Ramabhadra; all OFL, texts in that folder). The lite edition's 5x7 font is drawn by hand for this project.

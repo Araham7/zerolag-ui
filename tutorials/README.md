@@ -34,6 +34,8 @@ flowchart TD
 
 **Hindi, Urdu, Bangla or another language in your app?** Every guide works the same: after `zl_ui_init()` add the script font, for example `zl_ui_font_add(&zl_ui_font_deva_16);`, and write the text in that language. Fonts, sizes and flash needs: [docs/languages.md](../docs/languages.md).
 
+**Another font?** On your PC run `tools/google-font.py Poppins 16 20`, then `#include "fonts/font_poppins.h"` and `zl_ui_set_font(label, &zl_ui_font_poppins_20);`. Any Google Font works like this: [docs/google-fonts.md](../docs/google-fonts.md).
+
 **Honest status: none of these has been run on a real board yet.** The code is complete and compiles; the first person to run it on hardware may still meet a wrong pin, a wrong calibration number or a panel that needs another init setting. The checklist at the end of [docs/porting.md](../docs/porting.md) helps then.
 
 ![First app on the PC simulator](../screenshots/hello.png)

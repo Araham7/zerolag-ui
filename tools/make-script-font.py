@@ -6,9 +6,11 @@ GPOS and GDEF), written in zerolag-ui's own compact table format. zerolag-ui's s
 
 Use: make-script-font.py FONT SCRIPT NAME PX [PX ...] [--text FILE] [--out DIR]
      FONT: a .ttf/.otf file, or FILE.ttc#N for font N of a collection
-     SCRIPT: deva beng gujr guru orya taml telu knda mlym arab hebr thai ethi latn hans jpan kore
+     SCRIPT: deva beng gujr guru orya taml telu knda mlym arab hebr thai ethi latn hans hant jpan kore
      Writes DIR/script_NAME.c (code points and shaping rules, shared by all sizes) and
      DIR/script_NAME_PX.c for each size (glyph pictures, packed). DIR: src/fonts.
+     --credit TEXT: license and credit line of the font (default: Noto or DejaVu)
+     --fit: a taller line when the font's own line height would cut its tall and deep forms
      --text FILE: keep only the characters that FILE uses (and the shaped forms they need),
      so a product's font holds just the text of its screens.
 Needs: pip install fonttools freetype-py   (only to make fonts, never at run time)
@@ -16,13 +18,16 @@ Needs: pip install fonttools freetype-py   (only to make fonts, never at run tim
 The glyph shapes and the rules come from the font and keep its license (written at the top
 of the C file). Everything else (this tool, the table format) is zerolag-ui's own.
 """
-import io, sys
+import io, math, sys, unicodedata
 from fontTools.ttLib import TTFont
 from fontTools import subset
 import freetype, os
 
 args = sys.argv[1:]
-text_file = out_dir = None
+text_file = out_dir = credit = None
+fit = "--fit" in args
+if fit: args.remove("--fit")
+if "--credit" in args: i = args.index("--credit"); credit = args[i + 1]; del args[i:i + 2]
 if "--text" in args: i = args.index("--text"); text_file = args[i + 1]; del args[i:i + 2]
 if "--out" in args: i = args.index("--out"); out_dir = args[i + 1]; del args[i:i + 2]
 out_dir = out_dir or "src/fonts"
@@ -34,10 +39,10 @@ if "#" in path: path, font_no = path.rsplit("#", 1); font_no = int(font_no)
 # script: (OpenType script tags to try, code point ranges, zerolag-ui script id)
 INDIC_F = ["locl", "ccmp", "nukt", "akhn", "rphf", "rkrf", "pref", "blwf", "abvf", "half", "pstf", "vatu", "cjct",
            "init", "pres", "abvs", "blws", "psts", "haln", "calt", "clig", "liga", "rlig",
-           "abvm", "blwm", "dist", "kern", "mark", "mkmk"]
+           "abvm", "blwm", "dist", "kern", "mark", "mkmk", "rclt"]
 ARAB_F = ["locl", "ccmp", "isol", "fina", "fin2", "fin3", "medi", "med2", "init", "rlig", "calt", "liga", "mset",
-          "curs", "kern", "mark", "mkmk"]
-SIMPLE_F = ["locl", "ccmp", "liga", "clig", "calt", "rlig", "kern", "mark", "mkmk"]
+          "curs", "kern", "mark", "mkmk", "rclt"]
+SIMPLE_F = ["locl", "ccmp", "liga", "clig", "calt", "rlig", "kern", "mark", "mkmk", "rclt"]
 COMMON = [0x200C, 0x200D, 0x25CC]
 SCRIPTS = {
     "deva": (["dev2", "deva"], [(0x0900, 0x097F), (0xA8E0, 0xA8FF), (0x1CD0, 0x1CFF)], 1, INDIC_F),
@@ -55,6 +60,7 @@ SCRIPTS = {
     "ethi": (["ethi"], [(0x1200, 0x139F), (0x2D80, 0x2DDF), (0xAB00, 0xAB2F)], 23, ["ccmp", "liga", "mark", "mkmk"]),
     # CJK: no shaping rules (None); common characters of GB 2312, JIS X 0208 and KS X 1001 level 1
     "hans": (["hani", "DFLT"], "gb2312", 0, None),
+    "hant": (["hani", "DFLT"], "big5", 0, None),       # traditional Chinese: Big5 level 1
     "jpan": (["kana", "hani", "DFLT"], "euc_jp", 0, None),
     "kore": (["hang", "DFLT"], "euc_kr", 0, None),
     "latn": (["latn", "cyrl", "grek", "DFLT"], [(0x0100, 0x024F), (0x0250, 0x02AF), (0x0370, 0x03FF), (0x0400, 0x052F),
@@ -65,6 +71,9 @@ simple = feats is None          # no shaping rules: a plain font (CJK)
 
 def legacy_set(enc):
     """Characters of a legacy East Asian character set, level 1 (common ones), plus punctuation."""
+    if enc == "big5":
+        two = (bytes([a, b]) for a in range(0xA4, 0xC7) for b in [*range(0x40, 0x7F), *range(0xA1, 0xFF)])
+        return {ord(c) for t in two for c in t.decode(enc, "ignore")} | {*range(0x3000, 0x3040), *range(0xFF01, 0xFF5F)}
     rows = {"gb2312": range(1, 56), "euc_jp": range(1, 48), "euc_kr": range(1, 41)}[enc]
     out = set()
     for r in rows:
@@ -79,6 +88,7 @@ def legacy_set(enc):
 src = TTFont(path, fontNumber=font_no)
 cmap = src.getBestCmap()
 CJK_R = {"gb2312": [(0x2E80, 0x2FFF), (0x3000, 0x303F), (0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF), (0xFF00, 0xFFEF)],
+         "big5": [(0x2E80, 0x2FFF), (0x3000, 0x303F), (0x3105, 0x312F), (0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF), (0xFF00, 0xFFEF)],
          "euc_jp": [(0x2E80, 0x2FFF), (0x3000, 0x30FF), (0x31F0, 0x31FF), (0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF), (0xFF00, 0xFFEF)],
          "euc_kr": [(0x1100, 0x11FF), (0x3000, 0x303F), (0x3130, 0x318F), (0xAC00, 0xD7AF), (0xFF00, 0xFFEF)]}
 if isinstance(ranges, str):
@@ -102,7 +112,10 @@ def text_lines(fn):
         if x.strip(): out.append(x); out += [w for w in x.split(" ") if w and w != x]
     return out
 if text_file:
-    used = {ord(ch) for ch in open(text_file, encoding="utf-8").read()}
+    # the shaper takes some letters apart (Bangla o = e + aa, Thai am) or joins them (Bangla ya + nukta)
+    t = open(text_file, encoding="utf-8").read()
+    used = {ord(ch) for ch in t + unicodedata.normalize("NFD", t) + unicodedata.normalize("NFKD", t)}
+    if {0x09AF, 0x09BC} <= used: used.add(0x09DF)
     want &= used
 cps = sorted(cp for cp in want if cp in cmap)
 if not simple: cps += [cp for cp in COMMON if cp in cmap and cp not in cps]
@@ -112,7 +125,8 @@ if not cps: raise SystemExit(f"{name}: the font has none of the characters asked
 # Keep only these code points and the glyphs the shaping rules can reach (fontTools does the closure).
 opt = subset.Options()
 opt.layout_features = feats or []
-opt.layout_scripts = tags
+opt.layout_scripts = tags + ["DFLT"] * any(         # a table without this script: its default rules count
+    t in src and not {r.ScriptTag for r in src[t].table.ScriptList.ScriptRecord} & set(tags) for t in ("GSUB", "GPOS"))
 opt.name_IDs = []
 opt.notdef_outline = False
 opt.glyph_names = True
@@ -197,6 +211,14 @@ def render(px):
     face.set_pixel_sizes(0, px)
     asc = face.size.ascender / 64.0
     desc = -face.size.descender / 64.0
+    if fit:         # whole fonts: all but the 2 % most extreme pictures; --text: every picture
+        cut = len(glist) // 50 if not text_file else 0
+        up, down = [], []
+        for g in glist:
+            face.load_glyph(gid[g], freetype.FT_LOAD_TARGET_LIGHT)
+            b = face.glyph.outline.get_bbox()
+            up.append(b.yMax / 64); down.append(-b.yMin / 64)
+        asc = max(asc, math.ceil(sorted(up)[-1 - cut])); desc = max(desc, math.ceil(sorted(down)[-1 - cut]))
     base = int(round(asc)); line_h = int(round(asc + desc))
     bmp, gls, rawb, rgls = [], [], [], []
     for g in glist:
@@ -204,7 +226,8 @@ def render(px):
         sl = face.glyph
         bm = sl.bitmap
         w, h = bm.width, bm.rows
-        pix = [(bm.buffer[y * bm.pitch + x] + 8) // 17 for y in range(h) for x in range(w)]
+        raw, pitch = bytes(bm.buffer), bm.pitch      # bm.buffer copies the picture at every use
+        pix = [(raw[y * pitch + x] + 8) // 17 for y in range(h) for x in range(w)]
         ofs = len(bmp)
         bmp.extend(rle(pix))
         rofs = len(rawb)
@@ -228,15 +251,19 @@ class Blk:
     def __init__(s): s.w, s.fix = [], []
     def put(s, *v): s.w.extend(v)
     def ref(s, child): s.fix.append((len(s.w), child)); s.w.append(0)
-    def flat(s):
-        out = list(s.w)
+    def flat(s, share=False):
+        out, seen = list(s.w), {}
         for pos, ch in s.fix:
-            out[pos] = len(out); out.extend(ch.flat())
-        assert len(out) < 65536
+            f = ch.flat(share)
+            if share and tuple(f) in seen: out[pos] = seen[tuple(f)]; continue
+            out[pos] = seen[tuple(f)] = len(out); out.extend(f)
+        if len(out) >= 65536:                    # too long for 16-bit offsets: keep equal children once
+            if share: raise SystemExit("a rule table of this font is too big for zerolag-ui; with --text it is usually small enough")
+            return s.flat(True)
         return out
 
 def cov(c):
-    b = Blk(); gs = sorted(L(g) for g in c.glyphs); b.put(len(gs), *gs); return b
+    b = Blk(); gs = sorted(L(g) for g in c.glyphs if g in local_of); b.put(len(gs), *gs); return b
 def cdef(cd):
     b = Blk(); it = sorted((L(g), c) for g, c in (cd.classDefs.items() if cd else []) if g in local_of)
     b.put(len(it)); [b.put(g, c) for g, c in it]; return b
@@ -335,6 +362,11 @@ def sub_gsub(st, ty):
             b.put(a); b.ref(sb)
     elif ty in (5, 6):
         return rules_chain(st, ty, False)
+    elif ty == 8:
+        for covs in (st.BacktrackCoverage, st.LookAheadCoverage):
+            b.put(len(covs)); [b.ref(cov(c)) for c in covs]
+        it = sorted((L(a), L(c)) for a, c in zip(st.Coverage.glyphs, st.Substitute))
+        b.put(len(it)); [b.put(a, c) for a, c in it]
     else:
         raise SystemExit(f"GSUB lookup type {ty} not supported")
     return b
@@ -390,6 +422,25 @@ def sub_gpos(st, ty):
         raise SystemExit(f"GPOS lookup type {ty} not supported")
     return b
 
+def split(st, sets, size):
+    """A long table with one set of rules per first glyph, as several parts, each short enough
+    for 16-bit offsets. A glyph is in one part only, so the result is the same."""
+    parts, room = [], 0
+    for g, one in zip(st.Coverage.glyphs, getattr(st, sets)):
+        n = size(one)
+        if not parts or n > room:
+            p = type(st)(); p.Format = 1; p.Coverage = type(st.Coverage)(); p.Coverage.glyphs = []; setattr(p, sets, [])
+            parts.append(p); room = 65000
+        parts[-1].Coverage.glyphs.append(g); getattr(parts[-1], sets).append(one); room -= n
+    return parts
+def parts(st, tbl, ty):
+    if getattr(st, "Format", 0) == 1 and (tbl, ty) == ("GPOS", 2):
+        return split(st, "PairSet", lambda ps: 3 + 7 * len(ps.PairValueRecord))
+    if getattr(st, "Format", 0) == 1 and (tbl, ty) == ("GSUB", 6):
+        return split(st, "ChainSubRuleSet", lambda rs: 3 + sum(6 + len(r.Backtrack) + len(r.Input) + len(r.LookAhead) +
+                                                               2 * len(r.SubstLookupRecord) for r in (rs.ChainSubRule if rs else [])))
+    return [st]
+
 cls = gdef_classes()
 off_cls = emit(cls)
 off_adv = emit([u(hmtx[g][0]) for g in glist])
@@ -407,6 +458,7 @@ for tbl, lk in lookups:
     ty = lk.LookupType; sts = lk.SubTable
     if (tbl == "GSUB" and ty == 7) or (tbl == "GPOS" and ty == 9):
         ty = sts[0].ExtensionLookupType; sts = [s.ExtSubTable for s in sts]
+    sts = [p for s in sts for p in parts(s, tbl, ty)]
     first = len(SUB)
     for st in sts:
         SUB.append(emit((sub_gsub(st, ty) if tbl == "GSUB" else sub_gpos(st, ty)).flat()) if True else 0)
@@ -417,6 +469,8 @@ for tbl, lk in lookups:
 
 # features of the first script tag the font has (default language)
 feat_list = []
+if 1 <= sid <= 9 and "GSUB" in font and not any(s.ScriptTag == tags[0] for s in font["GSUB"].table.ScriptList.ScriptRecord):
+    sid |= 0x40          # only first generation Indic rules (deva, not dev2): other order of the halant
 for tbl in ("GSUB", "GPOS"):
     if tbl not in font: continue
     t = font[tbl].table
@@ -436,7 +490,7 @@ off_canon = emit([x for p in canon for x in p])
 
 # ---------------------------------------------------------------- C files
 fam = font["name"].getDebugName(1) or path.split("/")[-1]
-LIC = ("Bitstream Vera license,\n * see src/fonts/LICENSE-DejaVu.txt. Credit: the DejaVu fonts." if "DejaVu" in fam else
+LIC = "\n * " + credit if credit else ("Bitstream Vera license,\n * see src/fonts/LICENSE-DejaVu.txt. Credit: the DejaVu fonts." if "DejaVu" in fam else
        "SIL Open Font\n * License 1.1, see src/fonts/LICENSE-Noto-OFL.txt. Credit: the Noto project (Google).")
 head = lambda what: [f"/* {what}",
      f" * Made by tools/make-script-font.py from {path.split('/')[-1]}" + (f" (font {font_no})" if font_no else "") +

@@ -54,7 +54,7 @@ typedef struct zl_ui_otl {
 	const uint32_t *sub, *look;                /* where each subtable / lookup starts in d */
 	uint32_t cls, adv, feat, marksets, canon;  /* where these tables start in d */
 	uint16_t nglyph, upem, nlookup, nfeat, nmarksets, ncanon, ms_first;
-	uint8_t script, px;                        /* ZL_UI_SCRIPT_*, pixel size */
+	uint8_t script, px;                        /* ZL_UI_SCRIPT_* (| 0x40: first generation Indic rules), pixel size */
 } zl_ui_otl;
 
 /* bpp: 4 = 4-bit pixels, two in a byte, rows of (w + 1) / 2 bytes.

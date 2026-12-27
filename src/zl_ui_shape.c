@@ -152,6 +152,16 @@ static void apply_lookup(int li, uint32_t mask, bool per_syl, bool auto_zwj, boo
 	const uint16_t *L = D + O->look[li];
 	lctx c = { mask, L[1], L[2], per_syl, auto_zwj, auto_zwnj, false };
 	int type = L[0];
+	if (type == 8) {                      /* reverse chaining: from the end of the text to its start */
+		for (int i = N - 1; i >= 0; i--) {
+			int nx, dl = 0;
+			if (!(B[i].mask & mask) || may_skip(&c, i, false) == 2) continue;
+			for (int s = 0; s < L[3]; s++)
+				if (apply_one(&c, 8, SUBT(((uint32_t)L[4] << 16 | L[5]) + (uint32_t)s), i, &nx, &dl)) break;
+		}
+		TRACE_BUF();
+		return;
+	}
 	for (int i = 0; i < N;) {
 		if (!(B[i].mask & mask) || may_skip(&c, i, false) == 2) { i++; continue; }
 		int nx = i + 1, dl = 0;
@@ -175,6 +185,31 @@ static void apply_lookup_at(int li, int i, const lctx *outer, int *delta)
 	TRACE_BUF();
 }
 
+/* Run the actions of a matched context rule. pos[0..cnt) are the matched glyphs. An action may
+ * join or split glyphs; the next actions then count in the changed sequence, so pos follows.
+ * Returns how many glyphs the text grew. */
+static int run_actions(const lctx *c, const uint16_t *rec, int *pos, int cnt)
+{
+	int dl = 0;
+	for (int r = 0; r < rec[0]; r++) {
+		int sq = rec[1 + 2 * r], d = 0;
+		if (sq >= cnt) continue;
+		apply_lookup_at(rec[2 + 2 * r], pos[sq], c, &d);
+		if (d < 0) {                                   /* joined: these glyphs are gone */
+			int gone = -d < cnt - sq - 1 ? -d : cnt - sq - 1;
+			cnt -= gone;
+			for (int k = sq + 1; k < cnt; k++) pos[k] = pos[k + gone] + d;
+		} else if (d > 0) {                            /* split: new glyphs after this one */
+			int room = d < 64 - cnt ? d : 64 - cnt;
+			for (int k = cnt - 1; k > sq; k--) pos[k + room] = pos[k] + d;
+			for (int k = 1; k <= room; k++) pos[sq + k] = pos[sq] + k;
+			cnt += room;
+		}
+		dl += d;
+	}
+	return dl;
+}
+
 /* context / chain context, encoded as chain rules (see make-script-font.py) */
 static bool ctx_apply(const lctx *c, const uint16_t *t, int i, int *next, int *delta)
 {
@@ -189,22 +224,13 @@ static bool ctx_apply(const lctx *c, const uint16_t *t, int i, int *next, int *d
 		int nl = io[ni];
 		const uint16_t *lo = io + ni + 1;
 		const uint16_t *rec = lo + nl;
-		int nrec = rec[0];
 		if (ni > 64 || cov_find(t + io[0], B[i].g) < 0) return false;
 		mcov mi = { t, io }, mb = { t, bo }, ml = { t, lo };
 		pos[0] = i;
 		for (int k = 1; k < ni; k++) { pos[k] = step(c, pos[k - 1], 1, m_cov, &mi, k, false, syl); if (pos[k] < 0) return false; }
 		for (int k = 0, j = i; k < nb; k++) { j = step(c, j, -1, m_cov, &mb, k, true, syl); if (j < 0) return false; }
 		for (int k = 0, j = pos[ni - 1]; k < nl; k++) { j = step(c, j, 1, m_cov, &ml, k, true, syl); if (j < 0) return false; }
-		int end = pos[ni - 1] + 1, dl = 0;
-		for (int r = 0; r < nrec; r++) {
-			int sq = rec[1 + 2 * r], lk = rec[2 + 2 * r];
-			if (sq >= ni) continue;
-			int d0 = 0;
-			apply_lookup_at(lk, pos[sq], c, &d0);
-			if (d0) for (int k = sq + 1; k < ni; k++) pos[k] += d0;
-			dl += d0;
-		}
+		int end = pos[ni - 1] + 1, dl = run_actions(c, rec, pos, ni);
 		*next = end + dl; *delta += dl;
 		return true;
 	}
@@ -247,15 +273,7 @@ static bool ctx_apply(const lctx *c, const uint16_t *t, int i, int *next, int *d
 		for (int k = 0, j = i; k < nb && ok; k++) { j = step(c, j, -1, f, bdata, k, true, syl); ok = j >= 0; }
 		for (int k = 0, j = pos[ni]; k < nl && ok; k++) { j = step(c, j, 1, f, ldata, k, true, syl); ok = j >= 0; }
 		if (!ok) continue;
-		int cnt = ni + 1, end = pos[ni] + 1, dl = 0;
-		for (int q = 0; q < rec[0]; q++) {
-			int sq = rec[1 + 2 * q], lk = rec[2 + 2 * q];
-			if (sq >= cnt) continue;
-			int d0 = 0;
-			apply_lookup_at(lk, pos[sq], c, &d0);
-			if (d0) for (int k = sq + 1; k < cnt; k++) pos[k] += d0;
-			dl += d0;
-		}
+		int end = pos[ni] + 1, dl = run_actions(c, rec, pos, ni + 1);
 		*next = end + dl; *delta += dl;
 		return true;
 	}
@@ -322,6 +340,17 @@ static bool gsub_apply(const lctx *c, int type, const uint16_t *t, int i, int *n
 	}
 	case 5: case 6:
 		return ctx_apply(c, t, i, next, delta);
+	case 8: {                             /* [n before, tables, n after, tables, glyph pairs] */
+		int nb = t[0], nl = t[1 + nb];
+		const uint16_t *r = rec_find(t + 2 + nb + nl, 2, B[i].g);
+		if (!r) return false;
+		mcov mb = { t, t + 1 }, ml = { t, t + 2 + nb };
+		for (int k = 0, j = i; k < nb; k++) { j = step(c, j, -1, m_cov, &mb, k, true, 0); if (j < 0) return false; }
+		for (int k = 0, j = i; k < nl; k++) { j = step(c, j, 1, m_cov, &ml, k, true, 0); if (j < 0) return false; }
+		B[i].g = r[1]; B[i].flags |= GF_SUBST;
+		*next = i + 1;
+		return true;
+	}
 	}
 	return false;
 }
@@ -521,6 +550,36 @@ static void stage(const fspec *fs, int n, int table)
 	}
 }
 
+/* Does a context rule take exactly the glyphs a, b? any_ctx: also when it asks for neighbours. */
+static bool ctx_would(const uint16_t *t, uint16_t a, uint16_t b, bool any_ctx)
+{
+	if (t[0] == 3) {
+		int nb = t[1];
+		const uint16_t *in = t + 2 + nb;
+		return in[0] == 2 && (any_ctx || (!nb && !in[3])) && cov_find(t + in[1], a) >= 0 && cov_find(t + in[2], b) >= 0;
+	}
+	const uint16_t *rs;
+	int want = b;
+	if (t[0] == 1) {
+		const uint16_t *r = rec_find(t + 1, 2, a);
+		if (!r) return false;
+		rs = t + r[1];
+	} else {
+		int k = class_of(t + t[3], a);
+		if (cov_find(t + t[1], a) < 0 || k >= t[5]) return false;
+		rs = t + t[6 + k];
+		want = class_of(t + t[3], b);
+	}
+	for (int i = 0; i < rs[0]; i++) {
+		const uint16_t *r = rs + rs[1 + i], *in = r + 1 + r[0];
+		if (in[0] == 1 && in[1] == want && (any_ctx || (!r[0] && !in[2]))) return true;
+	}
+	return false;
+}
+
+static bool OLD_SPEC;     /* the font has only the first generation of Indic rules (tag deva, not dev2) */
+static int SCR;
+
 /* Would this feature turn glyphs a, b into something else? (for consonant classes) */
 static bool would_sub(uint32_t tag, uint16_t a, uint16_t b)
 {
@@ -528,9 +587,10 @@ static bool would_sub(uint32_t tag, uint16_t a, uint16_t b)
 	if (!f) return false;
 	for (int q = 0; q < f[3]; q++) {
 		const uint16_t *L = D + O->look[f[4 + q]];
-		if (L[0] != 4) continue;
+		if (L[0] < 4 || L[0] > 6) continue;
 		for (int s = 0; s < L[3]; s++) {
 			const uint16_t *t = SUBT(((uint32_t)L[4] << 16 | L[5]) + (uint32_t)s);
+			if (L[0] != 4) { if (ctx_would(t, a, b, OLD_SPEC || SCR == ZL_UI_SCRIPT_MLYM)) return true; continue; }
 			const uint16_t *r = rec_find(t, 2, a);
 			if (!r) continue;
 			const uint16_t *set = t + r[1];
@@ -574,7 +634,6 @@ static const indic_cfg ICFG[10] = {
 	{ 0x0A80, R_BEFORE_POST, 0, 1 }, { 0x0B00, R_AFTER_MAIN, 0, 1 }, { 0x0B80, R_AFTER_POST, 0, 1 },
 	{ 0x0C00, R_AFTER_POST, 1, 0 }, { 0x0C80, R_AFTER_POST, 0, 0 }, { 0x0D00, R_AFTER_MAIN, 0, 1 },
 };
-static int SCR;
 static const zl_ui_font *cur_font;
 
 /* Category and matra side (1 left, 2 top, 3 bottom, 4 right, 5 overstruck, 6 visual left)
@@ -759,10 +818,29 @@ static void indic_initial(int start, int end)
 		for (int b = a; b > start && B[b - 1].pos > B[b].pos; b--) { gi t = B[b]; B[b] = B[b - 1]; B[b - 1] = t; }
 	base = end;
 	for (int i = start; i < end; i++) if (B[i].pos == P_BASE_C) { base = i; break; }
+	/* First generation rules are written as consonant + halant, not halant + consonant: the first
+	 * halant after the base goes behind the last consonant (Kannada: not past another halant). */
+	if (OLD_SPEC)
+		for (int i = base + 1; i < end; i++) {
+			if (B[i].cat != H) continue;
+			int j = end - 1;
+			while (j > i && !is_cons(&B[j]) && !(SCR == ZL_UI_SCRIPT_KNDA && B[j].cat == H)) j--;
+			if (j > i && B[j].cat != H) {
+				gi t = B[i];
+				memmove(&B[i], &B[i + 1], (size_t)(j - i) * sizeof B[0]);
+				B[j] = t;
+			}
+			break;
+		}
 	/* feature masks */
 	for (int i = start; i < end && B[i].pos == P_RA_REPH; i++) B[i].mask |= M_RPHF;
-	uint32_t pre = M_HALF | (ICFG[SCR].blwf_pre ? M_BLWF : 0);
+	uint32_t pre = M_HALF | (ICFG[SCR].blwf_pre && !OLD_SPEC ? M_BLWF : 0);
 	for (int i = start; i < base; i++) B[i].mask |= pre;
+	if (OLD_SPEC && SCR == ZL_UI_SCRIPT_DEVA)              /* ra + halant inside a cluster is a below form too */
+		for (int i = start; i + 1 < base; i++)
+			if (B[i].cat == RA && B[i + 1].cat == H && (i + 2 == base || B[i + 2].cat != ZWJ)) {
+				B[i].mask |= M_BLWF; B[i + 1].mask |= M_BLWF;
+			}
 	for (int i = base + 1; i < end; i++) B[i].mask |= M_BLWF | M_ABVF | M_PSTF;
 	/* pre-base reordering consonant (Malayalam ra): halant + consonant after the base */
 	if (find_feature(TAG('p', 'r', 'e', 'f'), 0) && base + 2 < end)
@@ -861,7 +939,8 @@ static void indic_final(int start, int end)
 
 static void shape_indic(const zl_ui_font *f)
 {
-	SCR = O->script;
+	SCR = O->script & 0x3F;
+	OLD_SPEC = O->script & 0x40;
 	virama_g = 0;
 	{ int v = glyph_of(f, ICFG[SCR].base + 0x4D); if (v >= 0) virama_g = (uint16_t)v; }
 	static int cache_scr = -1;
@@ -1079,7 +1158,7 @@ static int shape_run(const zl_ui_font *f, const uint32_t *cps, const uint16_t *c
 		if (cps[i] == 0x200C) b->flags |= GF_ZWNJ;
 	}
 	TRACE_BUF();
-	int s = O->script;
+	int s = O->script & 0x3F;
 	if (s >= ZL_UI_SCRIPT_DEVA && s <= ZL_UI_SCRIPT_MLYM) shape_indic(f);
 	else if (s == ZL_UI_SCRIPT_ARAB) shape_arabic();
 	else shape_default();
