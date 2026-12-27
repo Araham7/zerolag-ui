@@ -9,6 +9,7 @@ ports/zerolag/host-test
 ports/zerolag/*.png
 /hello.png
 sim-boards/uno/bench.elf
+sim-boards/uno/panel.elf
 sim-boards/uno/uno-sim
 sim-boards/esp32/sdkconfig
 __pycache__/

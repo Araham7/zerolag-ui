@@ -245,6 +245,19 @@ How to read it: the **CPU** column is exact (simavr counts every cycle of the sa
 
 ![Simulated Uno OLED: the dashboard screen, as simavr's SSD1306 model shows it](../screenshots/sim-uno-dashboard.png)
 
+The widgets of 0.4 and 0.5 (tile, icon bar, PIN entry, tank, log) have their own test program, `sim-boards/uno/panel.c`: **8,632 bytes flash, 584 bytes RAM**, and at most 126 bytes of stack. It presses keys as a user would. The tile and PIN pictures are the same as on the PC simulator, pixel for pixel; the tank and log picture differs only in where the small waves stand. `sim-boards/uno/uno-sim --panel build` prints:
+
+| Step (16 MHz, I2C 400 kHz) | Total | CPU (cycle exact) | I2C transfer |
+|---|---|---|---|
+| Whole screen: tiles and icon bar | 32.6 ms | 7.4 ms | 25.2 ms (1112 bytes) |
+| Whole screen: PIN entry | 28.9 ms | 3.7 ms | 25.2 ms |
+| Whole screen: two tanks and log | 40.1 ms | 14.9 ms | 25.2 ms |
+| PIN: turn a digit | 6.0 ms | 1.3 ms | 4.7 ms (207 bytes) |
+| Tank: new level | 9.3 ms | 3.1 ms | 6.2 ms (272 bytes) |
+| Log: new line | 20.9 ms | 9.6 ms | 11.3 ms (498 bytes) |
+
+![Simulated Uno OLED: tanks and log](../screenshots/sim-uno-plant.png)
+
 LVGL cannot be compared here: it does not fit the Uno's 2 KB of RAM.
 
 ## Measure it on your Uno

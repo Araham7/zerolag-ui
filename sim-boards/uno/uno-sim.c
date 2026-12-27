@@ -1,7 +1,8 @@
 /* uno-sim.c: runs sim-boards/uno/bench.elf on simavr (a cycle-exact ATmega328P model) with
  * simavr's SSD1306 OLED model on the TWI bus, prints the measured times and saves the OLED
  * picture as PNG. Test tool only: it links the system's libsimavr (GPL), nothing of it is
- * copied here.  Build: make -C sim-boards/uno   Run: sim-boards/uno/uno-sim [out.png] */
+ * copied here.  Build: make -C sim-boards/uno   Run: sim-boards/uno/uno-sim [out.png]
+ * "uno-sim --panel out-dir" runs panel.elf, the newer widgets, and saves its three screens. */
 #include <simavr/sim_avr.h>
 #include <simavr/sim_elf.h>
 #include <simavr/avr_ioport.h>
@@ -21,12 +22,21 @@ static void on_twi(struct avr_irq_t *irq, uint32_t value, void *param)
 	if (m.u.twi.msg & TWI_COND_START) twi_starts++;
 	if (m.u.twi.msg & (TWI_COND_WRITE | TWI_COND_ADDR)) twi_bytes++;
 }
-static int done;
+static int done, failed;
+static const char *panel_dir;
+static ssd1306_t oled;
+static void png(const char *path, const ssd1306_t *o);
 static void on_mark(struct avr_t *avr, avr_io_addr_t addr, uint8_t v, void *param)
 {
 	(void)addr; (void)param;
 	mark_at[v] = avr->cycle; bytes_at[v] = twi_bytes; starts_at[v] = twi_starts;
 	if (v == 0xFF) done = 1;
+	if (panel_dir && v >= 100 && v < 0xFF) { printf("FAIL: check %d in panel.c\n", v - 100); failed++; }
+	if (panel_dir && v >= 60 && v < 63) {
+		static const char *const nm[3] = { "tiles", "pin", "plant" };
+		char p[512]; snprintf(p, sizeof p, "%s/uno-%s.png", panel_dir, nm[v - 60]);
+		png(p, &oled);
+	}
 	avr->data[addr] = v;
 }
 
@@ -61,7 +71,8 @@ static void png(const char *path, const ssd1306_t *o)
 
 int main(int argc, char **argv)
 {
-	const char *elf = "sim-boards/uno/bench.elf", *out = argc > 1 ? argv[1] : "build/uno-sim.png";
+	if (argc > 2 && !strcmp(argv[1], "--panel")) panel_dir = argv[2];
+	const char *elf = panel_dir ? "sim-boards/uno/panel.elf" : "sim-boards/uno/bench.elf", *out = argc > 1 ? argv[1] : "build/uno-sim.png";
 	elf_firmware_t fw = { 0 };
 	if (elf_read_firmware(elf, &fw)) { fprintf(stderr, "cannot read %s\n", elf); return 1; }
 	avr_t *avr = avr_make_mcu_by_name("atmega328p");
@@ -69,15 +80,17 @@ int main(int argc, char **argv)
 	avr_init(avr);
 	avr->frequency = 16000000;
 	avr_load_firmware(avr, &fw);
-	static ssd1306_t oled;
 	ssd1306_init(avr, &oled, 128, 64);
 	ssd1306_wiring_t w = { .chip_select = { 'B', 2 }, .data_instruction = { 'B', 1 }, .reset = { 'B', 0 } };
 	ssd1306_connect_twi(&oled, &w);
 	avr_register_io_write(avr, 0x3E, on_mark, NULL);            /* GPIOR0 */
 	avr_irq_register_notify(avr_io_getirq(avr, AVR_IOCTL_TWI_GETIRQ(0), TWI_IRQ_OUTPUT), on_twi, NULL);
+	int sp = 0x8FF;                                             /* deepest stack, once main has set it up */
 	while (!done) {
 		int st = avr_run(avr);
 		if (st == cpu_Done || st == cpu_Crashed) { fprintf(stderr, "simulation stopped (%d)\n", st); return 1; }
+		int now = avr->data[93] | avr->data[94] << 8;
+		if (now > 0x100 && now < sp) sp = now;
 		if (avr->cycle > 16000000ull * 60) { fprintf(stderr, "timeout\n"); return 1; }
 	}
 /* CPU time is cycle exact. simavr's TWI does not wait for the I2C bus, so the bus time is
@@ -86,6 +99,16 @@ int main(int argc, char **argv)
 #define BUS(a, b) (((bytes_at[b] - bytes_at[a]) * 9.0 + (starts_at[b] - starts_at[a]) * 2.0) / 0.4)
 #define ROW(name, a, b) printf("%-24s %8.0f us  = CPU %6.0f us + I2C %6.0f us (%u bytes)\n", name, CPU(a, b) + BUS(a, b), CPU(a, b), BUS(a, b), bytes_at[b] - bytes_at[a])
 	printf("ATmega328P 16 MHz (simavr, cycle exact), SSD1306 128x64 over I2C 400 kHz\n");
+	if (panel_dir) {
+		ROW("whole screen: tiles", 10, 20);
+		ROW("whole screen: PIN", 11, 21);
+		ROW("whole screen: tanks, log", 12, 22);
+		ROW("PIN: turn a digit", 30, 31);
+		ROW("tank: new level", 40, 41);
+		ROW("log: new line", 50, 51);
+		printf("deepest stack: %d bytes\n%s\n", 0x8FF - sp, failed ? "FAIL" : "PASS");
+		return failed;
+	}
 	const char *nm[4] = { "whole screen: menu", "whole screen: controls", "whole screen: dashboard", "whole screen: gauge" };
 	for (int i = 0; i < 4; i++) ROW(nm[i], 10 + i, 20 + i);
 	ROW("slider value change", 30, 31);

@@ -11,6 +11,7 @@ Real compilers, simulated chips, so the numbers do not wait for hardware.
 ```sh
 sudo apt install gcc-avr avr-libc simavr libsimavr-dev libelf-dev zlib1g-dev gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm
 make -C sim-boards/uno && sim-boards/uno/uno-sim build/uno-sim.png
+sim-boards/uno/uno-sim --panel build # tile, icon bar, PIN, tank and log
 sim-boards/cortex-m4/run.sh          # downloads LVGL to build it (never copied here)
 . ~/esp/esp-idf/export.sh && python $IDF_PATH/tools/idf_tools.py install qemu-xtensa
 sim-boards/esp32/run.sh
