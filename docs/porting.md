@@ -111,6 +111,10 @@ zl_ui_set_theme(&t);
 
 If your chip has one, set `disp.gpu` before `zl_ui_init()`: `zl_ui_dma2d_gpu()` (STM32 with DMA2D), `zl_ui_ppa_gpu(bytes)` (ESP32-P4), or `zl_ui_gles2_gpu(g)` (OpenGL ES 2 on Linux / Raspberry Pi / ZeroLag OS). Anything the engine does not draw is drawn by the CPU, so a wrong or missing engine never leaves a hole. Details and the interface for your own engine: [gpu.md](gpu.md).
 
+## 8. Other languages (optional)
+
+Add the script fonts your product needs, once, after `zl_ui_init()`: `zl_ui_font_add(&zl_ui_font_deva_16);` (Hindi), `zl_ui_font_add(&zl_ui_font_arab_16);` (Urdu)... Each font is its own `.c` file, so the linker keeps only the fonts you add. Plan the flash: about 32 KB for the shaper, plus 80 to 250 KB per script font and size (table in [languages.md](languages.md#flash-size)). Put the fonts in flash, not RAM: they are `const`. Nothing in your port changes.
+
 ## Checklist when the screen stays black or looks wrong
 
 | What you see | Look at |

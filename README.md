@@ -9,13 +9,17 @@ zerolag-ui is written from scratch for [ZeroLag OS](https://github.com/Araham7/z
 | ![Phone: basic widgets](screenshots/phone-01-basic.png) | ![Phone: charts](screenshots/phone-08-charts.png) |
 | ![ESP32 screen: gauges](screenshots/esp32-09-gauges.png) | ![Uno OLED: menu](screenshots/lite-1-menu.png) |
 
-All screens: [**gallery**](docs/gallery.md).
+| ![Hindi](screenshots/lang-01-hindi.png) | ![Urdu](screenshots/lang-03-urdu.png) |
+|---|---|
+
+All screens: [**gallery**](docs/gallery.md). Languages: [**docs/languages.md**](docs/languages.md).
 
 ## In short
 
 - **60 widgets**: buttons, sliders, arcs, knobs, switches, lists, menus, tabs, keyboard, charts, gauges, calendar, table, clock, 7-segment display, compass, heatmap and more ([full list](docs/widgets.md)).
 - **Faster than LVGL 9.6.1** in every test of our benchmark on a PC: touch to screen 2.4 to 4.1 times faster, slider update 2.7 to 4 times faster, full redraw 1.5 to 2 times faster, 1.8 to 3.4 times less UI memory ([numbers and method](docs/benchmark.md)).
 - **GPU when there is one, CPU always**: a full **OpenGL ES 2** renderer (Raspberry Pi, phone GPUs, Linux), and the **STM32 DMA2D** and **ESP32-P4 PPA** 2D engines. Whatever a GPU does not draw, the CPU draws, so it works on every chip ([GPU and 2D engines](docs/gpu.md)).
+- **Hindi, Urdu, Bangla, English and 20+ languages**, mixed in one line: Hindi conjuncts, matras and reph, Bangla, Urdu and Arabic letters that join and run **right to left**, Tamil, Telugu, Kannada, Malayalam, Gujarati, Punjabi, Odia, Thai, Hebrew, Amharic, Russian, Greek, Vietnamese... Shaped by zerolag-ui's **own code** from the font's own rules (no HarfBuzz, no FreeType), and the same as HarfBuzz on all our test words. Any `.ttf` font can be made into one with the tool ([languages](docs/languages.md)).
 - **No malloc**: you give one memory pool. A 240x320 screen with a few widgets needs about 7 KB of it.
 - **Adaptive, 20 themes**: the theme picks sizes for the screen (small MCU screen, tablet, phone), and 20 ready color themes (light, dark, AMOLED black, high contrast, ZeroLag, ocean, forest, sunset, retro terminal...) switch while the app runs with one call ([themes](docs/themes.md)).
 - **Touch, buttons, rotary encoder and keyboard**, scrolling with momentum and snap, long press, animations, timers.
@@ -34,6 +38,7 @@ flowchart LR
         L["Layout<br/>row / column / grow"]
         D["Dirty areas<br/>only what changed"]
         R["Draw<br/>antialiased, into a small buffer"]
+        SH["Text shaping + bidi<br/>Hindi, Urdu, Bangla... (own code)"]
         GP["GPU / 2D engine (optional)<br/>OpenGL ES 2, DMA2D, PPA"]
         I["Input<br/>touch, keys, encoder"]
         T["Timers and animations"]
@@ -44,6 +49,7 @@ flowchart LR
         C["tick(ms) from a clock"]
     end
     W --> L --> D --> R --> F
+    W -. "text" .-> SH --> R
     R -. "what the GPU can do" .-> GP --> F
     P --> I --> W
     C --> T --> W
@@ -106,6 +112,7 @@ Step by step guides for each board are in [**tutorials/**](tutorials/README.md).
 | GPU: OpenGL ES 2 | `ports/gles2` | Runs on PC with Mesa llvmpipe (software GPU); all 11 gallery pages match the CPU picture. Real GPU not tested yet |
 | GPU: STM32 DMA2D | `ports/stm32-hal/zl_ui_dma2d.c` | Checked on PC against a DMA2D model (`tests/test_dma2d.c`); not run on a board |
 | GPU: ESP32-P4 PPA | `ports/esp-idf/ppa` | Compiled on PC against the ESP-IDF 5.4 PPA headers; not built with ESP-IDF, not run |
+| Languages (shaping, bidi) | `src/zl_ui_shape.c`, `demos/languages.c` | Runs on PC: same glyphs as HarfBuzz on all test words of 12 scripts (`tools/shape-check.py`), `tests/test_shape.c` passes. Not drawn on a board or real GPU yet |
 | Arduino Uno / Nano / Mega (lite) | `lite/examples` | Built with avr-gcc for ATmega328P: 4-screen demo 12.7 KB flash, 756 B RAM; all 45 widgets of 0.2 in one program 30.3 KB flash, 2.1 KB RAM (Mega) |
 
 Drivers in `src/drivers/` (written from the datasheets): displays **ILI9341, ST7789** (with offsets, rotation, inversion); touch **XPT2046, FT6206/FT6336, GT911, CST816**. They need only 2 or 3 bus functions from your board.
@@ -116,6 +123,8 @@ Drivers in `src/drivers/` (written from the datasheets): displays **ILI9341, ST7
 |---|---|
 | Core + all 60 widgets + drivers | about 49 KB |
 | Each font: 12 / 14 / 16 / 20 / 28 / 40 px | 12 / 15 / 17 / 25 / 25 / 49 KB |
+| Shaper + bidi + Unicode tables (only if you add a script font) | about 32 KB |
+| Script fonts: Hindi 16 px / Bangla 16 px / Urdu 16 px | 130 / 78 / 93 KB ([all sizes](docs/languages.md#flash-size)) |
 | Whole STM32 firmware (`ports/stm32-hal`) with the 14 and 16 px fonts | 52 KB flash, 45 KB RAM (24 KB pool + two 9.6 KB buffers) |
 
 Turn off fonts you do not use in `src/zl_ui_conf.h` (`ZL_UI_FONT_40 0`, ...).
@@ -139,16 +148,16 @@ On a microcontroller the times are longer (slower CPU, SPI bus), but the ratio s
 ```
 src/            the toolkit (zl_ui.h is the only header you need)
 src/drivers/    ILI9341, ST7789, XPT2046, FT6206, GT911, CST816
-src/fonts/      DejaVu Sans fonts as C arrays (+ their license)
+src/fonts/      DejaVu Sans fonts, and script fonts made from Noto (Hindi, Bangla, Urdu...) as C arrays (+ their licenses)
 ports/          sim, zerolag, linux-fb, esp-idf (+ ppa), stm32-hal (+ dma2d), gles2 (GPU)
 examples/       Arduino sketches (32-bit boards)
 lite/           zerolag-ui-lite for Uno / Nano / Mega: 46 widgets, 143 icons (own Arduino library)
-demos/          gallery.c, draws every widget page
-tests/          core tests, DMA2D model test, Arduino compile check
+demos/          gallery.c (every widget page), languages.c (Hindi, Bangla, Urdu, 20 languages)
+tests/          core tests, shaping test, DMA2D model test, Arduino compile check, word lists (tests/text)
 bench/          speed comparison with LVGL
 docs/           design, widgets, porting, benchmark, lite
 tutorials/      step by step guides with full code for each board
-tools/          font maker
+tools/          font makers (simple and script fonts), Unicode table maker, shaping check vs HarfBuzz
 ```
 
 ## Documents
@@ -158,6 +167,7 @@ tools/          font maker
 - [docs/design.md](docs/design.md): how the core works (objects, layout, redraw, memory, input)
 - [docs/widgets.md](docs/widgets.md): every widget with its functions
 - [docs/porting.md](docs/porting.md): put zerolag-ui on a new board
+- [docs/languages.md](docs/languages.md): **Hindi, Urdu, Bangla and other languages** (fonts, how shaping works, test results, limits)
 - [docs/gpu.md](docs/gpu.md): **GPU and 2D engines** (OpenGL ES 2, STM32 DMA2D, ESP32-P4 PPA)
 - [docs/benchmark.md](docs/benchmark.md): the LVGL comparison, method and raw numbers
 - [docs/lite.md](docs/lite.md): **zerolag-ui-lite for small RAM boards**
@@ -171,4 +181,4 @@ C functions and types start with `zl_ui_` (lite: `zll_`). Files start with `zl_u
 
 The license will be chosen by the author, Araham Abeddin. Until a LICENSE file is added, all rights are reserved.
 
-The fonts in `src/fonts/` are made from DejaVu Sans and keep their own free license ([src/fonts/LICENSE-DejaVu.txt](src/fonts/LICENSE-DejaVu.txt), Bitstream Vera license). The lite edition's 5x7 font is drawn by hand for this project.
+The fonts in `src/fonts/` are made from fonts by other people and keep their own free licenses: `font_*.c` and `script_latn_*.c` from **DejaVu Sans** ([src/fonts/LICENSE-DejaVu.txt](src/fonts/LICENSE-DejaVu.txt), Bitstream Vera license), and the other `script_*.c` fonts from the **Noto** fonts by Google ([src/fonts/LICENSE-Noto-OFL.txt](src/fonts/LICENSE-Noto-OFL.txt), SIL Open Font License 1.1). The Unicode tables in `src/zl_ui_unidata.c` are made from the Unicode Character Database (Unicode License v3). The lite edition's 5x7 font is drawn by hand for this project.

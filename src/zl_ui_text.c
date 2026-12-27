@@ -15,17 +15,89 @@ uint32_t zl_ui_utf8_next(const char **ps)
 
 int zl_ui_utf8_len(uint32_t cp) { return cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4; }
 
+const zl_ui_font *zl_ui_xfont[ZL_UI_MAX_FONTS];
+uint8_t zl_ui_nxfont;
+int (*zl_ui_layout_fn)(const char *s, int n, const zl_ui_font *f, zl_ui_pg *out, int max, int32_t *width64, bool *rtl);
+
+static int find_cp(const zl_ui_font *f, uint32_t cp)
+{
+	int lo = 0, hi = f->count - 1;
+	while (lo <= hi) {
+		int m = (lo + hi) / 2;
+		if (f->cp[m] == cp) return m;
+		if (f->cp[m] < cp) lo = m + 1; else hi = m - 1;
+	}
+	return -1;
+}
+
+/* The widget's font and its fallbacks first, then the added font with the closest size. */
+const zl_ui_font *zl_ui_font_for(const zl_ui_font *f, uint32_t cp, int *idx)
+{
+	const zl_ui_font *f0 = f;
+	for (; f; f = f->fallback) { int m = find_cp(f, cp); if (m >= 0) { *idx = m; return f; } }
+	const zl_ui_font *best = NULL;
+	int bd = 1 << 20, bi = -1;
+	for (int i = 0; i < zl_ui_nxfont; i++) {
+		const zl_ui_font *x = zl_ui_xfont[i];
+		int m = find_cp(x, cp);
+		if (m < 0) continue;
+		int dd = f0 ? x->base - f0->base : 0;
+		if (dd < 0) dd = -dd;
+		if (dd < bd) { bd = dd; best = x; bi = m; }
+	}
+	*idx = bi;
+	return best;
+}
+
 const zl_ui_glyph *zl_ui_glyph_get(const zl_ui_font *f, uint32_t cp, const zl_ui_font **owner)
 {
-	for (; f; f = f->fallback) {
-		int lo = 0, hi = f->count - 1;
-		while (lo <= hi) {
-			int m = (lo + hi) / 2;
-			if (f->cp[m] == cp) { if (owner) *owner = f; return &f->gl[m]; }
-			if (f->cp[m] < cp) lo = m + 1; else hi = m - 1;
-		}
+	int i;
+	const zl_ui_font *o = zl_ui_font_for(f, cp, &i);
+	if (!o) return NULL;
+	if (owner) *owner = o;
+	return &o->gl[i];
+}
+
+/* Does this text need the complex layout (a script that is shaped or goes right to left)? */
+static bool complex_text(const char *s, int n)
+{
+	if (!zl_ui_layout_fn) return false;
+	const char *e = n < 0 ? NULL : s + n;
+	while (*s && (!e || s < e) && *s != '\n') {
+		if ((unsigned char)*s < 0xC0) { s++; continue; }
+		uint32_t c = zl_ui_utf8_next(&s);
+		if (c >= 0x0590 && !(c >= 0x2000 && c < 0x3000)) return true;
 	}
-	return NULL;
+	return false;
+}
+
+/* Line height and baseline for text that may use added fonts (taller scripts). */
+static void metrics(const char *s, const zl_ui_font *f, int *asc, int *lh)
+{
+	int a = f->base, dsc = f->line_h - f->base;
+	if (zl_ui_nxfont && s)
+		while (*s) {
+			if ((unsigned char)*s < 0x80) { s++; continue; }
+			uint32_t c = zl_ui_utf8_next(&s);
+			int i;
+			const zl_ui_font *o = zl_ui_font_for(f, c, &i);
+			if (!o || o == f) continue;
+			if (o->base > a) a = o->base;
+			if (o->line_h - o->base > dsc) dsc = o->line_h - o->base;
+		}
+	*asc = a; *lh = a + dsc;
+}
+
+static zl_ui_pg pg[ZL_UI_SHAPE_MAX + 32];
+static int lay(const char *s, int n, const zl_ui_font *f, int32_t *w64, bool *rtl)
+{
+	return zl_ui_layout_fn(s, n, f, pg, ZL_UI_SHAPE_MAX + 32, w64, rtl);
+}
+static int lay_width(const char *s, int n, const zl_ui_font *f)
+{
+	int32_t w; bool r;
+	lay(s, n, f, &w, &r);
+	return (int)((w + 32) >> 6);
 }
 
 static int adv(const zl_ui_font *f, uint32_t cp)
@@ -37,6 +109,7 @@ static int adv(const zl_ui_font *f, uint32_t cp)
 
 int zl_ui_text_width(const char *s, const zl_ui_font *f, int n)
 {
+	if (complex_text(s, n)) return lay_width(s, n < 0 ? (int)strlen(s) : n, f);
 	const char *e = n < 0 ? NULL : s + n;
 	int w = 0;
 	while (*s && (!e || s < e)) { uint32_t c = zl_ui_utf8_next(&s); if (c != '\n') w += adv(f, c); }
@@ -45,8 +118,48 @@ int zl_ui_text_width(const char *s, const zl_ui_font *f, int n)
 
 /* Bytes of the line starting at s that fit max_w (breaks at spaces when wrapping).
  * Returns the length to draw; *width gets its width. The caller skips one '\n' or ' '. */
+static bool cjk_break(uint32_t c) { return (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xAC00 && c <= 0xD7AF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0x0E00 && c <= 0x0E7F); }
+
+/* Same as below for shaped text: widths come from the layout of the whole piece. */
+static int line_end_complex(const char *s, const zl_ui_font *f, int max_w, bool wrap, int *width)
+{
+	const char *p = s;
+	while (*p && *p != '\n') p++;
+	int all = (int)(p - s);
+	int w = lay_width(s, all, f);
+	if (!wrap || w <= max_w) { *width = w; return all; }
+	int best = -1, bw = 0;
+	const char *q = s;
+	while (q < p) {
+		const char *r = q;
+		uint32_t c = zl_ui_utf8_next(&r);
+		int cut = -1;
+		if (c == ' ') cut = (int)(q - s);
+		else if (cjk_break(c) && q > s) cut = (int)(q - s);
+		if (cut > 0) {
+			int cw = lay_width(s, cut, f);
+			if (cw > max_w) break;
+			best = cut; bw = cw;
+		}
+		q = r;
+	}
+	if (best > 0) { *width = bw; return best; }
+	/* one long word: cut it where it still fits */
+	q = s;
+	int last = 0, lw = 0;
+	while (q < p) {
+		zl_ui_utf8_next(&q);
+		int cw = lay_width(s, (int)(q - s), f);
+		if (cw > max_w && last) break;
+		last = (int)(q - s); lw = cw;
+	}
+	*width = lw;
+	return last;
+}
+
 int zl_ui_text_line_end(const char *s, const zl_ui_font *f, int max_w, bool wrap, int *width)
 {
+	if (complex_text(s, -1)) return line_end_complex(s, f, max_w, wrap, width);
 	const char *p = s, *brk = NULL;
 	int w = 0, wbrk = 0;
 	while (*p && *p != '\n') {
@@ -67,20 +180,23 @@ int zl_ui_text_line_end(const char *s, const zl_ui_font *f, int max_w, bool wrap
 
 void zl_ui_text_size(const char *s, const zl_ui_font *f, zl_coord max_w, bool wrap, zl_coord *pw, zl_coord *ph)
 {
-	int w = 0, h = 0, lw;
+	int w = 0, h = 0, lw, asc, LH;
 	if (!s || !*s) { *pw = 0; *ph = f->line_h; return; }
+	metrics(s, f, &asc, &LH);
 	while (1) {
 		int n = zl_ui_text_line_end(s, f, max_w, wrap, &lw);
 		if (lw > w) w = lw;
-		h += f->line_h;
+		h += LH;
 		s += n;
 		if (!*s) break;
 		bool nl = *s == '\n';
 		if (nl || *s == ' ') s++;                                  /* the break itself */
-		if (!*s) { if (nl) h += f->line_h; break; }
+		if (!*s) { if (nl) h += LH; break; }
 	}
 	*pw = (zl_coord)w; *ph = (zl_coord)h;
 }
+
+static void draw_gl(zl_ui_draw *d, int x, int y, const zl_ui_font *f, const zl_ui_font *of, const zl_ui_glyph *g, zl_color c, uint8_t opa);
 
 void zl_ui_draw_glyph(zl_ui_draw *d, int x, int y, const zl_ui_font *f, uint32_t cp, zl_color c, uint8_t opa)
 {
@@ -88,6 +204,17 @@ void zl_ui_draw_glyph(zl_ui_draw *d, int x, int y, const zl_ui_font *f, uint32_t
 	const zl_ui_glyph *g = zl_ui_glyph_get(f, cp, &of);
 	if (!g) g = zl_ui_glyph_get(f, '?', &of);
 	if (!g || !g->w) return;
+	draw_gl(d, x, y, f, of, g, c, opa);
+}
+
+void zl_ui_draw_glyph_idx(zl_ui_draw *d, int x, int y, const zl_ui_font *f, const zl_ui_font *of, int idx, zl_color c, uint8_t opa)
+{
+	const zl_ui_glyph *g = &of->gl[idx];
+	if (g->w) draw_gl(d, x, y, f, of, g, c, opa);
+}
+
+static void draw_gl(zl_ui_draw *d, int x, int y, const zl_ui_font *f, const zl_ui_font *of, const zl_ui_glyph *g, zl_color c, uint8_t opa)
+{
 	int gx = x + g->x, gy = y + g->y + (f->base - of->base);
 	zl_ui_area ga = { (zl_coord)gx, (zl_coord)gy, (zl_coord)(gx + g->w), (zl_coord)(gy + g->h) }, cl;
 	if (!zl_ui_area_clip(&cl, &ga, &d->clip)) return;
@@ -132,10 +259,32 @@ static void draw_run(zl_ui_draw *d, int x, int y, const char *s, int n, const zl
 	}
 }
 
+static void draw_complex(zl_ui_draw *d, int x, int y, const char *s, int n, const zl_ui_font *f, zl_color c, uint8_t opa)
+{
+	int32_t w; bool rtl;
+	int k = lay(s, n, f, &w, &rtl);
+	for (int i = 0; i < k; i++)
+		zl_ui_draw_glyph_idx(d, x + (int)((pg[i].x + 32) >> 6), y - (int)((pg[i].y + 32) >> 6), f, pg[i].f, pg[i].g, c, opa);
+}
+
+/* Right-to-left paragraph (first strong letter is Hebrew / Arabic script)? */
+static bool rtl_para(const char *s)
+{
+	if (!zl_ui_layout_fn) return false;
+	while (*s && *s != '\n') {
+		uint32_t c = zl_ui_utf8_next(&s);
+		if ((c >= 0x0590 && c <= 0x08FF) || (c >= 0xFB1D && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF)) return true;
+		if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= 0xC0 && c < 0x590) || (c >= 0x900 && c < 0x2000)) return false;
+	}
+	return false;
+}
+
 void zl_ui_draw_text(zl_ui_draw *d, const zl_ui_area *a, const char *s, const zl_ui_font *f,
                      zl_color c, uint8_t opa, uint8_t align, uint8_t flags)
 {
 	if (!s || !f) return;
+	int asc, LH;
+	metrics(s, f, &asc, &LH);
 	int maxw = a->x1 - a->x0, y = a->y0;
 	bool wrap = flags & ZL_UI_TEXT_WRAP;
 	if (flags & ZL_UI_TEXT_VCENTER) {
@@ -147,7 +296,7 @@ void zl_ui_draw_text(zl_ui_draw *d, const zl_ui_area *a, const char *s, const zl
 	if (!zl_ui_area_clip(&d->clip, &d->clip, a)) { d->clip = save; return; }
 	while (*s && y < a->y1) {
 		int lw, n = zl_ui_text_line_end(s, f, maxw, wrap, &lw);
-		if ((flags & ZL_UI_TEXT_DOTS) && lw > maxw) {
+		if ((flags & ZL_UI_TEXT_DOTS) && lw > maxw && !complex_text(s, n)) {
 			int dw = adv(f, 0x2026), w = 0;
 			const char *p = s;
 			while (p < s + n) { const char *q = p; int aw = adv(f, zl_ui_utf8_next(&q)); if (w + aw + dw > maxw) break; w += aw; p = q; }
@@ -155,9 +304,12 @@ void zl_ui_draw_text(zl_ui_draw *d, const zl_ui_area *a, const char *s, const zl
 			zl_ui_draw_glyph(d, a->x0 + w, y, f, 0x2026, c, opa);
 			break;
 		}
-		int x = a->x0 + (align == ZL_UI_ALIGN_CENTER ? (maxw - lw) / 2 : align == ZL_UI_ALIGN_RIGHT ? maxw - lw : 0);
-		draw_run(d, x, y, s, n, f, c, opa);
-		y += f->line_h;
+		uint8_t al = align;
+		if (al == ZL_UI_ALIGN_LEFT && rtl_para(s)) al = ZL_UI_ALIGN_RIGHT;     /* Urdu, Arabic, Hebrew */
+		int x = a->x0 + (al == ZL_UI_ALIGN_CENTER ? (maxw - lw) / 2 : al == ZL_UI_ALIGN_RIGHT ? maxw - lw : 0);
+		if (complex_text(s, n)) draw_complex(d, x, y + asc - f->base, s, n, f, c, opa);
+		else draw_run(d, x, y + asc - f->base, s, n, f, c, opa);
+		y += LH;
 		s += n;
 		if (*s == '\n' || *s == ' ') s++;
 	}

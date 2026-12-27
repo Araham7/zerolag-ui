@@ -17,6 +17,8 @@ zl_ui_set_text_color(o, 0xffffff);                /* pad, text color, font, alig
 zl_ui_obj_del(o);
 ```
 
+Text in every widget (labels, buttons, lists, dropdown, tabs, menus, tables...) can be in any language once its script font is added with `zl_ui_font_add()`: Hindi, Bangla, Urdu (right to left), Tamil, Thai, Russian and more, also mixed in one string. See [languages.md](languages.md). The text area and keyboard take such text too, but the cursor moves by characters, not by syllables.
+
 Value widgets (slider, range, bar, arc, knob, progress ring, spinbox, rating, stepper, level, gauge, thermometer, scale...) share `zl_ui_get_value`, `zl_ui_set_value(o, v, anim)` and `zl_ui_set_range`. Choice widgets (dropdown, roller, segmented, tab view) share `zl_ui_get_selected`, `zl_ui_set_selected` and `zl_ui_get_selected_text`.
 
 A callback looks like this:

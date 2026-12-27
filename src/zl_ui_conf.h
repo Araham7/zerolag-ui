@@ -8,6 +8,14 @@
 #define ZL_UI_USE_MALLOC 0
 #endif
 
+/* Script fonts that zl_ui_font_add() can hold, and characters shaped per line. */
+#ifndef ZL_UI_MAX_FONTS
+#define ZL_UI_MAX_FONTS 32
+#endif
+#ifndef ZL_UI_SHAPE_MAX
+#define ZL_UI_SHAPE_MAX 256
+#endif
+
 /* Max separate dirty areas collected before they are merged into one. */
 #ifndef ZL_UI_MAX_DIRTY
 #define ZL_UI_MAX_DIRTY 16

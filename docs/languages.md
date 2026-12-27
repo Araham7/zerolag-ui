@@ -1,0 +1,148 @@
+# Languages: Hindi, Urdu, Bangla, English and the world
+
+zerolag-ui draws text in many languages and scripts with **its own code**: no HarfBuzz, no FreeType, no ICU, no font library at run time. A label, button, list or any other widget takes text in any of these languages, and one line may mix them.
+
+| | |
+|---|---|
+| ![Hindi](../screenshots/lang-01-hindi.png) | ![Urdu](../screenshots/lang-03-urdu.png) |
+| ![Bangla](../screenshots/lang-02-bangla.png) | ![20 languages](../screenshots/lang-04-world.png) |
+
+## Use it
+
+```c
+#include "zl_ui.h"
+
+zl_ui_init(&disp, pool, sizeof pool);
+zl_ui_font_add(&zl_ui_font_deva_16);   /* Hindi, Marathi, Nepali, Sanskrit */
+zl_ui_font_add(&zl_ui_font_beng_16);   /* Bangla, Assamese */
+zl_ui_font_add(&zl_ui_font_arab_16);   /* Urdu, Arabic, Persian (right to left) */
+
+zl_ui_obj *scr = zl_ui_screen();
+zl_ui_label_create(scr, "नमस्ते! आपका स्वागत है। English भी चलेगी");
+zl_ui_button_create(scr, "ठीक है");
+zl_ui_label_create(scr, "اردو دائیں سے بائیں لکھی جاتی ہے");
+zl_ui_label_create(scr, "আমার সোনার বাংলা");
+```
+
+That is all. Nothing else changes in your app:
+
+- Each character takes the **added font that has it**, with the size closest to the widget's own font. So a 16 px label uses `deva_16`, a 28 px title uses `deva_28`.
+- English and digits stay in the widget's normal font.
+- Hindi conjuncts (क्ष, त्र, ज्ञ, श्री, द्ध), half forms, reph (र्), matras (कि, की, कु, कृ, कै, कौ), nukta (क़, ज़), anusvara and chandrabindu (कं, कँ) are formed by the font's own rules, like a phone or a browser does.
+- Urdu and Arabic letters join (isolated, start, middle, end forms), harakat sit on the letters, and the line goes **right to left**. A right-to-left paragraph is right aligned by itself, and numbers and English words inside it stay left to right (Unicode bidi).
+- Lines wrap at spaces. Long lines wrap the same way as plain text.
+- Want every language at once (a phone or Linux app)? `zl_ui_font_add_world();` adds all 25 fonts below.
+
+Before the first `zl_ui_font_add()` nothing of this runs or is linked, and plain English text is drawn exactly as before (same pixels, same speed).
+
+## Scripts and fonts that come with zerolag-ui
+
+| Script | Languages | Font (C name) | Sizes |
+|---|---|---|---|
+| Devanagari | Hindi, Marathi, Nepali, Sanskrit, Konkani, Maithili | `zl_ui_font_deva_*` (Noto Sans Devanagari) | 14, 16, 20, 28 |
+| Bengali | Bangla, Assamese, Manipuri | `zl_ui_font_beng_*` (Noto Sans Bengali) | 14, 16, 20, 28 |
+| Arabic | Urdu, Arabic, Persian, Pashto, Sindhi, Kashmiri | `zl_ui_font_arab_*` (Noto Naskh Arabic) | 14, 16, 20, 28 |
+| Latin extended, Greek, Cyrillic, Armenian, Georgian | Vietnamese, Turkish, Polish, Russian, Ukrainian, Greek, Armenian, Georgian... | `zl_ui_font_latn_*` (DejaVu Sans) | 14, 16, 20 |
+| Gurmukhi | Punjabi | `zl_ui_font_guru_16` | 16 |
+| Gujarati | Gujarati | `zl_ui_font_gujr_16` | 16 |
+| Odia | Odia | `zl_ui_font_orya_16` | 16 |
+| Tamil | Tamil | `zl_ui_font_taml_16` | 16 |
+| Telugu | Telugu | `zl_ui_font_telu_16` | 16 |
+| Kannada | Kannada | `zl_ui_font_knda_16` | 16 |
+| Malayalam | Malayalam | `zl_ui_font_mlym_16` | 16 |
+| Hebrew | Hebrew, Yiddish | `zl_ui_font_hebr_16` | 16 |
+| Thai | Thai | `zl_ui_font_thai_16` | 16 |
+| Ethiopic | Amharic, Tigrinya | `zl_ui_font_ethi_16` | 16 |
+
+English and basic Latin are in the normal fonts (`zl_ui_font_12` ... `zl_ui_font_40`).
+
+### Any other font, size or script
+
+Make it yourself from any `.ttf` / `.otf` font (needs Python with `fonttools` and `freetype-py`, only on your PC):
+
+```sh
+tools/make-script-font.py NotoSansDevanagari-Regular.ttf 24 zl_ui_font_deva_24 deva > src/fonts/script_deva_24.c
+```
+
+The tool writes the glyph pictures (4-bit, antialiased) and the font's own shaping rules (OpenType GSUB, GPOS and GDEF) into zerolag-ui's own compact table format. The shaper in `src/zl_ui_shape.c` reads those tables at run time. A font for a script that the list above does not have works when its rules use the same OpenType steps (simple scripts like Greek, Cyrillic or Hebrew always do).
+
+## How it works
+
+```mermaid
+flowchart LR
+    T["UTF-8 text"] --> P["Pick a font<br/>per character"]
+    P --> B["Bidi levels<br/>(right to left)"]
+    B --> R["Runs: same font,<br/>same direction"]
+    R --> S{"Script"}
+    S -- "Hindi, Bangla,<br/>Tamil ..." --> I["Indic syllables,<br/>reph, matra order"]
+    S -- "Urdu, Arabic" --> A["Joining forms<br/>isol / init / medi / fina"]
+    S -- "others" --> O["Marks in order"]
+    I --> G["Font rules<br/>GSUB: conjuncts, ligatures<br/>GPOS: kerning, marks"]
+    A --> G
+    O --> G
+    G --> V["Visual order"] --> D["Draw glyphs<br/>(CPU or GPU)"]
+```
+
+1. **Font per character**: the widget's font first, then the added fonts.
+2. **Bidi**: a subset of the Unicode bidi algorithm (rules W1 to W7, N1, N2, I1, I2, L1, L2 and mirrored brackets) gives each character a level, so right-to-left and left-to-right parts are put in the right visual order.
+3. **Script steps**: for Indic scripts the text is split into syllables, the base consonant, reph and pre-base matra are found and moved as the OpenType Indic specification says; for Arabic each letter gets its joining form; marks are put in canonical order.
+4. **Font rules**: the font's GSUB lookups (types 1 to 6) and GPOS lookups (types 1, 2, 4, 5, 6, 7, 8) are applied, feature by feature, in the font's own order.
+5. **Draw**: the glyphs go to the same glyph drawer as normal text, so they work with the CPU renderer and the GPU renderers ([docs/gpu.md](gpu.md)).
+
+The library has no list of conjuncts or words of its own: all of it comes from the font's rules plus the Unicode tables in `src/zl_ui_unidata.c` (made from the Unicode Character Database by `tools/make-unidata.py`). So it is not tied to one font or one language.
+
+## How it is checked
+
+`tools/shape-check.py` shapes word lists (`tests/text/*.txt`) with zerolag-ui and with HarfBuzz and compares glyph by glyph (positions within 1 px). **HarfBuzz is used only in this test tool, never in zerolag-ui.** Results at 16 px on the Noto fonts:
+
+| Script | Real words, same as HarfBuzz | Random syllables, same as HarfBuzz |
+|---|---|---|
+| Hindi (Devanagari) | **102 / 102** | 400 / 400 (1907 / 2000 on very unusual strings) |
+| Bangla | **83 / 83** | 399 / 400 |
+| Urdu and Arabic (with harakat) | **70 / 70** | |
+| Hebrew | 10 / 10 | |
+| Tamil, Telugu, Kannada, Malayalam, Gujarati, Punjabi, Odia | 15 to 18 each, all same | Punjabi, Gujarati, Malayalam 600 / 600; Telugu 575, Odia 512, Kannada 431, Tamil 389 of 600 |
+| Thai | 15 / 15 | |
+
+The random strings that differ are rare mark orders (two different vowel signs or candrabindu after other marks, Tamil anusvara spacing, two Kannada length marks), not normal words.
+
+`tests/test_shape.c` (run by `make test`) keeps a set of these results and the bidi order of a mixed Urdu and English line, so a change that breaks them fails the tests.
+
+Speed on a PC (x86, -O2), whole 480x800 screen with the text pages above: Hindi 2.6 ms, Bangla 1.6 ms, Urdu 0.8 ms, 20 languages 1.6 ms. When you change one label, only that label is drawn and shaped again.
+
+## Flash size
+
+Each script font holds every glyph form its rules can make, so it is bigger than a Latin font. Sizes of the table data (about the same on any CPU):
+
+| Part | Flash |
+|---|---|
+| Shaper + bidi + Unicode tables (`zl_ui_shape.c`, `zl_ui_unidata.c`) | about 32 KB |
+| Hindi 14 / 16 / 20 / 28 px | 120 / 130 / 164 / 244 KB |
+| Bangla 16 / 20 px | 78 / 105 KB |
+| Urdu/Arabic 16 / 20 / 28 px | 93 / 116 / 180 KB |
+| Thai, Hebrew 16 px | 11, 12 KB |
+| All 25 fonts (`zl_ui_font_add_world()`) | about 2.5 MB |
+
+So on an ESP32 or STM32 with 1 MB or more flash, add the one or two scripts your product needs. On a phone, a Raspberry Pi or ZeroLag OS, add them all. The lite edition for Arduino Uno does not have this (2 KB RAM).
+
+## What does not work yet
+
+Honest list, so you know before you build on it:
+
+- **Nastaliq** (the usual Urdu calligraphic style) needs cursive attachment (GPOS type 3), which is not done. Urdu is drawn in **Naskh** style, which is correct and readable, but not Nastaliq.
+- **Chinese, Japanese, Korean**: line breaking is ready, but no CJK font comes with zerolag-ui (it would be several MB). You can make one with the tool, without shaping rules it works as a simple font.
+- **Thai** lines break at any character, not at word ends (Thai has no spaces and needs a dictionary).
+- **Bidi**: no explicit embedding or isolate characters (U+202A to U+202E, U+2066 to U+2069). Normal mixed text works.
+- One line is shaped up to 256 characters (`ZL_UI_SHAPE_MAX` in `src/zl_ui_conf.h`).
+- Text editing (text area, keyboard) moves the cursor by characters, not by syllables, for complex scripts.
+- Fonts are pictures at fixed sizes: for another size, make another font with the tool.
+- Not yet tried on a real board or a real GPU (like the rest, see the README).
+
+## Fonts and credit
+
+The script fonts are made from fonts by other people and keep their own licenses:
+
+- **Noto** fonts (Noto Sans Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada, Malayalam, Hebrew, Thai, Ethiopic and Noto Naskh Arabic) by Google and the Noto project: SIL Open Font License 1.1, [src/fonts/LICENSE-Noto-OFL.txt](../src/fonts/LICENSE-Noto-OFL.txt).
+- **DejaVu Sans** (Latin extended, Greek, Cyrillic, Armenian, Georgian): Bitstream Vera license, [src/fonts/LICENSE-DejaVu.txt](../src/fonts/LICENSE-DejaVu.txt).
+
+The Unicode tables come from the Unicode Character Database (Unicode License v3). The shaper, the table format and the tools are zerolag-ui's own code, written from the OpenType and Unicode specifications.

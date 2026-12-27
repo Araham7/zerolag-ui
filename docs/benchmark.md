@@ -77,8 +77,12 @@ LVGL can be made much smaller by turning features off in `lv_conf.h`; this line 
 ## Where the result can be different
 
 - **Real MCUs**: the CPU is 10 to 50 times slower than this PC and caches are tiny. The ratios should stay similar for drawing, but the SPI bus time is the same for both toolkits, so the whole "touch to light" time gets closer.
-- **GPU or DMA2D**: LVGL has drivers for 2D accelerators (DMA2D, VGLite, SDL...). zerolag-ui draws with the CPU only for now. On a chip with such an accelerator LVGL may win the full redraw.
-- **Features**: LVGL has more features (styles with states and transitions, many image formats, bidirectional text, file systems...). zerolag-ui is smaller partly because it does less.
+- **GPU or DMA2D**: LVGL has drivers for 2D accelerators (DMA2D, VGLite, SDL...). zerolag-ui now has OpenGL ES 2, DMA2D and PPA too ([gpu.md](gpu.md)), but they are not yet run on real hardware, and the numbers above are CPU only. On a chip with an accelerator LVGL may still win the full redraw until we measure.
+- **Features**: LVGL has more features (styles with states and transitions, many image formats, file systems...). zerolag-ui is smaller partly because it does less. For languages, zerolag-ui has its own shaper and bidi (Hindi, Bangla, Urdu and 20+ more, [languages.md](languages.md)); LVGL has bidi and Arabic/Persian joining built in but needs HarfBuzz (through FreeType) for Hindi or Bangla conjuncts. The tests above use English text only.
+
+## Text in other languages
+
+`demos/languages.c` draws four 480x800 pages with label, buttons, checkbox and lists in Hindi, Bangla, Urdu and 20 languages. Full redraw on the same PC (x86, -O2, 2026-12-27, one run): Hindi 2.6 ms, Bangla 1.6 ms, Urdu 0.8 ms, 20 languages 1.6 ms; memory pool used 5.8 KB. Shaping is done again each time text is drawn, so a busy Hindi screen costs more than the same screen in English. Not compared with LVGL + HarfBuzz yet.
 
 ## Run it yourself
 
