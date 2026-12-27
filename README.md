@@ -16,7 +16,7 @@ All screens: [**gallery**](docs/gallery.md).
 - **60 widgets**: buttons, sliders, arcs, knobs, switches, lists, menus, tabs, keyboard, charts, gauges, calendar, table, clock, 7-segment display, compass, heatmap and more ([full list](docs/widgets.md)).
 - **Faster than LVGL 9.6.1** in every test of our benchmark on a PC: touch to screen 2.4 to 4.1 times faster, slider update 2.7 to 4 times faster, full redraw 1.5 to 2 times faster, 1.8 to 3.4 times less UI memory ([numbers and method](docs/benchmark.md)).
 - **No malloc**: you give one memory pool. A 240x320 screen with a few widgets needs about 7 KB of it.
-- **Adaptive**: the theme picks sizes for the screen (small MCU screen, tablet, phone) and has light and dark colors.
+- **Adaptive, 20 themes**: the theme picks sizes for the screen (small MCU screen, tablet, phone), and 20 ready color themes (light, dark, AMOLED black, high contrast, ZeroLag, ocean, forest, sunset, retro terminal...) switch while the app runs with one call ([themes](docs/themes.md)).
 - **Touch, buttons, rotary encoder and keyboard**, scrolling with momentum and snap, long press, animations, timers.
 - **Two editions**:
   - **zerolag-ui** (this folder `src/`): for 32-bit chips and Linux, color screens.
@@ -148,6 +148,7 @@ tools/          font maker
 ## Documents
 
 - [docs/gallery.md](docs/gallery.md): **pictures of every screen** (phone, ESP32 and Uno OLED sizes)
+- [docs/themes.md](docs/themes.md): the 20 themes, theme picker, your own theme
 - [docs/design.md](docs/design.md): how the core works (objects, layout, redraw, memory, input)
 - [docs/widgets.md](docs/widgets.md): every widget with its functions
 - [docs/porting.md](docs/porting.md): put zerolag-ui on a new board

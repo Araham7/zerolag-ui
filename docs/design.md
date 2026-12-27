@@ -98,7 +98,7 @@ Events go to the widget's class code first, then to your callback (`zl_ui_set_cb
 | up to 480 px | 12 | 10 | 16 | 40 px |
 | bigger (phones, tablets) | 16 | 14 | 20 | 48 px |
 
-and light or dark colors. `zl_ui_set_theme(&t)` re-styles every object that exists. You can change any color or font in the theme before you set it, or change one object with the style setters (`zl_ui_set_bg`, `zl_ui_set_text_color`, `zl_ui_set_font`...).
+and light or dark colors. On top of that come 20 ready color themes (`zl_ui_use_theme(id)`, see [themes.md](themes.md)). `zl_ui_set_theme(&t)` re-styles every object that exists. You can change any color or font in the theme before you set it, or change one object with the style setters (`zl_ui_set_bg`, `zl_ui_set_text_color`, `zl_ui_set_font`...).
 
 ## Make your own widget
 

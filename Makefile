@@ -42,6 +42,8 @@ test: all build/lite-gallery
 screens: all build/lite-gallery
 	@mkdir -p screenshots
 	build/gallery screenshots
+	build/themes screenshots
+	build/hello screenshots/hello.png
 	build/lite-gallery screenshots
 
 clean:
