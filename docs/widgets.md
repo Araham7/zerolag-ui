@@ -52,7 +52,7 @@ static void on_change(zl_ui_obj *o, zl_ui_event *e)
 | Chip | `zl_ui_chip_create(p, "Tag", closable)` | small pill, optional close mark |
 | Card | `zl_ui_card_create(p)` | raised box with shadow |
 | Image | `zl_ui_image_create(p, &img)` | ARGB8888, RGB565 or A8 mask; `zl_ui_image_set_tint` |
-| Icon | `zl_ui_icon_create(p, ZL_UI_SYM_HOME, font)` | any symbol of the fonts, or one of the [194 icons](icons.md) (`ZL_UI_ICON_*`) |
+| Icon | `zl_ui_icon_create(p, ZL_UI_SYM_HOME, font)` | any symbol of the fonts, or one of the [194 icons](icons.md) (`ZL_UI_ICON_*`), or [React icons and SVG files](react-icons.md) made into an icon font |
 | Avatar | `zl_ui_avatar_create(p, "AA", color)` | round, with initials |
 | Line | `zl_ui_line_create(p, xy, n, width)` | polyline from x,y pairs |
 

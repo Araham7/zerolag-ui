@@ -107,4 +107,5 @@ int main(int argc, char **argv)
   ```
 - Phone size: open the simulator with `480, 800, ZL_UI_FMT_XRGB8888`; the theme picks bigger padding and fonts.
 - All widgets: `make screens` draws the gallery pages into `screenshots/`. Their code is `demos/gallery.c`, a good place to copy widget code from. Marquee, big number, scroll bar and alert banners are in `demos/notices.c`, a whole settings screen with a notification shade is in `demos/shell.c`, and a lock screen and a machine screen (tanks, alarms, log) are in `demos/panel.c`.
+- Icons: `tools/svg-icons.py app_icons 16,24 LuHouse MdWifi` makes [React icons](../docs/react-icons.md) (or your SVG files) ready for every widget.
 - The list of every widget and its functions: [docs/widgets.md](../docs/widgets.md).

@@ -36,6 +36,8 @@ flowchart TD
 
 **Another font?** On your PC run `tools/google-font.py Poppins 16 20`, then `#include "fonts/font_poppins.h"` and `zl_ui_set_font(label, &zl_ui_font_poppins_20);`. Any Google Font works like this: [docs/google-fonts.md](../docs/google-fonts.md).
 
+**Icons in your app?** Any React icon by its name, or your own SVG file: [docs/react-icons.md](../docs/react-icons.md).
+
 **Honest status: none of these has been run on a real board yet.** The code is complete and compiles; the first person to run it on hardware may still meet a wrong pin, a wrong calibration number or a panel that needs another init setting. The checklist at the end of [docs/porting.md](../docs/porting.md) helps then.
 
 ![First app on the PC simulator](../screenshots/hello.png)

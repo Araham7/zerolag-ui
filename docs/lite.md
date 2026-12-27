@@ -128,6 +128,8 @@ zll_icon_big(&c, 40, 0, ZLL_ICON16(smile), 2);  /* 32x32 (scale 2); 3 = 48x48, 4
 c.data = zll_i16_sad; zll_invalidate(&c);      /* change the picture */
 ```
 
+An icon that is not in the set: `tools/svg-icons.py my 16 LuHouse logo.svg --lite` makes it from a [React icon or an SVG file](react-icons.md), for `zll_icon(&a, 0, 0, MY_LU_HOUSE_16)`. Filled icons read better in 1 bit than thin outlines.
+
 Icons are drawn with XOR, so they also show on an inverted label or status bar.
 
 ### 8x8 icons (67)

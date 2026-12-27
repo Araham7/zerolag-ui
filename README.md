@@ -127,6 +127,7 @@ Step by step guides for each board are in [**tutorials/**](tutorials/README.md).
 | GPU: ESP32-P4 PPA | `ports/esp-idf/ppa` | Compiled on PC against the ESP-IDF 5.4 PPA headers; not built with ESP-IDF, not run |
 | Display drivers ST7796S, GC9A01 | `src/drivers`, `examples/OwnDrivers_GC9A01_CST816` | Checked on PC against a model of the panel chip (`tests/test_lcd.c`): init order, 16-bit mode, and all 4 rotations show the picture turned, never mirrored ([round screen](screenshots/driver-gc9a01-round.png)). Not run on a real panel yet |
 | Round and shaped screens | `zl_ui_display.visible`, `tests/test_clip.c` | Runs on PC: with a round 240x240 table the picture inside the circle is the same pixel for pixel (also after touch changes, 3 pixel formats); a whole screen sends 81 to 82% of the pixels, rows with nothing visible are never sent ([picture](screenshots/clip-round.png)). Not on a real panel yet |
+| React icons and SVG files as icons | `tools/svg-icons.py`, `demos/svg_icons.c` | Runs on PC: 927 icons of 31 packs compared with Chromium, all 50,939 of the package drawn once ([details](docs/react-icons.md#what-works-and-how-it-was-checked)); `tests/svg-icons-test.py` and `tests/test_svg_icons.c` pass. Not seen on a real screen yet |
 | Languages (shaping, bidi) | `src/zl_ui_shape.c`, `demos/languages.c` | Runs on PC: same glyphs as HarfBuzz on all test words of 12 scripts (`tools/shape-check.py`), `tests/test_shape.c` passes. Not drawn on a board or real GPU yet |
 | Arduino Uno / Nano / Mega (lite) | `lite/examples`, `sim-boards/uno` | Built with avr-gcc for ATmega328P and **run on the simavr simulator** (cycle-exact CPU, SSD1306 model): 4-screen demo 12.6 KB flash, 751 B RAM; whole screen 31 to 93 ms, key press 29 ms, most of it the 400 kHz I2C bus ([numbers](docs/lite.md#measured-on-a-simulated-uno-simavr)); all 45 widgets of 0.2 in one program 30.3 KB flash, 2.1 KB RAM (Mega). Not yet on a real Uno |
 
@@ -139,6 +140,7 @@ Drivers in `src/drivers/` (written from the datasheets): displays **ILI9341, ST7
 | Core + all 74 widgets + drivers | about 72 KB (the linker leaves out what you do not use; readings and notices: 4.9 KB, app shell: 6.1 KB, panel widgets: 6.7 KB) |
 | Each font: 12 / 14 / 16 / 20 / 28 / 40 px | 12 / 15 / 17 / 25 / 25 / 49 KB |
 | Letters of one width (DejaVu Sans Mono) for the log, 12 or 14 px, linked only if used | 5 KB each |
+| Icons made from React icons or SVG files: each 16 / 24 / 32 px | about 100 / 200 / 300 B |
 | Digits only, 64 px (`zl_ui_font_num_64`, linked only if used) | 15 KB |
 | Icon set, 16 px / 24 px, 194 icons (only if added) | 24 / 39 KB; 12 icons in both sizes: 3.7 KB |
 | Shaper + bidi + Unicode tables (only if you add a script font) | about 32 KB |
@@ -170,13 +172,13 @@ src/fonts/      DejaVu Sans fonts, and script fonts made from Noto (Hindi, Bangl
 ports/          sim, zerolag, linux-fb, esp-idf (+ ppa), stm32-hal (+ dma2d), gles2 (GPU)
 examples/       Arduino sketches (32-bit boards)
 lite/           zerolag-ui-lite for Uno / Nano / Mega: 51 widgets, 259 icons (own Arduino library)
-demos/          gallery.c (every widget page), languages.c (Hindi, Bangla, Urdu, 20 languages), notices.c (marquee, big number, scroll bar, alerts), shell.c (app bar, navigation, settings, shade), panel.c (PIN, swipe, tanks, alarms, log), google_fonts.c (fonts from Google Fonts), icons.c (icon set), themes.c
+demos/          gallery.c (every widget page), languages.c (Hindi, Bangla, Urdu, 20 languages), notices.c (marquee, big number, scroll bar, alerts), shell.c (app bar, navigation, settings, shade), panel.c (PIN, swipe, tanks, alarms, log), google_fonts.c (fonts from Google Fonts), icons.c (icon set), svg_icons.c (icons from SVG files), themes.c
 tests/          core tests, one test per widget file, shaping test, DMA2D model test, LCD panel model test, Arduino compile check, word lists (tests/text)
 bench/          speed comparison with LVGL
 sim-boards/     the toolkit on simulated boards: Uno on simavr, Cortex-M4 and ESP32 on QEMU (with LVGL)
 docs/           design, widgets, porting, benchmark, lite
 tutorials/      step by step guides with full code for each board
-tools/          font makers (Google Fonts by name, simple and script fonts), icon drawing tool and icon set, Unicode table maker, shaping check vs HarfBuzz
+tools/          font makers (Google Fonts by name, simple and script fonts), icon drawing tool and icon set, svg-icons.py (React icons and SVG files to C), Unicode table maker, shaping check vs HarfBuzz
 ```
 
 ## Documents
@@ -187,6 +189,7 @@ tools/          font makers (Google Fonts by name, simple and script fonts), ico
 - [docs/widgets.md](docs/widgets.md): every widget with its functions
 - [docs/icons.md](docs/icons.md): the 194 icons, how to use them, a small font with only yours
 - [docs/porting.md](docs/porting.md): put zerolag-ui on a new board
+- [docs/react-icons.md](docs/react-icons.md): **React icons and your own SVG files** as icons, by name, with one command
 - [docs/languages.md](docs/languages.md): **Hindi, Urdu, Bangla and other languages** (fonts, how shaping works, test results, limits)
 - [docs/google-fonts.md](docs/google-fonts.md): **any Google Font by its name** (use, flash, limits, licenses)
 - [docs/gpu.md](docs/gpu.md): **GPU and 2D engines** (OpenGL ES 2, STM32 DMA2D, ESP32-P4 PPA)

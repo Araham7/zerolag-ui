@@ -90,6 +90,12 @@ A tank takes `primary`, `danger` below the low limit and `warning` above the hig
 
 ![Tanks, alarm list and log view in all 20 themes](../screenshots/panel-themes.png)
 
+## Your own icons in every theme
+
+Icons made from React icons or SVG files take the color of the text around them ([react-icons.md](react-icons.md)).
+
+![Icons from SVG files in all 20 themes](../screenshots/svg-icons-themes.png)
+
 ## The lite edition (1-bit OLED)
 
 A 1-bit screen has only two colors, so the lite edition has its own small style options instead (inverted screen and the OLED contrast). See [lite.md](lite.md).

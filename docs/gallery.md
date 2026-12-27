@@ -117,6 +117,15 @@ Moving (`demos/notices.c`): the marquee in English, Hindi and Urdu, and only the
 | ![16-machine phone](../screenshots/phone-16-machine.png) | ![16-machine esp32](../screenshots/esp32-16-machine.png) |
 | ![16-machine phone dark](../screenshots/phone-16-machine-dark.png) | ![16-machine esp32 dark](../screenshots/esp32-16-machine-dark.png) |
 
+### Icons made from SVG files (or React icons)
+
+Our own drawings from `demos/svg`, made into icons by `tools/svg-icons.py` ([how](react-icons.md)).
+
+| Phone 480x800 | ESP32 240x320 |
+|---|---|
+| ![SVG icons phone](../screenshots/phone-svg-icons.png) | ![SVG icons esp32](../screenshots/esp32-svg-icons.png) |
+| ![SVG icons phone dark](../screenshots/phone-svg-icons-dark.png) | ![SVG icons esp32 dark](../screenshots/esp32-svg-icons-dark.png) |
+
 ### Dark theme
 
 | Phone 480x800 | ESP32 240x320 |
