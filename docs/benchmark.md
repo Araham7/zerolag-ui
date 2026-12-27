@@ -76,7 +76,7 @@ LVGL can be made much smaller by turning features off in `lv_conf.h`; this line 
 
 ## Where the result can be different
 
-- **Real MCUs**: the CPU is 10 to 50 times slower than this PC and caches are tiny. The ratios should stay similar for drawing, but the SPI bus time is the same for both toolkits, so the whole "touch to light" time gets closer.
+- **Real MCUs**: the CPU is 10 to 50 times slower than this PC and caches are tiny. The ratios should stay similar for drawing, but the SPI bus time is the same for both toolkits, so the whole "touch to light" time gets closer. To measure your own board, flash `examples/Board_Bench` (ESP32 + ILI9341) or `lite/examples/Uno_Bench` and send the printed `ZLBENCH` line: [tutorials/09](../tutorials/09-measure-on-your-board.md). Real numbers go here once measured.
 - **GPU or DMA2D**: LVGL has drivers for 2D accelerators (DMA2D, VGLite, SDL...). zerolag-ui now has OpenGL ES 2, DMA2D and PPA too ([gpu.md](gpu.md)), but they are not yet run on real hardware, and the numbers above are CPU only. On a chip with an accelerator LVGL may still win the full redraw until we measure.
 - **Features**: LVGL has more features (styles with states and transitions, many image formats, file systems...). zerolag-ui is smaller partly because it does less. For languages, zerolag-ui has its own shaper and bidi (Hindi, Bangla, Urdu and 20+ more, [languages.md](languages.md)); LVGL has bidi and Arabic/Persian joining built in but needs HarfBuzz (through FreeType) for Hindi or Bangla conjuncts. The tests above use English text only.
 

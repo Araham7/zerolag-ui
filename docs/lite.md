@@ -213,6 +213,10 @@ void loop()
 
 This sketch is `lite/examples/Greenhouse_Minimal`. Bigger examples: `Uno_OLED_Menu` (list menu, two screens), **`Icon_Room_Menu`** (big icons, switch 4 outputs) and **`Uno_Thermostat`** (tabs, status bar with clock, 7-segment temperature, LED, spin box, roller, toggle, line chart and a message box before saving, 6 buttons). Step by step with wiring: [tutorials/08-uno-nano-mega-lite.md](../tutorials/08-uno-nano-mega-lite.md).
 
+## Measure it on your Uno
+
+`lite/examples/Uno_Bench` prints the time for a whole screen, one value change and a key press (all including the I2C transfer), and the free RAM: [tutorials/09](../tutorials/09-measure-on-your-board.md).
+
 ## Rules for staying small
 
 - Write texts as `PSTR("...")` with `ZLL_PGM`: they stay in flash. A text in RAM costs its length + 1 bytes of the 2 KB.

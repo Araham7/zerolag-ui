@@ -173,7 +173,7 @@ tools/          font makers (simple and script fonts), Unicode table maker, shap
 - [docs/benchmark.md](docs/benchmark.md): the LVGL comparison, method and raw numbers
 - [docs/lite.md](docs/lite.md): **zerolag-ui-lite for small RAM boards**
 - [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio): **drag and drop screen designer** for zerolag-ui (in the browser)
-- [tutorials/](tutorials/README.md): ESP32, Arduino, STM32, Raspberry Pi, ZeroLag OS, Uno, wiring
+- [tutorials/](tutorials/README.md): ESP32, Arduino, STM32, Raspberry Pi, ZeroLag OS, Uno, wiring, and [measuring on your own board](tutorials/09-measure-on-your-board.md)
 
 ## Names
 
