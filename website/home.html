@@ -1,0 +1,86 @@
+<div class="wrap">
+<div class="hero">
+	<div>
+		<h1>Touch it. This is zerolag-ui, running in C.</h1>
+		<p>A UI toolkit in plain C99 for ESP32, STM32, Raspberry Pi, Arduino and phones. 76 widgets, 20 themes, and Hindi, Urdu and Bangla that join their letters correctly. No malloc, no other library.</p>
+		<div class="go"><a class="btn main" href="getting-started.html">Get started</a><a class="btn" href="{{studio}}">Design a screen in Studio</a></div>
+	</div>
+	<div class="bench">
+		<div class="glass"><canvas id="live" width="320" height="480" tabindex="0" aria-label="Live demo of zerolag-ui. Tap it or use the arrow keys."></canvas></div>
+		<div class="dim y"><span>480 px</span></div>
+		<div class="dim x"><span>320 px</span></div>
+		<div class="knobs" id="knobs">
+			<label>Screen<select id="live-page"><option value="0">Pump station, Hindi</option><option value="1">Controls</option><option value="2">Motor drive</option><option value="3">Phone settings</option><option value="4">Charts and gauges</option><option value="5">Languages</option><option value="6">Text input</option></select></label>
+			<label>Theme<select id="live-theme"></select></label>
+		</div>
+	</div>
+</div>
+
+<section>
+	<h2>A screen is a few calls</h2>
+	<div class="two">
+		<div><!--c
+static zl_ui_obj *value;
+
+static void on_slider(zl_ui_obj *o, zl_ui_event *e)
+{
+	if (e->code == ZL_UI_EV_VALUE_CHANGED)
+		zl_ui_label_set_textf(value, "गति %d %%", (int)zl_ui_get_value(o));
+}
+
+void build(zl_ui_obj *screen)
+{
+	zl_ui_font_add(&zl_ui_font_deva_16);     /* Hindi */
+	zl_ui_use_theme(ZL_UI_THEME_OCEAN);
+	value = zl_ui_label_create(screen, "गति 40 %");
+	zl_ui_set_cb(zl_ui_slider_create(screen, 0, 100, 40), on_slider, NULL);
+}
+--></div>
+		<div>
+			<p>You give zerolag-ui one block of memory and one function that sends pixels to your display. It draws a touch right away, inside the input call, and redraws only what changed.</p>
+			<p>Prefer to drag and drop? <a href="{{studio}}">zerolag-ui Studio</a> runs in the browser, shows the board's own pixels, and exports a project for Arduino, ESP-IDF, STM32 or Linux.</p>
+			<p><a href="recipes.html">Recipes</a> has short answers for common tasks: several screens, a live chart, a PIN, a theme picker.</p>
+		</div>
+	</div>
+</section>
+
+<section>
+	<h2>Measured, next to LVGL 9.6.1</h2>
+	<p>The same screen in both toolkits, 240 x 320 pixels, 16-bit color, same compiler flags. On the simulated chips the numbers are instructions executed, not time on real hardware. Lower is better.</p>
+	<div class="table"><table class="num">
+		<tr><th>Where</th><th>What</th><th>LVGL</th><th>zerolag-ui</th></tr>
+		<tr><td>PC</td><td>Touch to pixels sent</td><td>28.0 µs</td><td class="win">11.7 µs</td></tr>
+		<tr><td>PC</td><td>Full screen</td><td>152.5 µs</td><td class="win">100.5 µs</td></tr>
+		<tr><td>Cortex-M4 (QEMU)</td><td>Touch to pixels sent</td><td>314 k</td><td class="win">179 k</td></tr>
+		<tr><td>Cortex-M4 (QEMU)</td><td>Full screen</td><td>1,497 k</td><td>1,474 k</td></tr>
+		<tr><td>ESP32 (QEMU)</td><td>Touch to pixels sent</td><td>344 k</td><td class="win">248 k</td></tr>
+		<tr><td>ESP32 (QEMU)</td><td>Full screen</td><td class="win">1,627 k</td><td>1,850 k</td></tr>
+		<tr><td>ESP32 (QEMU)</td><td>UI memory</td><td>16.3 KB</td><td class="win">4.9 KB</td></tr>
+	</table></div>
+	<p>zerolag-ui has not been run on a real board yet. <a href="benchmark.html">Method and all numbers</a></p>
+</section>
+
+<section>
+	<h2>Pick your board</h2>
+	<ul class="boards">
+		<li><a href="esp32-esp-idf.html">ESP32 with ESP-IDF</a><span>ILI9341, ST7789, ST7796S or GC9A01 display on SPI</span></li>
+		<li><a href="arduino.html">Arduino, 32-bit boards</a><span>ESP32, RP2040, SAMD, Due, Teensy</span></li>
+		<li><a href="stm32-hal.html">STM32 with HAL</a><span>CubeIDE project, DMA2D if the chip has it</span></li>
+		<li><a href="raspberry-pi-linux.html">Raspberry Pi and Linux</a><span>/dev/fb0, or OpenGL ES 2</span></li>
+		<li><a href="uno-nano-mega-lite.html">Arduino Uno, Nano, Mega</a><span>The lite edition: 51 widgets, 22 bytes of RAM each</span></li>
+		<li><a href="zerolag-os.html">ZeroLag OS</a><span>Apps for the phone OS that zerolag-ui was made for</span></li>
+		<li><a href="generic-mcu.html">Any other microcontroller</a><span>One function to write</span></li>
+		<li><a href="pc-simulator.html">Only a PC</a><span>Draws your screens into PNG files</span></li>
+	</ul>
+</section>
+
+<section>
+	<h2>What it draws</h2>
+	<div class="shots">
+		<a href="widgets.html"><img src="screenshots/phone-02-values.png" alt="Sliders, arcs, knobs" width="480" height="800" loading="lazy">Widgets</a>
+		<a href="languages.html"><img src="screenshots/lang-03-urdu.png" alt="A page in Urdu, right to left" loading="lazy">Languages</a>
+		<a href="icons.html"><img src="screenshots/phone-icons.png" alt="The 194 icons" loading="lazy">194 icons</a>
+		<a href="gallery.html"><img src="screenshots/phone-13-app-shell.png" alt="Settings rows and a bottom bar" loading="lazy">Gallery</a>
+	</div>
+</section>
+</div>

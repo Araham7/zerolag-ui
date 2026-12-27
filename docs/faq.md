@@ -1,0 +1,41 @@
+# Questions and answers
+
+## The screen stays black, or the colors are wrong
+
+Go through the [checklist in the porting guide](porting.md#checklist-when-the-screen-stays-black-or-looks-wrong). The usual reasons: a wrong pin, `ZL_UI_FMT_RGB565` instead of `ZL_UI_FMT_RGB565_SWAP` (colors look like noise), `bgr` (red and blue swapped) or `invert` (a negative picture).
+
+## A create function returns NULL
+
+The pool is full. Make it bigger, and look at `zl_ui_mem_get()`: `max_used` is the most your app ever needed.
+
+## Hindi, Urdu or an icon shows as a box
+
+The font for it is not added. Languages: `zl_ui_font_add(&zl_ui_font_deva_16)` and so on, see [languages.md](languages.md). Icons (`ZL_UI_ICON_...`): `zl_ui_icons_add(&zl_ui_icons_16)`, see [icons.md](icons.md).
+
+## My program got much bigger
+
+Usually it is fonts. Link with `-Wl,--gc-sections` and turn off sizes you don't use in `src/zl_ui_conf.h`. A font made from your app's texts only is 5 to 10 times smaller: [languages.md](languages.md#a-font-with-only-your-apps-text-the-big-saving).
+
+## Can I use it from two threads or tasks?
+
+No. Call it from one. Other tasks store their values, and a `zl_ui_timer_add` timer shows them.
+
+## Does it run on an Arduino Uno?
+
+The full edition does not (2 KB RAM is too little). [zerolag-ui-lite](lite.md) is made for it: 51 widgets on a 128x64 OLED.
+
+## Is it faster than LVGL?
+
+On a PC, yes, in every test of our benchmark. On simulated microcontrollers the small updates (touch, slider) need less work, a full redraw is about the same on a Cortex-M4, and on an ESP32 LVGL needs 12% less for it. zerolag-ui uses about 3 times less memory for the same screen. All numbers and the method: [benchmark.md](benchmark.md).
+
+## Has it been tested on real boards?
+
+Not yet. It is checked on a PC and on simulated boards (Uno, ESP32, Cortex-M4). If you try it on hardware, please [tell us what you see](https://github.com/Araham7/zerolag-ui/issues); [this guide](../tutorials/09-measure-on-your-board.md) says how to measure.
+
+## Can I design screens without writing C?
+
+Yes, with [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio) in the browser. It exports the C code.
+
+## What is the license?
+
+The author, Araham Abeddin, has not chosen one yet. Until a LICENSE file is in the repository, all rights are reserved: ask before you use it in a product. The fonts keep their own free licenses (DejaVu, Noto).

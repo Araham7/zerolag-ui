@@ -21,6 +21,8 @@ zerolag-ui is written from scratch for [ZeroLag OS](https://github.com/Araham7/z
 
 All screens: [**gallery**](docs/gallery.md). Languages: [**docs/languages.md**](docs/languages.md).
 
+**Website: [araham7.github.io/zerolag-ui](https://araham7.github.io/zerolag-ui/)**, with a live demo you can touch, guides for every board, search and all functions.
+
 ## In short
 
 - **76 widgets**: buttons, sliders, arcs, knobs, switches, lists, menus, tabs, keyboard, charts, gauges, calendar, table, clock, 7-segment display, compass, heatmap, scrolling text (marquee), big readings, scroll bar, alert banners, app bar, bottom navigation, settings rows, notification shade, PIN entry, swipe to unlock, tank levels, alarm list, log view, strip chart / scope, motor drive panel (CiA 402) and more ([full list](docs/widgets.md)).
@@ -33,7 +35,7 @@ All screens: [**gallery**](docs/gallery.md). Languages: [**docs/languages.md**](
 - **194 own icons** at 16 and 24 px, drawn for zerolag-ui on its own grid: home, media, devices, weather, farm, machines, transport... One name works in every text and widget (`ZL_UI_ICON_PUMP`), and a tool makes a small font with only the icons you use ([icons](docs/icons.md)).
 - **Round and shaped screens**: give a table of the visible part of each row (`zl_ui_display.visible`, made by zerolag-ui Studio) and nothing outside the glass is drawn or sent ([porting.md](docs/porting.md#round-and-shaped-screens)).
 - **Touch, buttons, rotary encoder and keyboard**, scrolling with momentum and snap, long press, animations, timers.
-- **Design screens by drag and drop**: [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio) is the visual designer for zerolag-ui: 60 of the 76 widgets (the newest ones are not in it yet), 20 themes and the lite widgets, drag and drop, move, resize, several screens, undo, saved as JSON. It runs in the browser on phone, tablet and PC (its website will open at [araham7.github.io/zerolag-ui-studio](https://araham7.github.io/zerolag-ui-studio)).
+- **Design screens by drag and drop**: [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio) is the visual designer for zerolag-ui: all 76 widgets, 194 icons, 20 themes, 20+ languages, Google Fonts and the lite widgets, drag and drop, move, resize, several screens, undo, saved as JSON. It runs in the browser on phone, tablet and PC ([open it](https://araham7.github.io/zerolag-ui-studio/)).
 - **Two editions**:
   - **zerolag-ui** (this folder `src/`): for 32-bit chips and Linux, color screens.
   - **zerolag-ui-lite** (folder [`lite/`](lite/)): for **Arduino Uno, Nano and Mega** (2 KB RAM) on small OLED screens. **51 widgets and 259 own icons** (8x8 and 16x16, also drawn 2x to 4x bigger), 22 bytes of RAM per widget, and each widget's code and each icon is linked only when used. A 4-screen app is 12.7 KB flash and 756 B RAM on an Uno. [Read about it](docs/lite.md).
@@ -117,7 +119,7 @@ Step by step guides for each board are in [**tutorials/**](tutorials/README.md).
 | PC simulator (Linux, macOS) | `ports/sim` | Runs, makes PNG screenshots, tests pass |
 | ZeroLag OS (zl-compositor) | `ports/zerolag` | Runs against a stand-in compositor on PC (touch to commit about 0.3 ms) |
 | Raspberry Pi / any Linux with `/dev/fb0` | `ports/linux-fb` | Runs on PC with a file as framebuffer |
-| ESP32 (ESP-IDF 5) | `ports/esp-idf/example` | Written, not built (no ESP-IDF here) |
+| ESP32 (ESP-IDF 5) | `ports/esp-idf/example` | This example: written, not built. zerolag-ui as an ESP-IDF component is built with ESP-IDF 5.4 (`sim-boards/esp32`) and 5.3.1 (Studio's exported projects, on every push there) |
 | Arduino 32-bit (ESP32, RP2040, SAMD, Due, Teensy, STM32duino) | `examples/*.ino` | Compiled and run on PC with stand-in Arduino headers |
 | STM32 (HAL, CubeIDE) | `ports/stm32-hal` | Compiled with arm-none-eabi-gcc (Cortex-M4 and M0+) |
 | ESP32, simulated | `sim-boards/esp32` | Built with ESP-IDF 5.4 and **run on Espressif's QEMU** next to LVGL 9.6.1: LVGL does 12% less work for a full redraw, zerolag-ui 1.4-1.6x less for touch and slider, 3.3x less UI memory, 1.5x smaller app ([numbers](docs/benchmark.md#on-a-simulated-esp32-espressifs-qemu)); instruction counts, not real chip speed |
@@ -177,12 +179,19 @@ tests/          core tests, one test per widget file, shaping test, DMA2D model 
 bench/          speed comparison with LVGL
 sim-boards/     the toolkit on simulated boards: Uno on simavr, Cortex-M4 and ESP32 on QEMU (with LVGL)
 docs/           design, widgets, porting, benchmark, lite
+website/        the website: build.py makes it from the Markdown files; live.c is the demo you can touch
 tutorials/      step by step guides with full code for each board
 tools/          font makers (Google Fonts by name, simple and script fonts), icon drawing tool and icon set, svg-icons.py (React icons and SVG files to C), Unicode table maker, shaping check vs HarfBuzz
 ```
 
 ## Documents
 
+Easier to read on the [website](https://araham7.github.io/zerolag-ui/).
+
+- [docs/getting-started.md](docs/getting-started.md): add zerolag-ui to a project, the whole first program
+- [docs/layout-and-events.md](docs/layout-and-events.md): place widgets and react to them
+- [docs/recipes.md](docs/recipes.md): several screens, live chart, PIN, theme picker, motor drive, your own widget
+- [docs/faq.md](docs/faq.md): questions and answers
 - [docs/gallery.md](docs/gallery.md): **pictures of every screen** (phone, ESP32 and Uno OLED sizes)
 - [docs/themes.md](docs/themes.md): the 20 themes, theme picker, your own theme
 - [docs/design.md](docs/design.md): how the core works (objects, layout, redraw, memory, input)

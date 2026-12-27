@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- Made by website/build.py. (c) 2026 Araham Abeddin -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{title}}</title>
+<meta name="description" content="{{desc}}">
+<meta name="author" content="Araham Abeddin">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{desc}}">
+<meta property="og:url" content="{{url}}">
+<link rel="canonical" href="{{url}}">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="code.css">
+<script>document.documentElement.dataset.theme=(function(){try{return localStorage.getItem('zlui.theme')}catch(e){}})()||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+</head>
+<body class="{{class}}">
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+	<button class="ico menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+	<a class="brand" href="index.html"><img src="favicon.svg" alt="" width="26" height="26">zerolag-ui</a>
+	<button class="find" id="find-btn"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg><span>Search</span><kbd>/</kbd></button>
+	<nav class="links"><a href="getting-started.html">Docs</a><a href="{{studio}}">Studio</a><a href="{{repo}}">GitHub</a></nav>
+	<button class="ico" id="theme-btn" aria-label="Light or dark"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
+</header>
+<nav class="menu" id="menu" aria-label="Pages">{{menu}}</nav>
+<div class="shade" id="shade"></div>
+<main id="main">{{main}}</main>
+{{toc}}
+<footer class="foot"><span>© 2026 Araham Abeddin</span><a href="{{repo}}">Source</a><a href="{{studio}}">zerolag-ui Studio</a><a href="https://github.com/Araham7/zerolag-os">ZeroLag OS</a></footer>
+<dialog id="search" aria-label="Search">
+	<input type="search" id="q" placeholder="Search widgets, functions, guides" autocomplete="off" spellcheck="false" aria-label="Search">
+	<div id="hits"></div>
+</dialog>
+<script src="site.js" type="module"></script>
+</body>
+</html>
