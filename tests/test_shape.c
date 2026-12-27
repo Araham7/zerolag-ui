@@ -1,0 +1,80 @@
+/* test_shape.c: zerolag-ui's own text shaper and bidi, against golden results.
+ * The golden lines were made with tools/shape-dump and are the same as HarfBuzz
+ * gives on the same Noto fonts (checked with tools/shape-check.py). */
+#include "zl_ui_int.h"
+#include <stdio.h>
+#include <string.h>
+
+static int fails, checks;
+#define CHECK(c, ...) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+static const struct { const char *sc, *text, *want; } gold[] = {
+	{ "deva", "क्षत्रिय", "2153 247:0:0:0 675:729:0:18 337:994:0:9 47:1560:0:21" },
+	{ "deva", "राष्ट्र", "1282 48:0:0:0 62:419:0:3 632:684:0:6" },
+	{ "deva", "प्रधानमंत्री", "3488 342:0:0:0 39:582:0:9 62:1211:0:12 40:1477:0:15 46:2045:0:18 2:2657:0:21 337:2657:0:24 64:3223:0:33" },
+	{ "deva", "सर्वश्रेष्ठ", "2589 56:0:0:0 53:692:0:9 249:1262:0:3 352:1262:0:12 71:1986:0:21 633:1986:0:24" },
+	{ "deva", "ज़िंदगी", "2399 691:0:0:6 91:265:0:0 720:1025:0:9 38:1025:0:12 23:1558:0:15 64:2134:0:18" },
+	{ "deva", "हिन्दी", "1923 675:0:0:3 57:265:0:0 270:809:0:6 38:1125:0:12 721:1658:0:15" },
+	{ "beng", "ক্ষমা", "1850 128:0:0:0 40:941:0:9 50:1578:0:12" },
+	{ "beng", "রবীন্দ্রনাথ", "3962 42:0:0:0 38:610:0:3 52:1221:0:6 371:1493:0:9 35:2410:0:24 50:3029:0:27 32:3301:0:30" },
+	{ "beng", "বিশ্ববিদ্যালয়", "5004 51:0:0:3 38:272:0:0 272:883:0:6 51:1581:0:18 38:1853:0:15 33:2464:0:21 201:3081:0:24 50:3342:0:30 43:3615:0:33 66:4363:0:36" },
+	{ "arab", "پاکستان", "2942 370:2591:0:0 345:2332:0:2 601:1907:0:4 507:1228:0:6 380:859:0:8 345:600:0:10 67:0:0:12" },
+	{ "beng", "ভালোবাসি", "4239 39:0:0:0 50:738:0:3 57:1011:0:9 43:1365:0:6 50:2114:0:9 38:2386:0:12 50:2996:0:15 51:3269:0:21 46:3541:0:18" },
+	{ "arab", "بِسْمِ", "1501 367:1220:0:0 77:1284:-239:2 507:541:0:4 79:840:17:6 679:0:0:8 77:268:-96:10" },
+	{ "arab", "الرَّحْمٰنِ", "2548 36:2304:0:0 654:2087:0:2 489:1673:0:4 932:1811:98:8 444:1022:0:10 79:1261:130:12 680:599:0:14 109:802:126:16 682:0:0:18 77:195:-330:20" },
+};
+
+static const zl_ui_font *font_of(const char *sc)
+{
+	if (!strcmp(sc, "deva")) return &zl_ui_font_deva_16;
+	if (!strcmp(sc, "beng")) return &zl_ui_font_beng_16;
+	return &zl_ui_font_arab_16;
+}
+
+static zl_ui_pg out[300];
+
+int main(void)
+{
+	char got[4096];
+	for (unsigned i = 0; i < sizeof gold / sizeof gold[0]; i++) {
+		const zl_ui_font *f = font_of(gold[i].sc);
+		zl_ui_font_clear();
+		zl_ui_font_add(f);
+		int32_t w; bool rtl;
+		int n = zl_ui_layout_fn(gold[i].text, (int)strlen(gold[i].text), f, out, 300, &w, &rtl);
+		int p = snprintf(got, sizeof got, "%d", (int)w);
+		for (int k = 0; k < n && p < (int)sizeof got - 32; k++)
+			p += snprintf(got + p, sizeof got - p, " %d:%d:%d:%d", out[k].f == f ? out[k].g : -1, (int)out[k].x, (int)out[k].y, out[k].cl);
+		CHECK(!strcmp(got, gold[i].want), "%s %s\n  got  %s\n  want %s", gold[i].sc, gold[i].text, got, gold[i].want);
+		CHECK(rtl == (gold[i].sc[0] == 'a'), "%s: rtl flag %d", gold[i].text, rtl);
+	}
+
+	/* mixed Urdu + English in one line: Unicode bidi gives this visual order (byte offsets) */
+	zl_ui_font_clear();
+	zl_ui_font_add_world();
+	const char *mix = "کتابیں (English words بھی) ساتھ";
+	static const int vis[] = { 36, 38, 40, 42, 35, 34, 28, 30, 32, 27, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 13, 12, 0, 2, 4, 6, 8, 10 };
+	int32_t w; bool rtl;
+	int n = zl_ui_layout_fn(mix, (int)strlen(mix), &zl_ui_font_16, out, 300, &w, &rtl);
+	int u = 0, ok = rtl;
+	for (int k = 0; k < n; k++) {
+		if (k && out[k].cl == out[k - 1].cl) continue;
+		if (u >= (int)(sizeof vis / sizeof vis[0]) || out[k].cl != vis[u]) ok = 0;
+		u++;
+	}
+	CHECK(ok && u == (int)(sizeof vis / sizeof vis[0]), "bidi order of mixed Urdu/English line (%d clusters)", u);
+
+	/* the font for a character is found by itself, close to the widget font's size */
+	int idx;
+	CHECK(zl_ui_font_for(&zl_ui_font_16, 0x0915, &idx) == &zl_ui_font_deva_16, "Hindi KA -> deva 16");
+	CHECK(zl_ui_font_for(&zl_ui_font_28, 0x0995, &idx) == &zl_ui_font_beng_28, "Bangla KA -> beng 28");
+	CHECK(zl_ui_font_for(&zl_ui_font_16, 'A', &idx) == &zl_ui_font_16, "Latin A stays in the widget font");
+	CHECK(zl_ui_font_for(&zl_ui_font_16, 0x0416, &idx) == &zl_ui_font_latn_16, "Cyrillic ZHE -> latn 16");
+
+	/* with no fonts added, plain text takes the old fast path */
+	zl_ui_font_clear();
+	CHECK(zl_ui_layout_fn == NULL, "no shaper without added fonts");
+
+	printf("test_shape: %d checks, %d failed\n", checks, fails);
+	return fails != 0;
+}

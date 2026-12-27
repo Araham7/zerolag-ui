@@ -47,14 +47,52 @@ typedef struct { zl_coord x0, y0, x1, y1; } zl_ui_area;   /* x1, y1 exclusive */
 
 typedef struct { uint32_t ofs; uint8_t adv, w, h; int8_t x, y; } zl_ui_glyph;  /* y = top from line top */
 
+/* Shaping rules of a script font (made by tools/make-script-font.py from the font's
+ * OpenType tables, in zerolag-ui's own format). NULL for simple fonts. */
+typedef struct zl_ui_otl {
+	const uint16_t *d;                         /* all tables */
+	const uint32_t *sub, *look;                /* where each subtable / lookup starts in d */
+	uint32_t cls, adv, feat, marksets, canon;  /* where these tables start in d */
+	uint16_t nglyph, upem, nlookup, nfeat, nmarksets, ncanon, ms_first;
+	uint8_t script, px;                        /* ZL_UI_SCRIPT_*, pixel size */
+} zl_ui_otl;
+
 typedef struct zl_ui_font {
 	uint8_t line_h, base, bpp;                 /* base = baseline from line top; bpp 4 */
-	uint16_t count;
+	uint16_t count;                            /* glyphs with a code point */
 	const uint32_t *cp;                        /* sorted code points */
-	const zl_ui_glyph *gl;
+	const zl_ui_glyph *gl;                     /* count glyphs, then (script fonts) shaped forms */
 	const uint8_t *bmp;
 	const struct zl_ui_font *fallback;         /* asked when a code point is missing */
+	const zl_ui_otl *otl;                      /* shaping rules (script fonts), else NULL */
 } zl_ui_font;
+
+/* ---------------------------------------------------------------- languages and scripts
+ *
+ * The built-in fonts hold Latin. For other languages add script fonts once at start:
+ *   zl_ui_font_add(&zl_ui_font_deva_16);    // Hindi, Marathi, Nepali, Sanskrit
+ *   zl_ui_font_add(&zl_ui_font_beng_16);    // Bangla, Assamese
+ *   zl_ui_font_add(&zl_ui_font_arab_16);    // Urdu, Arabic, Persian (right to left)
+ * Any text then may mix languages: each character takes the added font that has it, with
+ * the size closest to the widget's font. Complex scripts are shaped (conjuncts, matras,
+ * reph, Arabic joining) and right-to-left text is put in order (Unicode bidi), by
+ * zerolag-ui's own code. Nothing of this is linked until the first zl_ui_font_add(). */
+enum { ZL_UI_SCRIPT_LATN, ZL_UI_SCRIPT_DEVA, ZL_UI_SCRIPT_BENG, ZL_UI_SCRIPT_GURU, ZL_UI_SCRIPT_GUJR,
+       ZL_UI_SCRIPT_ORYA, ZL_UI_SCRIPT_TAML, ZL_UI_SCRIPT_TELU, ZL_UI_SCRIPT_KNDA, ZL_UI_SCRIPT_MLYM,
+       ZL_UI_SCRIPT_ARAB = 20, ZL_UI_SCRIPT_HEBR, ZL_UI_SCRIPT_THAI, ZL_UI_SCRIPT_ETHI };
+int  zl_ui_font_add(const zl_ui_font *f);          /* 0 ok, -1 list full (ZL_UI_MAX_FONTS) */
+void zl_ui_font_clear(void);                       /* forget all added fonts */
+void zl_ui_font_add_world(void);                   /* every script font below (big: about 2.5 MB flash) */
+
+/* Script fonts that come with zerolag-ui (src/fonts/script_*.c, made by tools/make-script-font.py;
+ * any other size or font: run the tool). Each one is linked only when you use it. */
+extern const zl_ui_font zl_ui_font_deva_14, zl_ui_font_deva_16, zl_ui_font_deva_20, zl_ui_font_deva_28;  /* Hindi... */
+extern const zl_ui_font zl_ui_font_beng_14, zl_ui_font_beng_16, zl_ui_font_beng_20, zl_ui_font_beng_28;  /* Bangla */
+extern const zl_ui_font zl_ui_font_arab_14, zl_ui_font_arab_16, zl_ui_font_arab_20, zl_ui_font_arab_28;  /* Urdu, Arabic */
+extern const zl_ui_font zl_ui_font_latn_14, zl_ui_font_latn_16, zl_ui_font_latn_20;  /* Cyrillic, Greek, more Latin */
+extern const zl_ui_font zl_ui_font_guru_16, zl_ui_font_gujr_16, zl_ui_font_orya_16, zl_ui_font_taml_16,
+                        zl_ui_font_telu_16, zl_ui_font_knda_16, zl_ui_font_mlym_16, zl_ui_font_hebr_16,
+                        zl_ui_font_thai_16, zl_ui_font_ethi_16;
 
 extern const zl_ui_font zl_ui_font_12, zl_ui_font_14, zl_ui_font_16, zl_ui_font_20, zl_ui_font_28, zl_ui_font_40;
 

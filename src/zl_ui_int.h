@@ -57,6 +57,15 @@ const zl_ui_glyph *zl_ui_glyph_get(const zl_ui_font *f, uint32_t cp, const zl_ui
 void zl_ui_draw_glyph(zl_ui_draw *d, int x, int y, const zl_ui_font *f, uint32_t cp, zl_color c, uint8_t opa);
 int  zl_ui_text_line_end(const char *s, const zl_ui_font *f, int max_w, bool wrap, int *width);
 
+/* Fonts added with zl_ui_font_add() and the complex text layout (zl_ui_shape.c). */
+extern const zl_ui_font *zl_ui_xfont[ZL_UI_MAX_FONTS];
+extern uint8_t zl_ui_nxfont;
+/* the font (widget font chain, then added fonts) that has cp, and the glyph index in it */
+const zl_ui_font *zl_ui_font_for(const zl_ui_font *f, uint32_t cp, int *idx);
+typedef struct { const zl_ui_font *f; uint16_t g, cl; int32_t x, y; } zl_ui_pg;   /* x, y: 1/64 px; y up */
+extern int (*zl_ui_layout_fn)(const char *s, int n, const zl_ui_font *f, zl_ui_pg *out, int max, int32_t *width64, bool *rtl);
+void zl_ui_draw_glyph_idx(zl_ui_draw *d, int x, int y, const zl_ui_font *line_f, const zl_ui_font *of, int idx, zl_color c, uint8_t opa);
+
 /* Value widgets share this layout of fields after the base object. */
 typedef struct { zl_ui_obj o; int32_t min, max, val; } zl_ui_valobj;
 bool zl_ui_is_value(const zl_ui_obj *o);

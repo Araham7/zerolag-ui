@@ -84,6 +84,18 @@ The same screen in every ready theme, switched while the app runs. Details and e
 |---|---|
 | ![11-dark-theme phone](../screenshots/phone-11-dark-theme.png) | ![11-dark-theme esp32](../screenshots/esp32-11-dark-theme.png) |
 
+## Languages: Hindi, Bangla, Urdu and 20 more
+
+Made by `demos/languages.c` (480x800). Hindi conjuncts and matras, Bangla, Urdu right to left with joining letters, and one page with 20 languages. More in [languages.md](languages.md).
+
+| Hindi | Bangla |
+|---|---|
+| ![Hindi](../screenshots/lang-01-hindi.png) | ![Bangla](../screenshots/lang-02-bangla.png) |
+
+| Urdu | 20 languages |
+|---|---|
+| ![Urdu](../screenshots/lang-03-urdu.png) | ![World](../screenshots/lang-04-world.png) |
+
 ## Drawn by the GPU (OpenGL ES 2)
 
 The same pages drawn by the OpenGL ES 2 renderer instead of the CPU (Mesa llvmpipe on a PC). They match the CPU pictures above. More in [gpu.md](gpu.md).

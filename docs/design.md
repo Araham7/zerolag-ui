@@ -83,6 +83,8 @@ Fonts are 4-bit antialiased bitmaps, proportional, made by `tools/make-font.py` 
 
 Text is UTF-8. Labels can wrap at words, clip, end with dots, or scroll sideways (marquee).
 
+Other languages: `zl_ui_font_add()` adds script fonts (Hindi, Bangla, Urdu, Tamil, Thai, Hebrew, Cyrillic...). Then each character takes the added font that has it, closest in size to the widget's font. A line with a character beyond plain Latin goes through `src/zl_ui_shape.c`: Unicode bidi levels, runs per font and direction, the script's own steps (Indic syllables and reph, Arabic joining, mark order) and the font's OpenType GSUB/GPOS rules, then visual order. Right-to-left paragraphs are right aligned. The rules come from each font (written into C by `tools/make-script-font.py`), so the C code has no list of conjuncts. With no fonts added, this code is never called. Details: [languages.md](languages.md).
+
 ## Input
 
 - **Touch / mouse**: `zl_ui_pointer(x, y, down)`. Press, pressing, release, click, long press (500 ms), press lost. A drag of more than 8 px (`ZL_UI_SCROLL_THRESHOLD`) on a scrollable parent turns into a scroll, with momentum after release and optional snap to pages (`ZL_UI_SNAP`).
