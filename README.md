@@ -9,6 +9,8 @@ zerolag-ui is written from scratch for [ZeroLag OS](https://github.com/Araham7/z
 | ![Phone: basic widgets](screenshots/phone-01-basic.png) | ![Phone: charts](screenshots/phone-08-charts.png) |
 | ![ESP32 screen: gauges](screenshots/esp32-09-gauges.png) | ![Uno OLED: menu](screenshots/lite-1-menu.png) |
 
+All screens: [**gallery**](docs/gallery.md).
+
 ## In short
 
 - **60 widgets**: buttons, sliders, arcs, knobs, switches, lists, menus, tabs, keyboard, charts, gauges, calendar, table, clock, 7-segment display, compass, heatmap and more ([full list](docs/widgets.md)).
@@ -145,6 +147,7 @@ tools/          font maker
 
 ## Documents
 
+- [docs/gallery.md](docs/gallery.md): **pictures of every screen** (phone, ESP32 and Uno OLED sizes)
 - [docs/design.md](docs/design.md): how the core works (objects, layout, redraw, memory, input)
 - [docs/widgets.md](docs/widgets.md): every widget with its functions
 - [docs/porting.md](docs/porting.md): put zerolag-ui on a new board
