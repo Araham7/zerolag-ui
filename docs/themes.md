@@ -96,6 +96,12 @@ Icons made from React icons or SVG files take the color of the text around them 
 
 ![Icons from SVG files in all 20 themes](../screenshots/svg-icons-themes.png)
 
+## Drive panel and strip chart in every theme
+
+The four traces of a scope take `primary`, `warning`, `success` and `danger`; give a trace its own color with `zl_ui_scope_trace_color`.
+
+![Drive panel and strip chart in all 20 themes](../screenshots/drive-themes.png)
+
 ## The lite edition (1-bit OLED)
 
 A 1-bit screen has only two colors, so the lite edition has its own small style options instead (inverted screen and the OLED contrast). See [lite.md](lite.md).

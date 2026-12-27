@@ -119,4 +119,4 @@ and light or dark colors. On top of that come 20 ready color themes (`zl_ui_use_
 
 ## Make your own widget
 
-Make a struct that starts with `zl_ui_obj`, a `zl_ui_class` with your functions, and a create function that calls `zl_ui_obj_make(&my_class, parent)`. Draw with the public `zl_ui_draw_*` functions inside `draw`. The 74 built-in widgets are made the same way; `src/w_basic.c` is the simplest file to read first.
+Make a struct that starts with `zl_ui_obj`, a `zl_ui_class` with your functions, and a create function that calls `zl_ui_obj_make(&my_class, parent)`. Draw with the public `zl_ui_draw_*` functions inside `draw`. The 76 built-in widgets are made the same way; `src/w_basic.c` is the simplest file to read first.

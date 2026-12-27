@@ -2,7 +2,7 @@
 
 > **Short answer: the full zerolag-ui does not fit an Arduino Uno. zerolag-ui-lite does, with 51 widgets and 259 icons.**
 >
-> An Uno (ATmega328P) has **2 KB RAM and 32 KB flash**. The full toolkit needs a color screen buffer, a memory pool of several KB and about 72 KB of code plus fonts, so it is made for 32-bit boards. zerolag-ui-lite is a separate, much smaller toolkit for 1-bit OLED screens: **51 widgets and 259 own icons; each widget is only 22 bytes of RAM, and each widget's code and each icon is linked only if your sketch uses it.**
+> An Uno (ATmega328P) has **2 KB RAM and 32 KB flash**. The full toolkit needs a color screen buffer, a memory pool of several KB and about 77 KB of code plus fonts, so it is made for 32-bit boards. zerolag-ui-lite is a separate, much smaller toolkit for 1-bit OLED screens: **51 widgets and 259 own icons; each widget is only 22 bytes of RAM, and each widget's code and each icon is linked only if your sketch uses it.**
 
 ![Menu](../screenshots/lite-1-menu.png) ![Navigation](../screenshots/lite-05-navigation.png)
 

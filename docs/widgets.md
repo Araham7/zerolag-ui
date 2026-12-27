@@ -1,6 +1,6 @@
 # Widgets
 
-zerolag-ui has **74 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
+zerolag-ui has **76 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
 
 Want to try a screen layout with the mouse first? Use [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio), the drag and drop designer for these widgets, in the browser.
 
@@ -272,6 +272,47 @@ stateDiagram-v2
 
 New: full mark, blinks. Seen: full mark, quiet. Over but not seen: ring, blinks.
 
+## 12. Live signals and motor drives (2)
+
+![Scope and strip chart](../screenshots/phone-17-scope.png)
+
+| Widget | Create | Notes |
+|---|---|---|
+| Strip chart / scope | `zl_ui_scope_create(p, ZL_UI_SCOPE_SWEEP, 200, -120, 120)` | up to 4 traces of `int16_t`; `zl_ui_scope_add_trace(sc, "U")`, then `zl_ui_scope_add(sc, values)` for each sample; `zl_ui_scope_trigger`, `zl_ui_scope_note(sc, "5 ms/div")`; tap = hold |
+| Drive panel (CiA 402) | `zl_ui_drive_create(p, "Conveyor", 0, 3000, "rpm")` | state, actual and target value, Start, Stop, Reset, Quick stop; see below |
+
+`ZL_UI_SCOPE_ROLL` moves like paper and draws the whole plot for each new sample. `ZL_UI_SCOPE_SWEEP` works like an oscilloscope: a gap runs over the old picture and only a few columns are drawn, so take this one on slow SPI displays. About as many points as the plot has pixels (or fewer) is best. RAM: points x 2 bytes for each trace.
+
+![Drive panel](../screenshots/phone-18-drive.png)
+
+The drive panel speaks the CiA 402 profile, which many CANopen and EtherCAT drives use. It does not know your bus: give it what the drive sent, and send the drive what it asks for.
+
+```c
+/* every bus cycle, for example every 10 ms */
+zl_ui_drive_update(dr, statusword, actual_speed);     /* objects 0x6041 and 0x606C */
+send(0x6040, zl_ui_drive_control(dr));                /* controlword */
+send(0x60FF, zl_ui_get_value(dr));                    /* target from the slider */
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> Off
+    Off --> Ready: 0x06
+    Ready --> On: 0x07
+    On --> Running: 0x0F
+    Running --> On: Stop, 0x07
+    On --> Ready: 0x06
+    Ready --> Off: 0x00
+    Running --> QuickStop: Quick stop, 0x02
+    QuickStop --> Off: motor stands
+    Running --> Fault
+    Fault --> Off: Reset, 0x80
+```
+
+After a fault, a lost connection (no update for 1 second, `zl_ui_drive_set_timeout`) or a drive that switched itself off, the motor does not start again by itself: somebody has to press Start. Without a widget, `zl_ui_402_state(statusword)` and `zl_ui_402_control(state, want)` give you the same logic.
+
+> **This is an operating panel, not a safety function.** The Quick stop button is a command over the bus. An emergency stop needs its own hardware (a safety relay or the drive's STO input). The logic is tested against a pretend drive on the PC, not yet with a real one.
+
 ## Dark theme
 
 The same widgets in dark colors (`zl_ui_theme_auto(&t, w, h, true)`):
@@ -299,6 +340,7 @@ The same pages on a 240x320 ESP32 style screen, with the small size class picked
 | Readings and notices | 4 |
 | App shell | 5 |
 | Machine and door panels | 5 |
-| **Total** | **74** |
+| Live signals and motor drives | 2 |
+| **Total** | **76** |
 
 The lite edition for Uno / Nano / Mega has its own 51 widgets and 259 icons: see [lite.md](lite.md).

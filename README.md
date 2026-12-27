@@ -23,7 +23,7 @@ All screens: [**gallery**](docs/gallery.md). Languages: [**docs/languages.md**](
 
 ## In short
 
-- **74 widgets**: buttons, sliders, arcs, knobs, switches, lists, menus, tabs, keyboard, charts, gauges, calendar, table, clock, 7-segment display, compass, heatmap, scrolling text (marquee), big readings, scroll bar, alert banners, app bar, bottom navigation, settings rows, notification shade, PIN entry, swipe to unlock, tank levels, alarm list, log view and more ([full list](docs/widgets.md)).
+- **76 widgets**: buttons, sliders, arcs, knobs, switches, lists, menus, tabs, keyboard, charts, gauges, calendar, table, clock, 7-segment display, compass, heatmap, scrolling text (marquee), big readings, scroll bar, alert banners, app bar, bottom navigation, settings rows, notification shade, PIN entry, swipe to unlock, tank levels, alarm list, log view, strip chart / scope, motor drive panel (CiA 402) and more ([full list](docs/widgets.md)).
 - **Faster than LVGL 9.6.1** in every test of our benchmark on a PC: touch to screen 2.4 to 4.1 times faster, slider update 2.7 to 4 times faster, full redraw 1.5 to 2 times faster, 1.8 to 3.4 times less UI memory ([numbers and method](docs/benchmark.md)).
 - **GPU when there is one, CPU always**: a full **OpenGL ES 2** renderer (Raspberry Pi, phone GPUs, Linux), and the **STM32 DMA2D** and **ESP32-P4 PPA** 2D engines. Whatever a GPU does not draw, the CPU draws, so it works on every chip ([GPU and 2D engines](docs/gpu.md)).
 - **Hindi, Urdu, Bangla, English and 20+ languages**, mixed in one line: Hindi conjuncts, matras and reph, Bangla, Urdu (Naskh and **Nastaliq**) and Arabic letters that join and run **right to left**, Tamil, Telugu, Kannada, Malayalam, Gujarati, Punjabi, Odia, Thai, Hebrew, Amharic, Russian, Greek, Vietnamese, **Chinese, Japanese, Korean**... Shaped by zerolag-ui's **own code** from the font's own rules (no HarfBuzz, no FreeType), and the same as HarfBuzz on all our test words. Any `.ttf` font can be made into one with the tool ([languages](docs/languages.md)).
@@ -33,7 +33,7 @@ All screens: [**gallery**](docs/gallery.md). Languages: [**docs/languages.md**](
 - **194 own icons** at 16 and 24 px, drawn for zerolag-ui on its own grid: home, media, devices, weather, farm, machines, transport... One name works in every text and widget (`ZL_UI_ICON_PUMP`), and a tool makes a small font with only the icons you use ([icons](docs/icons.md)).
 - **Round and shaped screens**: give a table of the visible part of each row (`zl_ui_display.visible`, made by zerolag-ui Studio) and nothing outside the glass is drawn or sent ([porting.md](docs/porting.md#round-and-shaped-screens)).
 - **Touch, buttons, rotary encoder and keyboard**, scrolling with momentum and snap, long press, animations, timers.
-- **Design screens by drag and drop**: [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio) is the visual designer for zerolag-ui: 60 of the 74 widgets (the newest ones are not in it yet), 20 themes and the lite widgets, drag and drop, move, resize, several screens, undo, saved as JSON. It runs in the browser on phone, tablet and PC (its website will open at [araham7.github.io/zerolag-ui-studio](https://araham7.github.io/zerolag-ui-studio)).
+- **Design screens by drag and drop**: [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio) is the visual designer for zerolag-ui: 60 of the 76 widgets (the newest ones are not in it yet), 20 themes and the lite widgets, drag and drop, move, resize, several screens, undo, saved as JSON. It runs in the browser on phone, tablet and PC (its website will open at [araham7.github.io/zerolag-ui-studio](https://araham7.github.io/zerolag-ui-studio)).
 - **Two editions**:
   - **zerolag-ui** (this folder `src/`): for 32-bit chips and Linux, color screens.
   - **zerolag-ui-lite** (folder [`lite/`](lite/)): for **Arduino Uno, Nano and Mega** (2 KB RAM) on small OLED screens. **51 widgets and 259 own icons** (8x8 and 16x16, also drawn 2x to 4x bigger), 22 bytes of RAM per widget, and each widget's code and each icon is linked only when used. A 4-screen app is 12.7 KB flash and 756 B RAM on an Uno. [Read about it](docs/lite.md).
@@ -137,7 +137,7 @@ Drivers in `src/drivers/` (written from the datasheets): displays **ILI9341, ST7
 
 | Part | Flash |
 |---|---|
-| Core + all 74 widgets + drivers | about 72 KB (the linker leaves out what you do not use; readings and notices: 4.9 KB, app shell: 6.1 KB, panel widgets: 6.7 KB) |
+| Core + all 76 widgets + drivers | about 77 KB (the linker leaves out what you do not use; readings and notices: 4.9 KB, app shell: 6.1 KB, panel widgets: 6.7 KB, scope: 2.6 KB, drive panel: 2.9 KB) |
 | Each font: 12 / 14 / 16 / 20 / 28 / 40 px | 12 / 15 / 17 / 25 / 25 / 49 KB |
 | Letters of one width (DejaVu Sans Mono) for the log, 12 or 14 px, linked only if used | 5 KB each |
 | Icons made from React icons or SVG files: each 16 / 24 / 32 px | about 100 / 200 / 300 B |
@@ -172,7 +172,7 @@ src/fonts/      DejaVu Sans fonts, and script fonts made from Noto (Hindi, Bangl
 ports/          sim, zerolag, linux-fb, esp-idf (+ ppa), stm32-hal (+ dma2d), gles2 (GPU)
 examples/       Arduino sketches (32-bit boards)
 lite/           zerolag-ui-lite for Uno / Nano / Mega: 51 widgets, 259 icons (own Arduino library)
-demos/          gallery.c (every widget page), languages.c (Hindi, Bangla, Urdu, 20 languages), notices.c (marquee, big number, scroll bar, alerts), shell.c (app bar, navigation, settings, shade), panel.c (PIN, swipe, tanks, alarms, log), google_fonts.c (fonts from Google Fonts), icons.c (icon set), svg_icons.c (icons from SVG files), themes.c
+demos/          gallery.c (every widget page), languages.c (Hindi, Bangla, Urdu, 20 languages), notices.c (marquee, big number, scroll bar, alerts), shell.c (app bar, navigation, settings, shade), panel.c (PIN, swipe, tanks, alarms, log), drive.c (scope, strip chart, CiA 402 drive), google_fonts.c (fonts from Google Fonts), icons.c (icon set), svg_icons.c (icons from SVG files), themes.c
 tests/          core tests, one test per widget file, shaping test, DMA2D model test, LCD panel model test, Arduino compile check, word lists (tests/text)
 bench/          speed comparison with LVGL
 sim-boards/     the toolkit on simulated boards: Uno on simavr, Cortex-M4 and ESP32 on QEMU (with LVGL)

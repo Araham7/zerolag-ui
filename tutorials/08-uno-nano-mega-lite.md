@@ -422,4 +422,4 @@ All 46, with pictures and the flash each one costs, are on [docs/lite.md](../doc
 
 New in 0.5: `zll_pin` (PIN entry), `zll_tank` (level with waves) and `zll_log` (last lines of text), pictures [lite-22-pin.png](../screenshots/lite-22-pin.png) and [lite-23-plant.png](../screenshots/lite-23-plant.png). New in 0.4: `zll_tile` (on / off tile with a 16x16 icon) and `zll_iconbar` (bottom bar of icons), see [docs/lite.md](../docs/lite.md) and the picture [lite-21-tiles.png](../screenshots/lite-21-tiles.png).
 
-An ESP32 or a Raspberry Pi Pico costs about the same as an Uno and runs the full zerolag-ui with all 74 widgets on a color touch screen: [03-arduino.md](03-arduino.md).
+An ESP32 or a Raspberry Pi Pico costs about the same as an Uno and runs the full zerolag-ui with all 76 widgets on a color touch screen: [03-arduino.md](03-arduino.md).

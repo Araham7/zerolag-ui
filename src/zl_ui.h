@@ -691,6 +691,44 @@ void zl_ui_log_add(zl_ui_obj *log, uint8_t kind, const char *text);
 void zl_ui_log_addf(zl_ui_obj *log, uint8_t kind, const char *fmt, ...);
 void zl_ui_log_clear(zl_ui_obj *log);
 
+/* Strip chart / scope for live signals, up to 4 traces. ROLL: like paper, the newest sample at
+ * the right end. SWEEP: like an oscilloscope, a gap runs over the old picture and only the
+ * columns around it are drawn, so it is the one for slow displays. Tap = hold (VALUE_CHANGED,
+ * param 1 = on hold); samples are dropped meanwhile. points = samples across (2 bytes each per trace). */
+enum { ZL_UI_SCOPE_ROLL, ZL_UI_SCOPE_SWEEP };
+zl_ui_obj *zl_ui_scope_create(zl_ui_obj *parent, uint8_t mode, int points, int32_t min, int32_t max);
+int  zl_ui_scope_add_trace(zl_ui_obj *sc, const char *name);         /* 0..3, -1 = no room */
+void zl_ui_scope_trace_color(zl_ui_obj *sc, int trace, zl_color c);
+void zl_ui_scope_add(zl_ui_obj *sc, const int16_t *v);               /* one sample: a value for each trace */
+/* SWEEP: start each picture where the trace rises (falls) through level. trace -1 = off. */
+void zl_ui_scope_trigger(zl_ui_obj *sc, int trace, int16_t level, bool falling);
+void zl_ui_scope_hold(zl_ui_obj *sc, bool on);
+void zl_ui_scope_note(zl_ui_obj *sc, const char *text);              /* small text below, like "100 ms/div" */
+void zl_ui_scope_clear(zl_ui_obj *sc);
+
+/* CiA 402 (IEC 61800-7-201) motor drive: the state in a statusword (object 0x6041) and the
+ * controlword (0x6040) for the next step. Plain functions, no widget needed. */
+enum { ZL_UI_402_NOT_READY, ZL_UI_402_DISABLED, ZL_UI_402_READY, ZL_UI_402_SWITCHED_ON, ZL_UI_402_ENABLED,
+       ZL_UI_402_QUICK_STOP, ZL_UI_402_FAULT_REACTION, ZL_UI_402_FAULT, ZL_UI_402_NO_DATA };
+enum { ZL_UI_402_OFF, ZL_UI_402_RUN, ZL_UI_402_QUICK };              /* what the user wants */
+uint8_t  zl_ui_402_state(uint16_t statusword);
+uint16_t zl_ui_402_control(uint8_t state, uint8_t want);
+/* Faceplate of such a drive: state, actual and target value, Start, Stop, Reset, Quick stop.
+ * Call zl_ui_drive_update in every cycle with what the drive sends, and send it zl_ui_drive_control
+ * and the target (zl_ui_get_value). Event VALUE_CHANGED when one of the two changed.
+ * After a fault, a lost connection or a drive that switched itself off, only Start starts again.
+ * This is an operating panel, NOT a safety function: an emergency stop needs its own hardware. */
+zl_ui_obj *zl_ui_drive_create(zl_ui_obj *parent, const char *name, int32_t min, int32_t max, const char *unit);
+void zl_ui_drive_update(zl_ui_obj *dr, uint16_t statusword, int32_t actual);
+uint16_t zl_ui_drive_control(zl_ui_obj *dr);
+void zl_ui_drive_want(zl_ui_obj *dr, uint8_t want);                  /* like the buttons: ZL_UI_402_RUN... */
+void zl_ui_drive_reset(zl_ui_obj *dr);                               /* fault reset */
+void zl_ui_drive_set_timeout(zl_ui_obj *dr, uint32_t ms);            /* no update for so long = "No data"; 1000, 0 = never */
+/* Texts for other languages, your array (it is not copied): the 9 states in the order above,
+ * then Target, Start, Stop, Reset, Quick stop, Remote, Warn(ing), Target (reached), Limit. */
+enum { ZL_UI_DRIVE_TEXTS = 18 };
+void zl_ui_drive_set_texts(zl_ui_obj *dr, const char *const *texts);
+
 #ifdef __cplusplus
 }
 #endif

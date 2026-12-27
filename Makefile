@@ -55,6 +55,7 @@ screens: all build/lite-gallery
 	build/shell screenshots
 	build/icons screenshots
 	build/panel screenshots
+	build/drive screenshots
 	build/google_fonts screenshots
 	build/svg_icons screenshots
 	build/notices screenshots build/tmp
