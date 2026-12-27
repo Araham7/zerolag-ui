@@ -104,6 +104,30 @@ static void nastaliq(void)
 	text(s, "Naskh (same text): السلام علیکم! زیرو لیگ یو آئی میں خوش آمدید۔", &zl_ui_font_20);
 }
 
+static void cjk(void)
+{
+	const zl_ui_font *sc = &zl_ui_font_hans_demo_16, *jp = &zl_ui_font_jpan_demo_16, *kr = &zl_ui_font_kore_demo_16;
+	static bool added;
+	if (!added) {                 /* the CJK fonts for this page (made from this file's text) */
+		const zl_ui_font *f[] = { sc, jp, kr, &zl_ui_font_hans_demo_20, &zl_ui_font_jpan_demo_20, &zl_ui_font_kore_demo_20 };
+		for (unsigned i = 0; i < 6; i++) zl_ui_font_add(f[i]);
+		added = true;
+	}
+	zl_ui_obj *s = page("中文 / 日本語 / 한국어");
+	text(s, "中文: 你好！欢迎使用 zerolag-ui。", &zl_ui_font_hans_demo_20);
+	text(s, "这是一个用 C 语言写的界面库，可以在手机、树莓派和单片机上运行，中文句子会自动换行。", sc);
+	text(s, "日本語: こんにちは！ゼロラグ UI へようこそ。", &zl_ui_font_jpan_demo_20);
+	text(s, "ひらがな、カタカナ、漢字が一緒に使えます。長い文も自動で折り返します。", jp);
+	text(s, "한국어: 안녕하세요! 제로랙 UI에 오신 것을 환영합니다.", &zl_ui_font_kore_demo_20);
+	text(s, "한글은 띄어쓰기에서 줄을 바꿉니다. 긴 문장도 자동으로 줄이 바뀝니다.", kr);
+	zl_ui_obj *r = row(s);
+	zl_ui_set_font(zl_ui_button_label(zl_ui_button_create(r, "确定")), sc);
+	zl_ui_obj *b = zl_ui_button_create(r, "キャンセル");
+	zl_ui_button_set_kind(b, ZL_UI_BTN_OUTLINE);
+	zl_ui_set_font(zl_ui_button_label(b), jp);
+	zl_ui_set_font(zl_ui_button_label(zl_ui_button_create(r, "저장")), kr);
+}
+
 static void world(void)
 {
 	zl_ui_obj *s = page("Languages / भाषाएँ");
@@ -138,10 +162,10 @@ int main(int argc, char **argv)
 	zl_ui_sim sim;
 	if (zl_ui_sim_open(&sim, 480, 800, ZL_UI_FMT_XRGB8888, 40, pool, sizeof pool)) return 1;
 	zl_ui_font_add_world();
-	static void (*const pg[])(void) = { hindi, bangla, urdu, world, nastaliq };
-	static const char *nm[] = { "lang-01-hindi", "lang-02-bangla", "lang-03-urdu", "lang-04-world", "lang-05-nastaliq" };
+	static void (*const pg[])(void) = { hindi, bangla, urdu, world, nastaliq, cjk };
+	static const char *nm[] = { "lang-01-hindi", "lang-02-bangla", "lang-03-urdu", "lang-04-world", "lang-05-nastaliq", "lang-06-cjk" };
 	char p[256];
-	for (int i = 0; i < 5; i++) {
+	for (int i = 0; i < 6; i++) {
 		zl_ui_obj_clean(zl_ui_top_layer());
 		pg[i](); zl_ui_sim_wait(400);
 		uint32_t t = zl_ui_sim_us();

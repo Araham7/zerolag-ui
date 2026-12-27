@@ -1,5 +1,7 @@
 Copyright 2010-2020 Google Inc. / Google LLC. (Noto fonts: Noto Sans Devanagari, Noto Sans Bengali,
-Noto Naskh Arabic, Noto Sans Hebrew and the other Noto fonts used in src/fonts/)
+Noto Naskh Arabic, Noto Nastaliq Urdu, Noto Sans Hebrew and the other Noto fonts used in src/fonts/)
+Copyright 2014-2021 Adobe (http://www.adobe.com/), for Noto Sans CJK (the Chinese, Japanese and
+Korean fonts script_hans*, script_jpan*, script_kore* in src/fonts/).
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at: https://openfontlicense.org

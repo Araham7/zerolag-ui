@@ -4,6 +4,7 @@
 # Font folders: NOTO (default /usr/share/fonts/truetype/noto, Debian/Ubuntu package fonts-noto-core)
 # and DEJAVU (default /usr/share/fonts/truetype/dejavu). The fonts keep their own licenses.
 set -e
+# tools/make-fonts.sh cjk: also the whole Chinese, Japanese and Korean fonts (Noto Sans CJK, package fonts-noto-cjk).
 NOTO=${NOTO:-/usr/share/fonts/truetype/noto}
 DEJAVU=${DEJAVU:-/usr/share/fonts/truetype/dejavu}
 OUT=${OUT:-src/fonts}
@@ -26,3 +27,15 @@ mk $NOTO/NotoSansMalayalam-Regular.ttf  mlym mlym 16
 mk $NOTO/NotoSansHebrew-Regular.ttf     hebr hebr 16
 mk $NOTO/NotoSansThai-Regular.ttf       thai thai 16
 mk $NOTO/NotoSansEthiopic-Regular.ttf   ethi ethi 16
+# Chinese, Japanese, Korean: the small fonts for demos/languages.c (only its text), always.
+CJK=${CJK:-/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc}
+python3 $T "$CJK#2" hans hans_demo 16 20 --text demos/languages.c --out $OUT
+python3 $T "$CJK#0" jpan jpan_demo 16 20 --text demos/languages.c --out $OUT
+python3 $T "$CJK#1" kore kore_demo 16 20 --text demos/languages.c --out $OUT
+# The whole common sets (GB 2312, JIS X 0208, KS X 1001 level 1; 300 to 500 KB each at 16 px):
+#   tools/make-fonts.sh cjk
+if [ "$1" = cjk ]; then
+	python3 $T "$CJK#2" hans hans 16 --out $OUT
+	python3 $T "$CJK#0" jpan jpan 16 --out $OUT
+	python3 $T "$CJK#1" kore kore 16 --out $OUT
+fi

@@ -102,6 +102,10 @@ Made by `demos/languages.c` (480x800). Hindi conjuncts and matras, Bangla, Urdu 
 |---|
 | ![Urdu Nastaliq](../screenshots/lang-05-nastaliq.png) |
 
+| Chinese, Japanese, Korean |
+|---|
+| ![CJK](../screenshots/lang-06-cjk.png) |
+
 ## Drawn by the GPU (OpenGL ES 2)
 
 The same pages drawn by the OpenGL ES 2 renderer instead of the CPU (Mesa llvmpipe on a PC). They match the CPU pictures above. More in [gpu.md](gpu.md).
