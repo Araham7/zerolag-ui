@@ -81,6 +81,9 @@ int main(void)
 	/* Chinese: a CJK font holds no rules, it is picked like any other */
 	zl_ui_font_add(&zl_ui_font_hans_demo_16);
 	CHECK(zl_ui_font_for(&zl_ui_font_16, 0x4F60, &idx) == &zl_ui_font_hans_demo_16, "Chinese NI -> hans 16");
+	CHECK(zl_ui_font_for(&zl_ui_font_hans_16, 0x56FD, &idx) == &zl_ui_font_hans_16 && zl_ui_font_hans_16.count > 3755, "full Chinese font");
+	CHECK(zl_ui_font_for(&zl_ui_font_kore_16, 0xD55C, &idx) == &zl_ui_font_kore_16 && zl_ui_font_kore_16.count >= 2350, "full Korean font");
+	CHECK(zl_ui_font_for(&zl_ui_font_jpan_16, 0x3042, &idx) == &zl_ui_font_jpan_16 && zl_ui_font_jpan_16.count > 2965, "full Japanese font");
 
 	/* Thai words: "sawasdee khrap" + "yin dee ton rap" are cut where the words end */
 	zl_ui_use_thai_words();
