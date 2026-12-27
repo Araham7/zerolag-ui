@@ -128,6 +128,22 @@ static void cjk(void)
 	zl_ui_set_font(zl_ui_button_label(zl_ui_button_create(r, "저장")), kr);
 }
 
+static void thai(void)
+{
+	zl_ui_obj *s = page("ไทย (Thai)");
+	text(s, "สวัสดีครับ ยินดีต้อนรับสู่ zerolag-ui", &zl_ui_font_20);
+	text(s, "ภาษาไทยไม่เว้นวรรคระหว่างคำ โปรแกรมจึงต้องหาว่าคำแต่ละคำเริ่มและจบที่ไหน แล้วตัดบรรทัดระหว่างคำเท่านั้น ไม่ตัดกลางคำ", NULL);
+	text(s, "ประเทศไทยมีอาหารอร่อยมากมายและผู้คนก็ใจดีเสมอ", NULL);
+	text(s, "Narrow box, one sentence with no spaces, broken between words:", &zl_ui_font_14);
+	zl_ui_obj *n = text(row(s), "ประเทศไทยมีอาหารอร่อยมากมายและผู้คนก็ใจดีเสมอ", &zl_ui_font_20);
+	zl_ui_set_size(n, 200, ZL_UI_CONTENT);
+	zl_ui_set_bg(n, zl_ui_theme_get()->surface, 255);
+	zl_ui_obj *r = row(s);
+	zl_ui_button_create(r, "ตกลง");
+	zl_ui_button_set_kind(zl_ui_button_create(r, "ยกเลิก"), ZL_UI_BTN_OUTLINE);
+	zl_ui_set_checked(zl_ui_checkbox_create(r, "จำฉันไว้"), true);
+}
+
 static void world(void)
 {
 	zl_ui_obj *s = page("Languages / भाषाएँ");
@@ -162,10 +178,10 @@ int main(int argc, char **argv)
 	zl_ui_sim sim;
 	if (zl_ui_sim_open(&sim, 480, 800, ZL_UI_FMT_XRGB8888, 40, pool, sizeof pool)) return 1;
 	zl_ui_font_add_world();
-	static void (*const pg[])(void) = { hindi, bangla, urdu, world, nastaliq, cjk };
-	static const char *nm[] = { "lang-01-hindi", "lang-02-bangla", "lang-03-urdu", "lang-04-world", "lang-05-nastaliq", "lang-06-cjk" };
+	static void (*const pg[])(void) = { hindi, bangla, urdu, world, nastaliq, cjk, thai };
+	static const char *nm[] = { "lang-01-hindi", "lang-02-bangla", "lang-03-urdu", "lang-04-world", "lang-05-nastaliq", "lang-06-cjk", "lang-07-thai" };
 	char p[256];
-	for (int i = 0; i < 6; i++) {
+	for (int i = 0; i < 7; i++) {
 		zl_ui_obj_clean(zl_ui_top_layer());
 		pg[i](); zl_ui_sim_wait(400);
 		uint32_t t = zl_ui_sim_us();

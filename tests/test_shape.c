@@ -82,6 +82,20 @@ int main(void)
 	zl_ui_font_add(&zl_ui_font_hans_demo_16);
 	CHECK(zl_ui_font_for(&zl_ui_font_16, 0x4F60, &idx) == &zl_ui_font_hans_demo_16, "Chinese NI -> hans 16");
 
+	/* Thai words: "sawasdee khrap" + "yin dee ton rap" are cut where the words end */
+	zl_ui_use_thai_words();
+	{
+		const char *th = "สวัสดีครับยินดีต้อนรับ";
+		uint32_t cp[64]; uint8_t brk[64]; int n = 0;
+		for (const char *t = th; *t;) cp[n++] = zl_ui_utf8_next(&t);
+		zl_ui_thai_seg_fn(cp, n, brk);
+		char got[80]; int g = 0;
+		for (int i = 0; i < n; i++) { if (brk[i]) got[g++] = '|'; got[g++] = 'x'; }
+		got[g] = 0;
+		/* สวัสดี (6) | ครับ (4) | ยินดี (5) | ต้อนรับ (7) */
+		CHECK(!strcmp(got, "xxxxxx|xxxx|xxxxx|xxxxxxx"), "Thai words %s", got);
+	}
+
 	/* with no fonts added, plain text takes the old fast path */
 	zl_ui_font_clear();
 	CHECK(zl_ui_layout_fn == NULL, "no shaper without added fonts");

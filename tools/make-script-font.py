@@ -198,7 +198,7 @@ def render(px):
     asc = face.size.ascender / 64.0
     desc = -face.size.descender / 64.0
     base = int(round(asc)); line_h = int(round(asc + desc))
-    bmp, gls = [], []
+    bmp, gls, rawb, rgls = [], [], [], []
     for g in glist:
         face.load_glyph(gid[g], freetype.FT_LOAD_RENDER | freetype.FT_LOAD_TARGET_LIGHT)
         sl = face.glyph
@@ -207,11 +207,16 @@ def render(px):
         pix = [(bm.buffer[y * bm.pitch + x] + 8) // 17 for y in range(h) for x in range(w)]
         ofs = len(bmp)
         bmp.extend(rle(pix))
+        rofs = len(rawb)
+        for y in range(h):
+            row = pix[y * w:(y + 1) * w] + ([0] if w % 2 else [])
+            rawb.extend(row[x] << 4 | row[x + 1] for x in range(0, len(row), 2))
         adv = int(round(hmtx[g][0] * px / upem))
         gx, gy = sl.bitmap_left, base - sl.bitmap_top
         assert 0 <= adv < 256 and w < 256 and h < 256 and -128 <= gx < 128 and -128 <= gy < 128, (g, adv, w, h, gx, gy)
-        gls.append((ofs, adv, w, h, gx, gy))
-    return line_h, base, bmp, gls
+        gls.append((ofs, adv, w, h, gx, gy)); rgls.append((rofs, adv, w, h, gx, gy))
+    if len(bmp) >= len(rawb): return line_h, base, rawb, rgls, False      # packing would not help
+    return line_h, base, bmp, gls, True
 
 # ---------------------------------------------------------------- tables, own format (see zl_ui_shape.c)
 D, SUB, LOOK = [], [], []
@@ -455,9 +460,10 @@ open(f"{out_dir}/script_{name}.c", "w").write("\n".join(o) + "\n")
 print(f"{name}: {len(entries)} code points, {len(glist)} glyphs, tables {len(D) * 2} B, {len(LOOK)} lookups, "
       f"{len(feat_list)} features", file=sys.stderr)
 for px in sizes:
-    line_h, base, bmp, gls = render(px)
+    line_h, base, bmp, gls, packed = render(px)
+    BPP = "4 | ZL_UI_FONT_RLE" if packed else "4"
     raw = sum(h * ((w + 1) // 2) for _, _, w, h, _, _ in gls)
-    o = head(f"zl_ui_font_{name}_{px}: {fam} {px} px, {len(gls)} glyphs, 4-bit alpha packed ({len(bmp)} B, {raw} B unpacked).")
+    o = head(f"zl_ui_font_{name}_{px}: {fam} {px} px, {len(gls)} glyphs, 4-bit alpha" + (f" packed ({len(bmp)} B, {raw} B unpacked)." if packed else f" ({raw} B)."))
     o.append(f"extern const uint32_t {P}_cp[];")
     if not simple: o.append(f"extern const uint16_t {P}_d[];\nextern const uint32_t {P}_sub[], {P}_look[];")
     o.append(f"static const zl_ui_glyph gl[{len(gls)}] = {{")
@@ -465,11 +471,11 @@ for px in sizes:
     o.append("};")
     o.append(f"static const uint8_t bmp[{max(1, len(bmp))}] = {{"); o += nums(bmp, 32); o.append("};")
     if simple:
-        o.append(f"const zl_ui_font zl_ui_font_{name}_{px} = {{ {line_h}, {base}, 4 | ZL_UI_FONT_RLE, {len(entries)}, {P}_cp, gl, bmp, NULL, NULL, {px} }};")
+        o.append(f"const zl_ui_font zl_ui_font_{name}_{px} = {{ {line_h}, {base}, {BPP}, {len(entries)}, {P}_cp, gl, bmp, NULL, NULL, {px} }};")
     else:
         o.append(f"static const zl_ui_otl otl = {{ {P}_d, {P}_sub, {P}_look, {off_cls}, {off_adv}, {off_feat}, {off_ms}, {off_canon},")
         o.append(f"\t{len(gls)}, {upem}, {len(LOOK)}, {len(feat_list)}, {len(ms)}, {len(canon)}, {ms_first}, {sid}, {px} }};")
-        o.append(f"const zl_ui_font zl_ui_font_{name}_{px} = {{ {line_h}, {base}, 4 | ZL_UI_FONT_RLE, {len(entries)}, {P}_cp, gl, bmp, NULL, &otl, {px} }};")
+        o.append(f"const zl_ui_font zl_ui_font_{name}_{px} = {{ {line_h}, {base}, {BPP}, {len(entries)}, {P}_cp, gl, bmp, NULL, &otl, {px} }};")
     open(f"{out_dir}/script_{name}_{px}.c", "w").write("\n".join(o) + "\n")
     print(f"zl_ui_font_{name}_{px}: line {line_h} base {base}, pictures {len(bmp)} B packed ({raw} B unpacked)", file=sys.stderr)
 if os.environ.get("ZL_GLYPH_NAMES"):

@@ -106,6 +106,10 @@ Made by `demos/languages.c` (480x800). Hindi conjuncts and matras, Bangla, Urdu 
 |---|
 | ![CJK](../screenshots/lang-06-cjk.png) |
 
+| Thai, lines broken between words |
+|---|
+| ![Thai](../screenshots/lang-07-thai.png) |
+
 ## Drawn by the GPU (OpenGL ES 2)
 
 The same pages drawn by the OpenGL ES 2 renderer instead of the CPU (Mesa llvmpipe on a PC). They match the CPU pictures above. More in [gpu.md](gpu.md).

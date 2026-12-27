@@ -89,6 +89,7 @@ enum { ZL_UI_SCRIPT_LATN, ZL_UI_SCRIPT_DEVA, ZL_UI_SCRIPT_BENG, ZL_UI_SCRIPT_GUR
 void zl_ui_glyph_alpha(const zl_ui_font *f, const zl_ui_glyph *g, uint8_t *out);  /* w*h bytes 0..255, for GPU code */
 int  zl_ui_font_add(const zl_ui_font *f);          /* 0 ok, -1 list full (ZL_UI_MAX_FONTS) */
 void zl_ui_font_clear(void);                       /* forget all added fonts */
+void zl_ui_use_thai_words(void);                  /* Thai lines break between words (word list, 135 KB) */
 void zl_ui_font_add_world(void);                   /* every script font below (big: about 2.5 MB flash) */
 
 /* Script fonts that come with zerolag-ui (src/fonts/script_*.c, made by tools/make-script-font.py;
@@ -100,7 +101,7 @@ extern const zl_ui_font zl_ui_font_nast_20;  /* Urdu in Nastaliq style (add it i
 extern const zl_ui_font zl_ui_font_latn_14, zl_ui_font_latn_16, zl_ui_font_latn_20;  /* Cyrillic, Greek, more Latin */
 extern const zl_ui_font zl_ui_font_guru_16, zl_ui_font_gujr_16, zl_ui_font_orya_16, zl_ui_font_taml_16,
                         zl_ui_font_telu_16, zl_ui_font_knda_16, zl_ui_font_mlym_16, zl_ui_font_hebr_16,
-                        zl_ui_font_thai_16, zl_ui_font_ethi_16;
+                        zl_ui_font_thai_16, zl_ui_font_thai_20, zl_ui_font_thai_28, zl_ui_font_ethi_16;
 /* Chinese (simplified), Japanese, Korean: tools/make-fonts.sh cjk makes zl_ui_font_hans_16,
  * zl_ui_font_jpan_16 and zl_ui_font_kore_16 (the common sets, 300 to 500 KB each); or make a
  * small one from your app's text with --text. The *_demo fonts hold only demos/languages.c's text. */
