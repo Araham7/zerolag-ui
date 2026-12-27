@@ -1,55 +1,54 @@
-/* zl_lite.c: zerolag-ui-lite (see zl_lite.h). Everything is drawn straight into one
- * 8-pixel-tall page buffer, a column byte at a time, which is how SSD1306 and SH1106
- * store pixels. No floats, no printf, no malloc. */
-#include "zl_lite.h"
-
-#include <string.h>
+/* zl_lite.c: zerolag-ui-lite core (see zl_lite.h): drawing into the one 8-pixel-tall page
+ * buffer, dirty pages, screens, focus and keys, ticks, and the SSD1306 / SH1106 driver.
+ * The widgets are in zll_w_*.c; each widget's code is only linked when you call its maker.
+ * No floats, no printf, no malloc. */
+#include "zll_int.h"
 
 extern const uint8_t zll_font5x7[104][5] ZLL_PROGMEM;
 
-static zll_display *D;
-static zll_screen *S;
-static zll_obj *focus;
+zll_display *zll__D;
+zll_screen *zll__S;
+zll_obj *zll__focus, *zll__edit, *zll__modal;
+uint8_t zll__pg, zll__cx0, zll__cx1, zll__ticks;
 static uint8_t pb[128];                 /* the one page buffer */
 static uint8_t dirty, dx0 = 255, dx1;   /* pages to redraw (bits) and their column range */
-static uint8_t pg, cx0, cx1;            /* page being drawn and its clip */
+static uint8_t inverted;
 static uint16_t sent;
-static uint32_t last_spin;
-static uint8_t spin;
-
-enum { SET, CLR, XOR };
+static uint32_t last_tick;
 
 /* ------------------------------------------------------------ drawing into the page */
 
-static void colbits(int16_t x, int16_t y, uint8_t b, uint8_t mode)
+void zll__colbits(int16_t x, int16_t y, uint8_t b, uint8_t mode)
 {
-	if (x < cx0 || x >= cx1) return;
-	int16_t o = y - (int16_t)(pg * 8);
+	if (x < zll__cx0 || x >= zll__cx1) return;
+	int16_t o = y - (int16_t)(zll__pg * 8);
 	if (o >= 8 || o <= -8) return;
 	uint8_t m = o >= 0 ? (uint8_t)(b << o) : (uint8_t)(b >> -o);
 	if (mode == SET) pb[x] |= m; else if (mode == CLR) pb[x] &= (uint8_t)~m; else pb[x] ^= m;
 }
 
-static void px(int16_t x, int16_t y, uint8_t mode) { colbits(x, y, 1, mode); }
+void zll__px(int16_t x, int16_t y, uint8_t mode) { zll__colbits(x, y, 1, mode); }
 
-static void rect(int16_t x, int16_t y, int16_t w, int16_t h, uint8_t mode)
+void zll__rect(int16_t x, int16_t y, int16_t w, int16_t h, uint8_t mode)
 {
-	int16_t top = (int16_t)(pg * 8), r0 = y > top ? y : top, r1 = y + h < top + 8 ? y + h : top + 8;
+	int16_t top = (int16_t)(zll__pg * 8), r0 = y > top ? y : top, r1 = y + h < top + 8 ? y + h : top + 8;
 	if (r0 >= r1) return;
 	uint8_t m = (uint8_t)(((1u << (r1 - r0)) - 1) << (r0 - top));
-	int16_t a = x > cx0 ? x : cx0, b = x + w < cx1 ? x + w : cx1;
+	int16_t a = x > zll__cx0 ? x : zll__cx0, b = x + w < zll__cx1 ? x + w : zll__cx1;
 	for (int16_t i = a; i < b; i++) { if (mode == SET) pb[i] |= m; else if (mode == CLR) pb[i] &= (uint8_t)~m; else pb[i] ^= m; }
 }
 
-static void box(int16_t x, int16_t y, int16_t w, int16_t h, uint8_t mode)   /* outline, round corners */
+void zll__box(int16_t x, int16_t y, int16_t w, int16_t h, uint8_t mode)
 {
 	rect(x + 1, y, w - 2, 1, mode); rect(x + 1, y + h - 1, w - 2, 1, mode);
 	rect(x, y + 1, 1, h - 2, mode); rect(x + w - 1, y + 1, 1, h - 2, mode);
 }
 
-static void line(int16_t x0, int16_t y0, int16_t x1, int16_t y1)
+void zll__line(int16_t x0, int16_t y0, int16_t x1, int16_t y1)
 {
 	int16_t dx = x1 > x0 ? x1 - x0 : x0 - x1, dy = y1 > y0 ? y0 - y1 : y1 - y0, sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx + dy;
+	if (y0 >= (zll__pg + 1) * 8 && y1 >= (zll__pg + 1) * 8) return;   /* whole line below this page */
+	if (y0 < zll__pg * 8 && y1 < zll__pg * 8) return;
 	for (;;) {
 		px(x0, y0, SET);
 		if (x0 == x1 && y0 == y1) return;
@@ -59,9 +58,25 @@ static void line(int16_t x0, int16_t y0, int16_t x1, int16_t y1)
 	}
 }
 
-static char tc(const char *s, bool pgm) { return pgm ? (char)zll_rd(s) : *s; }
+void zll__circle(int16_t cx, int16_t cy, int16_t r, uint8_t mode, bool fill)
+{
+	int16_t x = r, y = 0, e = 1 - r;
+	while (x >= y) {
+		if (fill) {
+			rect(cx - x, cy - y, 2 * x + 1, 1, mode); rect(cx - x, cy + y, 2 * x + 1, 1, mode);
+			rect(cx - y, cy - x, 2 * y + 1, 1, mode); rect(cx - y, cy + x, 2 * y + 1, 1, mode);
+		} else {
+			px(cx + x, cy + y, mode); px(cx - x, cy + y, mode); px(cx + x, cy - y, mode); px(cx - x, cy - y, mode);
+			px(cx + y, cy + x, mode); px(cx - y, cy + x, mode); px(cx + y, cy - x, mode); px(cx - y, cy - x, mode);
+		}
+		y++;
+		if (e < 0) e += 2 * y + 1; else { x--; e += 2 * (y - x) + 1; }
+	}
+}
 
-static uint8_t text_w(const char *s, bool pgm, char stop)
+char zll__tc(const char *s, bool pgm) { return pgm ? (char)zll_rd(s) : *s; }
+
+uint8_t zll__text_w(const char *s, bool pgm, char stop)
 {
 	uint8_t n = 0;
 	if (!s) return 0;
@@ -70,17 +85,23 @@ static uint8_t text_w(const char *s, bool pgm, char stop)
 }
 
 /* Text (5x7 + 1 space); stops at '\0' or at `stop`. scale 1..4. Returns the width. */
-static int16_t text(int16_t x, int16_t y, const char *s, bool pgm, char stop, uint8_t mode, uint8_t scale)
+int16_t zll__text(int16_t x, int16_t y, const char *s, bool pgm, char stop, uint8_t mode, uint8_t scale)
 {
 	int16_t x0 = x;
 	if (!s) return 0;
+	if (y >= (zll__pg + 1) * 8 || y + 7 * scale <= zll__pg * 8) {   /* not on this page: only measure */
+		uint8_t n = 0;
+		for (char c; (c = tc(s, pgm)) && c != stop; s++) n++;
+		return n ? (int16_t)(n * 6 * scale - scale) : 0;
+	}
 	for (char c; (c = tc(s, pgm)) && c != stop; s++) {
 		uint8_t g = (uint8_t)c;
 		g = (g < 32 || g > 135) ? '?' - 32 : g - 32;
-		if (x >= cx1) break;
+		if (x >= zll__cx1) { x += 6 * scale; continue; }
+		if (x + 6 * scale <= zll__cx0) { x += 6 * scale; continue; }
 		for (uint8_t k = 0; k < 5; k++, x += scale) {
 			uint8_t col = zll_rd(&zll_font5x7[g][k]);
-			if (scale == 1) colbits(x, y, col, mode);
+			if (scale == 1) zll__colbits(x, y, col, mode);
 			else for (uint8_t r = 0; r < 7; r++) if (col & (1 << r)) rect(x, y + r * scale, scale, scale, mode);
 		}
 		x += scale;
@@ -89,7 +110,7 @@ static int16_t text(int16_t x, int16_t y, const char *s, bool pgm, char stop, ui
 }
 
 /* number to text: val with `dec` digits after the point */
-static char *fmt(char *b, int16_t v, uint8_t dec)
+char *zll__fmt(char *b, int16_t v, uint8_t dec)
 {
 	char t[8]; uint8_t n = 0; bool neg = v < 0;
 	uint16_t u = neg ? (uint16_t)-v : (uint16_t)v;
@@ -101,201 +122,80 @@ static char *fmt(char *b, int16_t v, uint8_t dec)
 	return b;
 }
 
-/* half circle points every 15 degrees: cos, sin * 64 (from left to right over the top) */
-static const int8_t arc_tab[13][2] ZLL_PROGMEM = {
-	{ -64, 0 }, { -62, -17 }, { -55, -32 }, { -45, -45 }, { -32, -55 }, { -17, -62 }, { 0, -64 },
-	{ 17, -62 }, { 32, -55 }, { 45, -45 }, { 55, -32 }, { 62, -17 }, { 64, 0 } };
-
-static int16_t span(const zll_obj *o) { int16_t s = o->max - o->min; return s ? s : 1; }
-
-/* ------------------------------------------------------------ widgets */
-
-static void draw(zll_obj *o)
+/* sin of k * 15 degrees, * 64 */
+static const int8_t q15[7] ZLL_PROGMEM = { 0, 17, 32, 45, 55, 62, 64 };
+static int16_t s15(int16_t k)
 {
-	bool pgm = o->flags & ZLL_PGM, f = o->flags & ZLL_FOCUSED, on = o->flags & ZLL_CHECKED;
-	int16_t x = o->x, y = o->y, w = o->w, h = o->h;
-	char nb[10];
-	switch (o->type) {
-	case ZLL_LABEL: {
-		int16_t tw = text_w(o->text, pgm, 0);
-		int16_t tx = (o->flags & ZLL_CENTER) ? x + (w - tw) / 2 : (o->flags & ZLL_RIGHT) ? x + w - tw : x;
-		if (o->flags & ZLL_INVERT) { rect(x, y, w, h, SET); text(tx, y + (h - 7) / 2, o->text, pgm, 0, CLR, 1); }
-		else text(tx, y + (h - 7) / 2, o->text, pgm, 0, SET, 1);
-		break;
-	}
-	case ZLL_BUTTON: {
-		int16_t tw = text_w(o->text, pgm, 0);
-		if (f) { rect(x + 1, y, w - 2, h, SET); rect(x, y + 1, 1, h - 2, SET); rect(x + w - 1, y + 1, 1, h - 2, SET); }
-		else box(x, y, w, h, SET);
-		text(x + (w - tw) / 2, y + (h - 7) / 2, o->text, pgm, 0, f ? CLR : SET, 1);
-		break;
-	}
-	case ZLL_CHECK: case ZLL_RADIO: case ZLL_TOGGLE: {
-		int16_t ty = y + (h - 7) / 2;
-		if (o->type == ZLL_TOGGLE) {
-			text(x + 1, ty, o->text, pgm, 0, SET, 1);
-			int16_t sx = x + w - 15;
-			box(sx, ty, 15, 7, SET);
-			rect(on ? sx + 8 : sx + 2, ty + 2, 5, 3, SET);
-			if (on) rect(sx + 2, ty + 3, 5, 1, SET);
-		} else {
-			if (o->type == ZLL_CHECK) { box(x + 1, ty, 7, 7, SET); if (on) rect(x + 3, ty + 2, 3, 3, SET); }
-			else { rect(x + 3, ty, 3, 1, SET); rect(x + 3, ty + 6, 3, 1, SET); rect(x + 1, ty + 2, 1, 3, SET); rect(x + 7, ty + 2, 1, 3, SET);
-				px(x + 2, ty + 1, SET); px(x + 6, ty + 1, SET); px(x + 2, ty + 5, SET); px(x + 6, ty + 5, SET); if (on) rect(x + 3, ty + 2, 3, 3, SET); }
-			text(x + 11, ty, o->text, pgm, 0, SET, 1);
-		}
-		if (f) rect(x, y, w, h, XOR);
-		break;
-	}
-	case ZLL_BAR: {
-		box(x, y, w, h, SET);
-		rect(x + 2, y + 2, (int16_t)((int32_t)(w - 4) * (o->val - o->min) / span(o)), h - 4, SET);
-		break;
-	}
-	case ZLL_SLIDER: {
-		int16_t k = x + 2 + (int16_t)((int32_t)(w - 7) * (o->val - o->min) / span(o));
-		rect(x + 1, y + 3, k - x - 1, 2, SET);        /* filled part */
-		for (int16_t i = k + 4; i < x + w - 1; i += 2) px(i, y + 3, SET);
-		if (f) rect(k, y, 4, 8, SET); else { box(k, y, 4, 8, SET); }
-		break;
-	}
-	case ZLL_NUMBER: {
-		text(x, y, o->text, pgm, 0, SET, 1);
-		fmt(nb, o->val, (uint8_t)o->min);
-		uint8_t uw = o->data ? text_w((const char *)o->data, false, 0) + 2 : 0;
-		int16_t vw = text_w(nb, false, 0);
-		text(x + w - vw - uw, y, nb, false, 0, SET, 1);
-		if (o->data) text(x + w - uw + 2, y, (const char *)o->data, false, 0, SET, 1);
-		if (f) rect(x, y - 1, w, 9, XOR);
-		break;
-	}
-	case ZLL_BIGNUM:
-		text(x, y, fmt(nb, o->val, (uint8_t)o->min), false, 0, SET, (uint8_t)o->max);
-		break;
-	case ZLL_LIST: {
-		uint8_t rows = (uint8_t)(h / 10), n = (uint8_t)o->max;
-		const char *s = o->text;
-		bool bar = n > rows;
-		for (uint8_t i = 0; i < n && s; i++) {
-			if (i >= o->min && i < o->min + rows) {
-				int16_t ry = y + (i - o->min) * 10;
-				bool sel = i == o->val;
-				if (sel && f) rect(x, ry, w - (bar ? 3 : 0), 10, SET);
-				else if (sel) box(x, ry, w - (bar ? 3 : 0), 10, SET);
-				text(x + 3, ry + 2, s, pgm, '\n', sel && f ? CLR : SET, 1);
-			}
-			while (tc(s, pgm) && tc(s, pgm) != '\n') s++;
-			if (tc(s, pgm) == '\n') s++; else s = NULL;
-		}
-		if (bar) {                                     /* scroll bar */
-			int16_t bh = h * rows / n, by = y + (h - bh) * o->min / (n - rows);
-			for (int16_t i = y; i < y + h; i += 2) px(x + w - 1, i, SET);
-			rect(x + w - 2, by, 2, bh, SET);
-		}
-		break;
-	}
-	case ZLL_ICON: {
-		const uint8_t *b = (const uint8_t *)o->data;
-		for (uint8_t p = 0; p < (h + 7) / 8; p++)
-			for (uint8_t i = 0; i < w; i++) colbits(x + i, y + p * 8, zll_rd(b + p * w + i), XOR);
-		break;
-	}
-	case ZLL_GAUGE: {
-		int16_t r = w / 2, cx = x + r, cy = y + r;
-		for (uint8_t i = 0; i < 12; i++) {
-			int16_t ax = (int8_t)zll_rd(&arc_tab[i][0]), ay = (int8_t)zll_rd(&arc_tab[i][1]);
-			int16_t bx = (int8_t)zll_rd(&arc_tab[i + 1][0]), by = (int8_t)zll_rd(&arc_tab[i + 1][1]);
-			line(cx + ax * r / 64, cy + ay * r / 64, cx + bx * r / 64, cy + by * r / 64);
-			int16_t r2 = r - (i % 3 ? 2 : 4);              /* ticks */
-			line(cx + ax * r / 64, cy + ay * r / 64, cx + ax * r2 / 64, cy + ay * r2 / 64);
-		}
-		/* needle: angle by value, step 15 degrees, then blend between two table points */
-		int32_t t = (int32_t)(o->val - o->min) * 12 * 16 / span(o);
-		if (t < 0) t = 0;
-		if (t > 12 * 16) t = 12 * 16;
-		uint8_t i = (uint8_t)(t / 16), fr = (uint8_t)(t % 16);
-		if (i >= 12) { i = 11; fr = 16; }
-		int16_t nx = ((int8_t)zll_rd(&arc_tab[i][0]) * (16 - fr) + (int8_t)zll_rd(&arc_tab[i + 1][0]) * fr) / 16;
-		int16_t ny = ((int8_t)zll_rd(&arc_tab[i][1]) * (16 - fr) + (int8_t)zll_rd(&arc_tab[i + 1][1]) * fr) / 16;
-		line(cx, cy, cx + nx * (r - 5) / 64, cy + ny * (r - 5) / 64);
-		rect(cx - 1, cy - 1, 3, 3, SET);
-		fmt(nb, o->val, 0);
-		text(cx - text_w(nb, false, 0) / 2, cy + 3, nb, false, 0, SET, 1);
-		break;
-	}
-	case ZLL_SPARK: {
-		const uint8_t *v = (const uint8_t *)o->data;
-		for (int16_t i = 1; i < w; i++) line(x + i - 1, y + h - 1 - v[i - 1], x + i, y + h - 1 - v[i]);
-		break;
-	}
-	case ZLL_FRAME:
-		box(x, y + 3, w, h - 3, SET);
-		if (o->text) { int16_t tw = text_w(o->text, pgm, 0); rect(x + 4, y, tw + 4, 8, CLR); text(x + 6, y, o->text, pgm, 0, SET, 1); }
-		break;
-	case ZLL_SEPARATOR:
-		for (int16_t i = x; i < x + w; i += 2) px(i, y, SET);
-		break;
-	case ZLL_BATTERY: {
-		box(x, y, 14, 7, XOR);
-		rect(x + 14, y + 2, 2, 3, XOR);
-		rect(x + 2, y + 2, (int16_t)(10 * (o->val < 0 ? 0 : o->val > 100 ? 100 : o->val) / 100), 3, XOR);
-		break;
-	}
-	case ZLL_SIGNAL:
-		for (int16_t i = 0; i < 4; i++) {
-			if (i < o->val) rect(x + i * 3, y + 6 - i * 2, 2, 2 + i * 2, XOR);
-			else px(x + i * 3, y + 7, XOR);
-		}
-		break;
-	case ZLL_SPINNER: {
-		static const int8_t dots[8][2] ZLL_PROGMEM = { { 3, 0 }, { 5, 1 }, { 6, 3 }, { 5, 5 }, { 3, 6 }, { 1, 5 }, { 0, 3 }, { 1, 1 } };
-		for (uint8_t i = 0; i < 8; i++) {
-			int16_t dxp = x + (int8_t)zll_rd(&dots[i][0]), dyp = y + (int8_t)zll_rd(&dots[i][1]);
-			uint8_t age = (uint8_t)((spin - i) & 7);
-			if (age < 3) rect(dxp, dyp, age == 0 ? 2 : 1, age == 0 ? 2 : 1, SET);
-			else if (age < 5) px(dxp, dyp, SET);
-		}
-		break;
-	}
-	case ZLL_PROGRESS_TEXT: {
-		int16_t pct = o->val < 0 ? 0 : o->val > 100 ? 100 : o->val, bw = w - 26;
-		box(x, y, bw, 8, SET);
-		rect(x + 2, y + 2, (int16_t)((int32_t)(bw - 4) * pct / 100), 4, SET);
-		char *e = fmt(nb, pct, 0); e += strlen(e); e[0] = '%'; e[1] = 0;
-		text(x + w - text_w(nb, false, 0), y, nb, false, 0, SET, 1);
-		break;
-	}
-	}
+	k %= 24; if (k < 0) k += 24;
+	uint8_t i = (uint8_t)(k % 12);
+	int16_t v = (int8_t)zll_rd(&q15[i <= 6 ? i : 12 - i]);
+	return k < 12 ? v : -v;
 }
+void zll__polar(int16_t a, int16_t r, int16_t *dx, int16_t *dy)
+{
+	a %= 384; if (a < 0) a += 384;
+	int16_t k = a / 16, f = a % 16;
+	int16_t s = (s15(k) * (16 - f) + s15(k + 1) * f) / 16, c = (s15(k + 6) * (16 - f) + s15(k + 7) * f) / 16;
+	*dx = (int16_t)((int32_t)s * r / 64);
+	*dy = (int16_t)(-(int32_t)c * r / 64);
+}
+
+const char *zll__item(const char *s, bool pgm, uint8_t i)
+{
+	while (s && i) { char c = tc(s, pgm); if (!c) return NULL; if (c == '\n') i--; s++; }
+	return s;
+}
+uint8_t zll__count(const char *s, bool pgm, char sep)
+{
+	uint8_t n = 1;
+	if (!s) return 0;
+	for (char c; (c = tc(s, pgm)); s++) if (c == sep) n++;
+	return n;
+}
+
+void zll__clip(int16_t x0, int16_t x1, uint8_t *s0, uint8_t *s1)
+{
+	*s0 = zll__cx0; *s1 = zll__cx1;
+	if (x0 > zll__cx0) zll__cx0 = (uint8_t)(x0 < 0 ? 0 : x0);
+	if (x1 < zll__cx1) zll__cx1 = (uint8_t)(x1 < 0 ? 0 : x1);
+	if (zll__cx1 < zll__cx0) zll__cx1 = zll__cx0;
+}
+
+int16_t zll__span(const zll_obj *o) { int16_t s = o->max - o->min; return s ? s : 1; }
 
 /* ------------------------------------------------------------ dirty pages and render */
 
 void zll_invalidate(zll_obj *o)
 {
-	if (!D) return;
+	if (!zll__D) return;
 	int16_t m = (o->flags & ZLL_FOCUSABLE) ? 1 : 0;           /* focus marks may reach 1 px out */
 	int16_t y0 = o->y - m, y1 = o->y + o->h - 1 + m;
 	if (y0 < 0) y0 = 0;
-	if (y1 >= D->h) y1 = D->h - 1;
+	if (y1 >= zll__D->h) y1 = zll__D->h - 1;
 	for (int16_t p = y0 / 8; p <= y1 / 8; p++) dirty |= (uint8_t)(1 << p);
 	int16_t a = o->x > 0 ? o->x - 1 : 0, b = o->x + o->w + 1;
-	if (b > D->w) b = D->w;
+	if (b > zll__D->w) b = zll__D->w;
 	if (a < dx0) dx0 = (uint8_t)a;
 	if (b > dx1) dx1 = (uint8_t)b;
 }
 
-static void all_dirty(void) { dirty = 0xFF; dx0 = 0; dx1 = D->w; }
+static void all_dirty(void) { dirty = 0xFF; dx0 = 0; dx1 = zll__D->w; }
 
 void zll_render(void)
 {
-	if (!D || !dirty || dx1 <= dx0) { dirty = 0; return; }
-	cx0 = dx0; cx1 = dx1;
-	for (pg = 0; pg < D->h / 8; pg++) {
-		if (!(dirty & (1 << pg))) continue;
-		memset(pb + cx0, 0, (size_t)(cx1 - cx0));
-		for (zll_obj *o = S ? S->first : NULL; o; o = o->next)
-			if (!(o->flags & ZLL_HIDDEN) && o->y < (pg + 1) * 8 && o->y + o->h > pg * 8 && o->x < cx1 && o->x + o->w + 1 > cx0) draw(o);
-		D->send(D, pg, cx0, cx1, pb + cx0);
+	if (!zll__D || !dirty || dx1 <= dx0) { dirty = 0; return; }
+	uint8_t c0 = dx0, c1 = dx1;
+	for (zll__pg = 0; zll__pg < zll__D->h / 8; zll__pg++) {
+		if (!(dirty & (1 << zll__pg))) continue;
+		zll__cx0 = c0; zll__cx1 = c1;
+		memset(pb + c0, 0, (size_t)(c1 - c0));
+		for (zll_obj *o = zll__S ? zll__S->first : NULL; o; o = o->next)
+			if (!(o->flags & ZLL_HIDDEN) && o->y < (zll__pg + 1) * 8 && o->y + o->h > zll__pg * 8 && o->x < c1 && o->x + o->w + 1 > c0) {
+				o->fn(o, ZLL_OP_DRAW, 0);
+				zll__cx0 = c0; zll__cx1 = c1;         /* a widget may have narrowed the clip */
+			}
+		if (inverted) for (uint8_t i = c0; i < c1; i++) pb[i] = (uint8_t)~pb[i];
+		zll__D->send(zll__D, zll__pg, c0, c1, pb + c0);
 		sent++;
 	}
 	dirty = 0; dx0 = 255; dx1 = 0;
@@ -303,33 +203,57 @@ void zll_render(void)
 
 uint16_t zll_pages_sent(void) { return sent; }
 
-void zll_init(zll_display *d) { D = d; S = NULL; focus = NULL; sent = 0; dirty = 0; dx0 = 255; dx1 = 0; }
+void zll_init(zll_display *d)
+{
+	zll__D = d; zll__S = NULL; zll__focus = zll__edit = zll__modal = NULL;
+	sent = 0; dirty = 0; dx0 = 255; dx1 = 0; inverted = 0; last_tick = 0;
+}
+
+void zll_set_inverted(bool on) { inverted = on; if (zll__D) { all_dirty(); zll_render(); } }
 
 void zll_add(zll_screen *s, zll_obj *o)
 {
 	o->next = NULL;
 	zll_obj **pp = &s->first;
-	while (*pp) pp = &(*pp)->next;
+	while (*pp) { if (*pp == o) return; pp = &(*pp)->next; }
 	*pp = o;
-	if (s == S) zll_invalidate(o);
+	if (s == zll__S) zll_invalidate(o);
+}
+
+void zll_remove(zll_screen *s, zll_obj *o)
+{
+	for (zll_obj **pp = &s->first; *pp; pp = &(*pp)->next)
+		if (*pp == o) {
+			*pp = o->next; o->next = NULL;
+			if (s == zll__S) {
+				zll_invalidate(o);
+				if (zll__focus == o) zll__focus = NULL;
+				if (zll__edit == o) zll__edit = NULL;
+				if (zll__modal == o) zll__modal = NULL;
+			}
+			return;
+		}
 }
 
 void zll_show(zll_screen *s)
 {
-	if (focus) focus->flags &= (uint8_t)~ZLL_FOCUSED;
-	focus = NULL;
-	S = s;
+	if (zll__focus) zll__focus->flags &= (uint8_t)~ZLL_FOCUSED;
+	zll__focus = zll__edit = zll__modal = NULL;
+	zll__S = s;
 	for (zll_obj *o = s->first; o; o = o->next)
 		if ((o->flags & (ZLL_FOCUSABLE | ZLL_HIDDEN)) == ZLL_FOCUSABLE) { zll_focus(o); break; }
 	all_dirty();
 	zll_render();
 }
 
+zll_screen *zll_current(void) { return zll__S; }
+
 /* ------------------------------------------------------------ setters */
 
 void zll_set_value(zll_obj *o, int16_t v)
 {
-	if (o->type != ZLL_NUMBER && o->type != ZLL_BIGNUM && o->type != ZLL_BATTERY && o->type != ZLL_SIGNAL && o->type != ZLL_PROGRESS_TEXT) {
+	uint8_t t = o->type;
+	if (t == ZLL_BAR || t == ZLL_SLIDER || t == ZLL_GAUGE || t == ZLL_SPINBOX || t == ZLL_KNOB || t == ZLL_THERMO) {
 		if (v < o->min) v = o->min;
 		if (v > o->max) v = o->max;
 	}
@@ -340,123 +264,76 @@ void zll_set_value(zll_obj *o, int16_t v)
 void zll_set_text(zll_obj *o, const char *t, uint8_t pgm) { o->text = t; o->flags = (uint8_t)((o->flags & ~ZLL_PGM) | (pgm ? ZLL_PGM : 0)); zll_invalidate(o); }
 void zll_set_checked(zll_obj *o, bool on) { o->flags = (uint8_t)(on ? o->flags | ZLL_CHECKED : o->flags & ~ZLL_CHECKED); zll_invalidate(o); }
 void zll_set_hidden(zll_obj *o, bool h) { zll_invalidate(o); o->flags = (uint8_t)(h ? o->flags | ZLL_HIDDEN : o->flags & ~ZLL_HIDDEN); }
-void zll_spark_push(zll_obj *o, uint8_t v)
-{
-	uint8_t *d = (uint8_t *)(uintptr_t)o->data;
-	memmove(d, d + 1, o->w - 1u);
-	d[o->w - 1] = v >= o->h ? (uint8_t)(o->h - 1) : v;
-	zll_invalidate(o);
-}
 void zll_focus(zll_obj *o)
 {
-	if (focus) { focus->flags &= (uint8_t)~ZLL_FOCUSED; zll_invalidate(focus); }
-	focus = o;
+	if (zll__edit && zll__edit != o) { zll_invalidate(zll__edit); zll__edit = NULL; }
+	if (zll__focus) { zll__focus->flags &= (uint8_t)~ZLL_FOCUSED; zll_invalidate(zll__focus); }
+	zll__focus = o;
 	if (o) { o->flags |= ZLL_FOCUSED; zll_invalidate(o); }
 }
+zll_obj *zll_focused(void) { return zll__focus; }
+bool zll_editing(const zll_obj *o) { return o && zll__edit == o; }
 
-/* ------------------------------------------------------------ makers */
-
-static void init(zll_obj *o, uint8_t type, uint8_t x, uint8_t y, uint8_t w, uint8_t h, const char *t, uint8_t flags)
+void zll__init(zll_obj *o, uint8_t type, uint8_t x, uint8_t y, uint8_t w, uint8_t h, const char *t, uint8_t flags,
+               uint8_t (*fn)(zll_obj *, uint8_t, uint8_t))
 {
 	memset(o, 0, sizeof *o);
-	o->type = type; o->x = x; o->y = y; o->w = w; o->h = h; o->text = t; o->flags = flags;
+	o->type = type; o->x = x; o->y = y; o->w = w; o->h = h; o->text = t; o->flags = flags; o->fn = fn;
 }
-void zll_label(zll_obj *o, uint8_t x, uint8_t y, const char *t, uint8_t fl) { init(o, ZLL_LABEL, x, y, text_w(t, fl & ZLL_PGM, 0), 8, t, fl); if (fl & (ZLL_INVERT | ZLL_CENTER | ZLL_RIGHT)) { o->w = (uint8_t)(128 - x); o->h = 9; } }
-void zll_button(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, const char *t, uint8_t fl, zll_cb cb)
-{ init(o, ZLL_BUTTON, x, y, w ? w : (uint8_t)(text_w(t, fl & ZLL_PGM, 0) + 8), 11, t, fl | ZLL_FOCUSABLE); o->cb = cb; }
-static void toggle_like(zll_obj *o, uint8_t type, uint8_t x, uint8_t y, const char *t, uint8_t fl, bool on, zll_cb cb)
-{
-	uint8_t tw = text_w(t, fl & ZLL_PGM, 0);
-	init(o, type, x, y, type == ZLL_TOGGLE ? (uint8_t)(128 - x) : (uint8_t)(tw + 12), 9, t, fl | ZLL_FOCUSABLE | (on ? ZLL_CHECKED : 0));
-	o->cb = cb;
-}
-void zll_check(zll_obj *o, uint8_t x, uint8_t y, const char *t, uint8_t fl, bool on, zll_cb cb) { toggle_like(o, ZLL_CHECK, x, y, t, fl, on, cb); }
-void zll_toggle(zll_obj *o, uint8_t x, uint8_t y, const char *t, uint8_t fl, bool on, zll_cb cb) { toggle_like(o, ZLL_TOGGLE, x, y, t, fl, on, cb); }
-void zll_radio(zll_obj *o, uint8_t x, uint8_t y, const char *t, uint8_t fl, bool on, zll_cb cb) { toggle_like(o, ZLL_RADIO, x, y, t, fl, on, cb); }
-void zll_bar(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, uint8_t h, int16_t mn, int16_t mx, int16_t v) { init(o, ZLL_BAR, x, y, w, h ? h : 7, NULL, 0); o->min = mn; o->max = mx; o->val = v; }
-void zll_slider(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, int16_t mn, int16_t mx, int16_t v, zll_cb cb)
-{ init(o, ZLL_SLIDER, x, y, w, 8, NULL, ZLL_FOCUSABLE); o->min = mn; o->max = mx; o->val = v; o->cb = cb; }
-void zll_number(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, const char *t, uint8_t fl, int16_t v, uint8_t dec, const char *unit)
-{ init(o, ZLL_NUMBER, x, y, w ? w : (uint8_t)(128 - x), 8, t, fl); o->val = v; o->min = dec; o->data = unit; }
-void zll_bignum(zll_obj *o, uint8_t x, uint8_t y, uint8_t sc, int16_t v, uint8_t dec)
-{ init(o, ZLL_BIGNUM, x, y, (uint8_t)(128 - x), (uint8_t)(7 * sc), NULL, 0); o->val = v; o->min = dec; o->max = sc ? sc : 2; }
-void zll_list(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, uint8_t h, const char *items, uint8_t fl, zll_cb cb)
-{
-	init(o, ZLL_LIST, x, y, w, h, items, fl | ZLL_FOCUSABLE);
-	int16_t n = 1;
-	for (const char *s = items; tc(s, fl & ZLL_PGM); s++) if (tc(s, fl & ZLL_PGM) == '\n') n++;
-	o->max = n; o->cb = cb;
-}
-void zll_icon(zll_obj *o, uint8_t x, uint8_t y, const uint8_t *bmp, uint8_t w, uint8_t h) { init(o, ZLL_ICON, x, y, w, h, NULL, 0); o->data = bmp; }
-void zll_gauge(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, int16_t mn, int16_t mx, int16_t v) { init(o, ZLL_GAUGE, x, y, w, (uint8_t)(w / 2 + 12), NULL, 0); o->min = mn; o->max = mx; o->val = v; }
-void zll_spark(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t *v) { init(o, ZLL_SPARK, x, y, w, h, NULL, 0); o->data = v; }
-void zll_frame(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, uint8_t h, const char *t, uint8_t fl) { init(o, ZLL_FRAME, x, y, w, h, t, fl); }
-void zll_separator(zll_obj *o, uint8_t y) { init(o, ZLL_SEPARATOR, 0, y, 128, 1, NULL, 0); }
-void zll_battery(zll_obj *o, uint8_t x, uint8_t y, int16_t pct) { init(o, ZLL_BATTERY, x, y, 16, 7, NULL, 0); o->val = pct; }
-void zll_signal(zll_obj *o, uint8_t x, uint8_t y, int16_t bars) { init(o, ZLL_SIGNAL, x, y, 11, 8, NULL, 0); o->val = bars; }
-void zll_spinner(zll_obj *o, uint8_t x, uint8_t y) { init(o, ZLL_SPINNER, x, y, 7, 7, NULL, 0); }
-void zll_progress_text(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, int16_t pct) { init(o, ZLL_PROGRESS_TEXT, x, y, w, 8, NULL, 0); o->val = pct; }
 
-/* ------------------------------------------------------------ input */
+void zll__changed(zll_obj *o) { zll_invalidate(o); if (o->cb) o->cb(o, ZLL_EV_CHANGE); }
+
+uint8_t zll__edit_key(zll_obj *o, uint8_t k)
+{
+	if (zll__edit != o) {
+		if (k == ZLL_KEY_OK) { zll__edit = o; zll_invalidate(o); return 1; }
+		return 0;
+	}
+	if (k == ZLL_KEY_OK || k == ZLL_KEY_BACK) { zll__edit = NULL; zll_invalidate(o); return k == ZLL_KEY_OK ? 3 : 4; }
+	return 2;
+}
+
+/* ------------------------------------------------------------ input and time */
 
 static zll_obj *next_focus(zll_obj *from, bool back)
 {
-	zll_obj *list[24]; uint8_t n = 0, cur = 0;
-	for (zll_obj *o = S ? S->first : NULL; o && n < 24; o = o->next)
-		if ((o->flags & (ZLL_FOCUSABLE | ZLL_HIDDEN)) == ZLL_FOCUSABLE) { if (o == from) cur = n; list[n++] = o; }
-	if (!n) return NULL;
-	if (!from) return list[0];
-	return list[back ? (cur + n - 1) % n : (cur + 1) % n];
+	zll_obj *first = NULL, *prev = NULL, *last = NULL, *after = NULL;
+	bool seen = false;
+	for (zll_obj *o = zll__S ? zll__S->first : NULL; o; o = o->next) {
+		if ((o->flags & (ZLL_FOCUSABLE | ZLL_HIDDEN)) != ZLL_FOCUSABLE) continue;
+		if (!first) first = o;
+		if (o == from) { seen = true; prev = last; }
+		else if (seen && !after) after = o;
+		last = o;
+	}
+	if (!from || !seen) return first;
+	if (back) return prev ? prev : last;
+	return after ? after : first;
 }
 
 void zll_key(uint8_t k)
 {
-	zll_obj *f = focus;
+	zll_obj *f = zll__modal ? zll__modal : zll__focus;
 	if (!f) { zll_focus(next_focus(NULL, false)); zll_render(); return; }
-	if (f->type == ZLL_LIST && (k == ZLL_KEY_UP || k == ZLL_KEY_DOWN)) {
-		int16_t v = f->val + (k == ZLL_KEY_DOWN ? 1 : -1);
-		if (v >= 0 && v < f->max) {
-			f->val = v;
-			uint8_t rows = (uint8_t)(f->h / 10);
-			if (v < f->min) f->min = v;
-			if (v >= f->min + rows) f->min = (int16_t)(v - rows + 1);
-			zll_invalidate(f);
-			if (f->cb) f->cb(f, ZLL_EV_CHANGE);
-			zll_render();
-			return;
-		}
-	}
-	if (f->type == ZLL_SLIDER && (k == ZLL_KEY_LEFT || k == ZLL_KEY_RIGHT)) {
-		int16_t st = span(f) / 20 ? span(f) / 20 : 1, v = f->val + (k == ZLL_KEY_RIGHT ? st : -st);
-		if (v < f->min) v = f->min;
-		if (v > f->max) v = f->max;
-		if (v != f->val) { f->val = v; zll_invalidate(f); if (f->cb) f->cb(f, ZLL_EV_CHANGE); }
-	} else if (k == ZLL_KEY_UP || k == ZLL_KEY_DOWN || k == ZLL_KEY_LEFT || k == ZLL_KEY_RIGHT) {
-		zll_focus(next_focus(f, k == ZLL_KEY_UP || k == ZLL_KEY_LEFT));
-	} else if (k == ZLL_KEY_OK) {
-		if (f->type == ZLL_CHECK || f->type == ZLL_TOGGLE) {
-			f->flags ^= ZLL_CHECKED; zll_invalidate(f);
-			if (f->cb) f->cb(f, ZLL_EV_CHANGE);
-		} else if (f->type == ZLL_RADIO) {
-			for (zll_obj *o = S->first; o; o = o->next)
-				if (o->type == ZLL_RADIO && (o->flags & ZLL_CHECKED)) { o->flags &= (uint8_t)~ZLL_CHECKED; zll_invalidate(o); }
-			f->flags |= ZLL_CHECKED; zll_invalidate(f);
-			if (f->cb) f->cb(f, ZLL_EV_CHANGE);
-		} else if (f->cb) f->cb(f, ZLL_EV_CLICK);
-	} else if (k == ZLL_KEY_BACK && f->cb) {
-		f->cb(f, 0);                                   /* ev 0 = back */
+	if (f->fn(f, ZLL_OP_KEY, k)) { zll_render(); return; }
+	if (!zll__modal) {
+		if (k == ZLL_KEY_UP || k == ZLL_KEY_DOWN || k == ZLL_KEY_LEFT || k == ZLL_KEY_RIGHT)
+			zll_focus(next_focus(f, k == ZLL_KEY_UP || k == ZLL_KEY_LEFT));
+		else if (k == ZLL_KEY_OK && f->cb) f->cb(f, ZLL_EV_CLICK);
+		else if (k == ZLL_KEY_BACK && f->cb) f->cb(f, ZLL_EV_BACK);
 	}
 	zll_render();
 }
 
 void zll_tick(uint32_t now)
 {
-	if (now - last_spin >= 100) {
-		last_spin = now;
-		bool any = false;
-		for (zll_obj *o = S ? S->first : NULL; o; o = o->next)
-			if (o->type == ZLL_SPINNER && !(o->flags & ZLL_HIDDEN)) { zll_invalidate(o); any = true; }
-		if (any) spin++;
+	if (now - last_tick >= 100) {
+		last_tick = now;
+		zll__ticks++;
+		for (zll_obj *o = zll__S ? zll__S->first : NULL, *n; o; o = n) {
+			n = o->next;                                   /* a toast may take itself away */
+			if (!(o->flags & ZLL_HIDDEN)) o->fn(o, ZLL_OP_TICK, zll__ticks);
+		}
 	}
 	zll_render();
 }
@@ -481,7 +358,7 @@ static const uint8_t oled_init[] ZLL_PROGMEM = {
 
 static void oled_cmds(zll_oled *o, const uint8_t *c, uint8_t n) { o->write(o->user, 0x00, c, n); }
 
-static void oled_send(zll_display *d, uint8_t page, uint8_t x0, uint8_t x1, const uint8_t *px)
+static void oled_send(zll_display *d, uint8_t page, uint8_t x0, uint8_t x1, const uint8_t *p)
 {
 	zll_oled *o = (zll_oled *)d->user;
 	if (o->sh1106) {
@@ -494,7 +371,7 @@ static void oled_send(zll_display *d, uint8_t page, uint8_t x0, uint8_t x1, cons
 	uint8_t ch = o->chunk ? o->chunk : 30;
 	for (uint8_t i = x0; i < x1; i += ch) {
 		uint8_t n = (uint8_t)(x1 - i < ch ? x1 - i : ch);
-		o->write(o->user, 0x40, px + (i - x0), n);
+		o->write(o->user, 0x40, p + (i - x0), n);
 	}
 }
 
@@ -515,3 +392,4 @@ void zll_oled_init(zll_oled *o, uint8_t w, uint8_t h)
 }
 
 void zll_oled_contrast(zll_oled *o, uint8_t v) { uint8_t c[2] = { 0x81, v }; oled_cmds(o, c, 2); }
+void zll_oled_flip(zll_oled *o, bool up) { uint8_t c[2] = { (uint8_t)(up ? 0xA0 : 0xA1), (uint8_t)(up ? 0xC0 : 0xC8) }; oled_cmds(o, c, 2); }

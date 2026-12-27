@@ -1,6 +1,7 @@
 /* lite-gallery: the demo screens on a simulated 128x64 OLED, saved as PNG, plus checks. */
 #include "zll_sim.h"
 #include "screens.h"
+#include "screens2.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -42,7 +43,85 @@ int main(int argc, char **argv)
 
 	zll_show(&scr_gauge);
 	snprintf(p, sizeof p, "%s/lite-4-gauge.png", out); zll_sim_png(&s, p, 4);
-	printf("zll_obj is %zu bytes here (20 on AVR)\n", sizeof(zll_obj));
+	make_screens2();
+	uint32_t now = 1000;
+#define SHOT(n) do { snprintf(p, sizeof p, "%s/lite-%s.png", out, n); zll_sim_png(&s, p, 4); } while (0)
+	/* navigation: tabs, spin box, roller */
+	zll_show(&s_nav);
+	CHECK(zll_focused() == &n_tabs, "tabs take the first focus");
+	zll_key(ZLL_KEY_RIGHT); CHECK(n_tabs.val == 1, "tabs: RIGHT goes to the next tab");
+	zll_key(ZLL_KEY_DOWN); CHECK(zll_focused() == &n_spin, "DOWN moves to the spin box");
+	zll_key(ZLL_KEY_RIGHT); CHECK(zll_focused() == &n_roll && n_spin.val == 12, "not editing: arrows move the focus");
+	zll_key(ZLL_KEY_UP); zll_key(ZLL_KEY_OK); CHECK(zll_editing(&n_spin), "OK starts editing");
+	zll_key(ZLL_KEY_RIGHT); zll_key(ZLL_KEY_RIGHT); zll_key(ZLL_KEY_UP); CHECK(n_spin.val == 15, "spin box +3");
+	zll_key(ZLL_KEY_OK); CHECK(!zll_editing(&n_spin), "OK ends editing");
+	zll_key(ZLL_KEY_DOWN); zll_key(ZLL_KEY_OK); zll_key(ZLL_KEY_UP); zll_key(ZLL_KEY_UP);
+	CHECK(n_roll.val == 3, "roller wraps from 1 back to 3");
+	SHOT("05-navigation");
+	zll_key(ZLL_KEY_OK);
+
+	zll_show(&s_time);
+	for (int i = 0; i < 12; i++) zll_tick(now += 100);
+	CHECK(t_mq.val > 0, "marquee moved");
+	SHOT("06-time");
+
+	zll_show(&s_cal);
+	zll_key(ZLL_KEY_OK); for (int i = 0; i < 5; i++) zll_key(ZLL_KEY_RIGHT);
+	int16_t y; uint8_t mo, d; zll_calendar_get(&k_cal, &y, &mo, &d);
+	CHECK(y == 2027 && mo == 1 && d == 1, "calendar: 5 days after Dec 27 is Jan 1 2027");
+	zll_key(ZLL_KEY_UP); zll_key(ZLL_KEY_UP); zll_key(ZLL_KEY_UP); zll_key(ZLL_KEY_DOWN); zll_key(ZLL_KEY_DOWN);
+	zll_calendar_get(&k_cal, &y, &mo, &d);
+	CHECK(y == 2026 && mo == 12 && d == 25, "calendar: back one week to Dec 25");
+	zll_key(ZLL_KEY_OK);
+	SHOT("07-calendar");
+
+	zll_show(&s_dials);
+	zll_key(ZLL_KEY_RIGHT); CHECK(d_knob.val == 70, "knob +5");
+	SHOT("08-dials");
+
+	zll_show(&s_charts);
+	zll_chart_push(&ch_line, 90); zll_chart_push(&ch_bars, 100); zll_render();
+	CHECK(chart_v[23] == 90 && bars_v[11] == 100, "charts take new values");
+	SHOT("09-charts");
+
+	zll_show(&s_table); SHOT("10-table");
+
+	zll_show(&s_text);
+	zll_key(ZLL_KEY_OK);                                   /* edit the text */
+	zll_key(ZLL_KEY_UP);                                   /* append: ' ' -> 'A' */
+	zll_key(ZLL_KEY_RIGHT); zll_key(ZLL_KEY_UP); zll_key(ZLL_KEY_UP);   /* 'B' */
+	CHECK(strcmp(tx_buf, "HiAB") == 0, "text input typed HiAB");
+	zll_key(ZLL_KEY_BACK); CHECK(strcmp(tx_buf, "HiA") == 0, "BACK deleted the B");
+	zll_key(ZLL_KEY_OK);
+	zll_key(ZLL_KEY_DOWN);                                 /* to the key pad */
+	zll_key(ZLL_KEY_OK); zll_key(ZLL_KEY_RIGHT); zll_key(ZLL_KEY_DOWN); zll_key(ZLL_KEY_OK);
+	CHECK(last_key == '5' && keys_pressed == 1, "key pad pressed 5");
+	SHOT("11-text-entry");
+	zll_key(ZLL_KEY_BACK);
+
+	zll_show(&s_pop);
+	zll_key(ZLL_KEY_DOWN);
+	zll_popup(&p_box);
+	CHECK(zll_focused() == NULL, "popup holds the keys");
+	zll_key(ZLL_KEY_RIGHT);
+	SHOT("12-message-box");
+	zll_key(ZLL_KEY_OK);
+	CHECK(last_box == 1 && zll_focused() == &p_lst, "message box: Yes, focus back on the list");
+	zll_toast(&p_toast, PSTR("Deleted"), ZLL_PGM, 1000);
+	zll_tick(now += 100);
+	SHOT("13-toast");
+	for (int i = 0; i < 12; i++) zll_tick(now += 100);
+	CHECK(zll_current()->first->next->next == NULL, "toast went away by itself");
+
+	zll_show(&s_sym); zll_tick(now += 400); SHOT("14-symbols-alert");
+	zll_show(&s_meter);
+	for (int i = 0; i < 3; i++) zll_tick(now += 100);
+	zll_set_value(&m_lvl, 30); for (int i = 0; i < 4; i++) zll_tick(now += 100);
+	CHECK(m_lvl.min > 12 && m_lvl.min < 22, "level meter: the peak falls slowly");
+	SHOT("15-meters");
+	zll_set_inverted(true); zll_show(&scr_menu); SHOT("16-inverted"); zll_set_inverted(false);
+
+	printf("zll_obj is %zu bytes here (22 on AVR)\n", sizeof(zll_obj));
 	printf("lite-gallery: %s\n", fails ? "FAIL" : "PASS");
 	return fails;
 }

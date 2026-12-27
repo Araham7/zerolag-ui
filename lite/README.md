@@ -3,15 +3,17 @@
 **The small edition of zerolag-ui for boards with very little RAM: Arduino Uno, Nano, Pro Mini, Leonardo, Micro, Mega.**
 
 - 1-bit OLED screens: SSD1306 and SH1106, 128x64 or 128x32, I2C or SPI
-- 19 widgets: label, button, check box, toggle, radio, bar, slider, number, big number, list menu, icon, gauge, sparkline, frame, separator, battery, signal, spinner, progress text
+- 45 widgets: label, marquee, button, check box, toggle, radio, list, roller, tabs, spin box, bar, slider, number, big number, 7-segment, level meter, gauge, knob, thermometer, compass, digital and analog clock, calendar, sparkline, line chart, bar chart, table, scroll bar, page dots, stepper, status bar, battery, signal, spinner, LED, message box, toast, alert, text input, key pad, icon, 20 symbols, frame, separator, progress text
+- Each widget's code is linked only when your sketch uses it
+- Styles for 1-bit screens: inverted screen, contrast, 180 degree flip
 - No framebuffer: one 128-byte page buffer; only changed pages are sent
-- No malloc: every widget is a 20-byte `static zll_obj` (AVR)
+- No malloc: every widget is a 22-byte `static zll_obj` (AVR)
 - Font, icons and texts in flash (PROGMEM)
-- A whole 4-screen app: **10.4 KB flash and 705 B RAM** on an ATmega328P (built with avr-gcc; not yet run on a real board)
+- A whole 4-screen app: **12.7 KB flash and 756 B RAM** on an ATmega328P (built with avr-gcc; not yet run on a real board)
 
 ![Menu](../screenshots/lite-1-menu.png)
 
-Install: copy this `lite` folder into your Arduino `libraries` folder (name it `zerolag-ui-lite`), restart the IDE, open **File > Examples > zerolag-ui-lite > Greenhouse_Minimal**.
+Install: copy this `lite` folder into your Arduino `libraries` folder (name it `zerolag-ui-lite`), restart the IDE, open **File > Examples > zerolag-ui-lite > Greenhouse_Minimal** (or **Uno_Thermostat** for tabs, clock, chart and popups).
 
 Full guide: [docs/lite.md](../docs/lite.md). Step by step with wiring: [tutorials/08-uno-nano-mega-lite.md](../tutorials/08-uno-nano-mega-lite.md).
 

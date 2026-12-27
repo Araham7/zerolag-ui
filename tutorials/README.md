@@ -27,7 +27,7 @@ flowchart TD
 | 05 | [Raspberry Pi / Linux framebuffer](05-raspberry-pi-linux.md) | Pi 3/4/5, Zero 2, any Linux | Run on PC with a file as framebuffer |
 | 06 | [ZeroLag OS app](06-zerolag-os.md) | ZeroLag OS | Run against a stand-in compositor on PC |
 | 07 | [Wiring: displays and touch chips](07-wiring.md) | all | Pin tables from datasheets |
-| 08 | [Arduino Uno / Nano / Mega with zerolag-ui-lite](08-uno-nano-mega-lite.md) | 8-bit AVR + OLED | Compiled on PC; built with avr-gcc for ATmega328P |
+| 08 | [Arduino Uno / Nano / Mega with zerolag-ui-lite](08-uno-nano-mega-lite.md) (45 widgets) | 8-bit AVR + OLED | Compiled on PC; built with avr-gcc for ATmega328P |
 
 **Honest status: none of these has been run on a real board yet.** The code is complete and compiles; the first person to run it on hardware may still meet a wrong pin, a wrong calibration number or a panel that needs another init setting. The checklist at the end of [docs/porting.md](../docs/porting.md) helps then.
 
