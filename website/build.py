@@ -8,7 +8,7 @@ repository (README, docs/, tutorials/, lite/) and the headers. Part of zerolag-u
 
 The Markdown files stay the only source: write there, the site follows. A link to a file that
 has no page on the site goes to GitHub. The build stops on a broken link or picture."""
-import html, json, pathlib, re, shutil, subprocess, sys
+import hashlib, html, json, pathlib, re, shutil, subprocess, sys
 
 import markdown
 from pygments import highlight
@@ -195,6 +195,17 @@ def live_demo():
                     "-Wl,--gc-sections", "-Wl,--export-dynamic", "-Wl,-z,stack-size=131072", "-s"], check=True)
 
 
+def stamp():
+    """GitHub Pages lets browsers keep a file for 10 minutes. A name with its content's hash makes a new page load the new files at once."""
+    tag = lambda n: f"{n}?v={hashlib.sha256((OUT / n).read_bytes()).hexdigest()[:8]}"
+    js = OUT / "site.js"
+    js.write_text(js.read_text(encoding="utf-8").replace("'live.wasm'", f"'{tag('live.wasm')}'").replace("'search.json'", f"'{tag('search.json')}'"), encoding="utf-8")
+    for f in OUT.glob("*.html"):
+        t = f.read_text(encoding="utf-8")
+        for a, n in (("href", "style.css"), ("href", "code.css"), ("src", "site.js")): t = t.replace(f'{a}="{n}"', f'{a}="{tag(n)}"')
+        f.write_text(t, encoding="utf-8")
+
+
 def main():
     if OUT.exists(): shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
@@ -243,6 +254,7 @@ def main():
             if not (OUT / p).exists(): problems.append(f"{f.name}: no page {u}")
             elif frag and p in ids and frag not in ids[p]: problems.append(f"{f.name}: no heading {u}")
     live_demo()
+    stamp()
     for p in sorted(set(problems)): print("PROBLEM", p)
     print(f"{len(list(OUT.glob('*.html')))} pages, {len(index)} search entries, {len(problems)} problems -> {OUT}")
     sys.exit(bool(problems))
