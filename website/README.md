@@ -16,6 +16,7 @@ flowchart LR
 pip install markdown pygments ziglang
 python3 website/check_code.py                      # compiles the C examples of the guides
 python3 website/build.py                           # writes build/site
+node website/check_demo.mjs build/site/live.wasm    # every screen of the live demo draws and reacts
 python3 -m http.server -d build/site 8000          # then open http://localhost:8000
 ```
 

@@ -29,6 +29,8 @@ jobs:
         run: python3 website/check_code.py
       - name: Build the website
         run: python3 website/build.py build/site
+      - name: Run the live demo without a browser
+        run: node website/check_demo.mjs build/site/live.wasm
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/site

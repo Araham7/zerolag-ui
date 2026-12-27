@@ -96,7 +96,9 @@ const cv = $('live');
 if (cv) live().catch(() => { cv.replaceWith(Object.assign(new Image(), { src: 'screenshots/phone-16-machine-dark.png', alt: 'A machine panel made with zerolag-ui', width: 320 })); $('knobs').hidden = true; });
 async function live() {
 	const res = await fetch('live.wasm');
-	const { instance } = await WebAssembly.instantiate(await res.arrayBuffer(), {}), x = instance.exports;
+	const mod = await WebAssembly.compile(await res.arrayBuffer()), env = {};
+	for (const i of WebAssembly.Module.imports(mod)) (env[i.module] ||= {})[i.name] = () => 0; /* some compiler versions ask for random_get at start; the demo needs nothing from outside */
+	const x = (await WebAssembly.instantiate(mod, env)).exports;
 	x._initialize?.();
 	const W = x.live_w(), H = x.live_h(), g = cv.getContext('2d'), page = $('live-page'), theme = $('live-theme');
 	x.live_start(0, 4);
