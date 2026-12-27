@@ -2,6 +2,8 @@
 
 zerolag-ui has **60 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
 
+Want to try a screen layout with the mouse first? Use [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio), the drag and drop designer for these widgets, in the browser.
+
 Every create function takes the parent first. `NULL` as parent means the active screen.
 
 ## Things all widgets share
