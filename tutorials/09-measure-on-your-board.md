@@ -1,6 +1,6 @@
 # 09: Measure zerolag-ui on your own board
 
-Everything in this repo was checked on a PC. These two sketches measure the real speed on an **ESP32** (with an ILI9341 screen) and on an **Arduino Uno** (with an SSD1306 OLED). They print one line of numbers that can go straight into [docs/benchmark.md](../docs/benchmark.md) and [docs/lite.md](../docs/lite.md).
+Everything in this repo was checked on a PC, and on simulated boards in `sim-boards/` (the Uno on simavr: [docs/lite.md](../docs/lite.md#measured-on-a-simulated-uno-simavr)). These two sketches measure the real speed on an **ESP32** (with an ILI9341 screen) and on an **Arduino Uno** (with an SSD1306 OLED). They print one line of numbers that can go straight into [docs/benchmark.md](../docs/benchmark.md) and [docs/lite.md](../docs/lite.md).
 
 ```mermaid
 flowchart LR

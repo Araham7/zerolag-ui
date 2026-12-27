@@ -114,7 +114,7 @@ Step by step guides for each board are in [**tutorials/**](tutorials/README.md).
 | GPU: STM32 DMA2D | `ports/stm32-hal/zl_ui_dma2d.c` | Checked on PC against a DMA2D model (`tests/test_dma2d.c`); not run on a board |
 | GPU: ESP32-P4 PPA | `ports/esp-idf/ppa` | Compiled on PC against the ESP-IDF 5.4 PPA headers; not built with ESP-IDF, not run |
 | Languages (shaping, bidi) | `src/zl_ui_shape.c`, `demos/languages.c` | Runs on PC: same glyphs as HarfBuzz on all test words of 12 scripts (`tools/shape-check.py`), `tests/test_shape.c` passes. Not drawn on a board or real GPU yet |
-| Arduino Uno / Nano / Mega (lite) | `lite/examples` | Built with avr-gcc for ATmega328P: 4-screen demo 12.7 KB flash, 756 B RAM; all 45 widgets of 0.2 in one program 30.3 KB flash, 2.1 KB RAM (Mega) |
+| Arduino Uno / Nano / Mega (lite) | `lite/examples`, `sim-boards/uno` | Built with avr-gcc for ATmega328P and **run on the simavr simulator** (cycle-exact CPU, SSD1306 model): 4-screen demo 12.6 KB flash, 751 B RAM; whole screen 31 to 93 ms, key press 29 ms, most of it the 400 kHz I2C bus ([numbers](docs/lite.md#measured-on-a-simulated-uno-simavr)); all 45 widgets of 0.2 in one program 30.3 KB flash, 2.1 KB RAM (Mega). Not yet on a real Uno |
 
 Drivers in `src/drivers/` (written from the datasheets): displays **ILI9341, ST7789** (with offsets, rotation, inversion); touch **XPT2046, FT6206/FT6336, GT911, CST816**. They need only 2 or 3 bus functions from your board.
 
@@ -156,6 +156,7 @@ lite/           zerolag-ui-lite for Uno / Nano / Mega: 46 widgets, 143 icons (ow
 demos/          gallery.c (every widget page), languages.c (Hindi, Bangla, Urdu, 20 languages)
 tests/          core tests, shaping test, DMA2D model test, Arduino compile check, word lists (tests/text)
 bench/          speed comparison with LVGL
+sim-boards/     the toolkit on simulated boards: Uno on simavr (more boards coming)
 docs/           design, widgets, porting, benchmark, lite
 tutorials/      step by step guides with full code for each board
 tools/          font makers (simple and script fonts), Unicode table maker, shaping check vs HarfBuzz

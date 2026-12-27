@@ -213,6 +213,27 @@ void loop()
 
 This sketch is `lite/examples/Greenhouse_Minimal`. Bigger examples: `Uno_OLED_Menu` (list menu, two screens), **`Icon_Room_Menu`** (big icons, switch 4 outputs) and **`Uno_Thermostat`** (tabs, status bar with clock, 7-segment temperature, LED, spin box, roller, toggle, line chart and a message box before saving, 6 buttons). Step by step with wiring: [tutorials/08-uno-nano-mega-lite.md](../tutorials/08-uno-nano-mega-lite.md).
 
+## Measured on a simulated Uno (simavr)
+
+`sim-boards/uno` builds the 4 demo screens with the real **avr-gcc 7.3** for the ATmega328P and runs them on **simavr 1.6**, which simulates the AVR CPU cycle by cycle, with simavr's SSD1306 OLED model on the real TWI (I2C) hardware. `make -C sim-boards/uno && sim-boards/uno/uno-sim` prints this (2026-12-27):
+
+| Step (16 MHz, I2C 400 kHz) | Total | CPU (cycle exact) | I2C transfer |
+|---|---|---|---|
+| Whole screen: menu | 32.8 ms | 7.6 ms | 25.2 ms (1112 bytes) |
+| Whole screen: controls | 31.2 ms | 5.9 ms | 25.2 ms |
+| Whole screen: dashboard | 37.0 ms | 11.7 ms | 25.2 ms |
+| Whole screen: gauge | 93.4 ms | 68.2 ms | 25.2 ms |
+| One slider value | 7.5 ms | 1.2 ms | 6.3 ms (278 bytes, 2 of 8 pages) |
+| Key press in the list | 28.7 ms | 6.7 ms | 22.1 ms (973 bytes) |
+
+Flash and RAM of this program from `avr-size`: **12,564 bytes flash, 751 bytes RAM** (of 32 KB and 2 KB).
+
+How to read it: the **CPU** column is exact (simavr counts every cycle of the same machine code a real Uno runs). simavr's TWI does not wait for the bus, so the **I2C** column is added from the bytes actually sent: 9 bit times per byte and about 2 per start and stop, at 400 kHz. A real Uno also loses a little time to bus timing details that no simulator here models, so treat the total as close, not exact. Most of a screen's time is the I2C bus: a faster bus (SPI OLED) would cut it. The gauge is the slowest screen because its needle and arc are drawn with many small math steps on an 8-bit CPU.
+
+![Simulated Uno OLED: the dashboard screen, as simavr's SSD1306 model shows it](../screenshots/sim-uno-dashboard.png)
+
+LVGL cannot be compared here: it does not fit the Uno's 2 KB of RAM.
+
 ## Measure it on your Uno
 
 `lite/examples/Uno_Bench` prints the time for a whole screen, one value change and a key press (all including the I2C transfer), and the free RAM: [tutorials/09](../tutorials/09-measure-on-your-board.md).

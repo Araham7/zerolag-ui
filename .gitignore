@@ -8,3 +8,5 @@ ports/zerolag/zerolag-ui-example
 ports/zerolag/host-test
 ports/zerolag/*.png
 /hello.png
+sim-boards/uno/bench.elf
+sim-boards/uno/uno-sim
