@@ -20,7 +20,7 @@ All screens: [**gallery**](docs/gallery.md).
 - **Touch, buttons, rotary encoder and keyboard**, scrolling with momentum and snap, long press, animations, timers.
 - **Two editions**:
   - **zerolag-ui** (this folder `src/`): for 32-bit chips and Linux, color screens.
-  - **zerolag-ui-lite** (folder [`lite/`](lite/)): for **Arduino Uno, Nano and Mega** (2 KB RAM) on small OLED screens. **45 widgets**, 22 bytes of RAM each, and each widget's code is linked only when used (from 80 B to 2.3 KB flash). A 4-screen app is 12.7 KB flash and 756 B RAM on an Uno. [Read about it](docs/lite.md).
+  - **zerolag-ui-lite** (folder [`lite/`](lite/)): for **Arduino Uno, Nano and Mega** (2 KB RAM) on small OLED screens. **46 widgets and 143 hand drawn icons** (8x8 and 16x16, also drawn 2x to 4x bigger), 22 bytes of RAM per widget, and each widget's code and each icon is linked only when used. A 4-screen app is 12.7 KB flash and 756 B RAM on an Uno. [Read about it](docs/lite.md).
 
 ## How it works
 
@@ -100,7 +100,7 @@ Step by step guides for each board are in [**tutorials/**](tutorials/README.md).
 | ESP32 (ESP-IDF 5) | `ports/esp-idf/example` | Written, not built (no ESP-IDF here) |
 | Arduino 32-bit (ESP32, RP2040, SAMD, Due, Teensy, STM32duino) | `examples/*.ino` | Compiled and run on PC with stand-in Arduino headers |
 | STM32 (HAL, CubeIDE) | `ports/stm32-hal` | Compiled with arm-none-eabi-gcc (Cortex-M4 and M0+) |
-| Arduino Uno / Nano / Mega (lite) | `lite/examples` | Built with avr-gcc for ATmega328P: 4-screen demo 12.7 KB flash, 756 B RAM; all 45 widgets in one program 30.3 KB flash, 2.1 KB RAM (Mega) |
+| Arduino Uno / Nano / Mega (lite) | `lite/examples` | Built with avr-gcc for ATmega328P: 4-screen demo 12.7 KB flash, 756 B RAM; all 45 widgets of 0.2 in one program 30.3 KB flash, 2.1 KB RAM (Mega) |
 
 Drivers in `src/drivers/` (written from the datasheets): displays **ILI9341, ST7789** (with offsets, rotation, inversion); touch **XPT2046, FT6206/FT6336, GT911, CST816**. They need only 2 or 3 bus functions from your board.
 
@@ -136,7 +136,7 @@ src/drivers/    ILI9341, ST7789, XPT2046, FT6206, GT911, CST816
 src/fonts/      DejaVu Sans fonts as C arrays (+ their license)
 ports/          sim, zerolag, linux-fb, esp-idf, stm32-hal
 examples/       Arduino sketches (32-bit boards)
-lite/           zerolag-ui-lite for Uno / Nano / Mega: 45 widgets (own Arduino library)
+lite/           zerolag-ui-lite for Uno / Nano / Mega: 46 widgets, 143 icons (own Arduino library)
 demos/          gallery.c, draws every widget page
 tests/          core tests, Arduino compile check
 bench/          speed comparison with LVGL

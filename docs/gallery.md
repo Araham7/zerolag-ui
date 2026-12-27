@@ -86,7 +86,7 @@ The same screen in every ready theme, switched while the app runs. Details and e
 
 ## Lite edition: Arduino Uno / Nano / Mega, 128x64 OLED
 
-45 widgets on a 1-bit OLED, drawn 4 times bigger. Widget list and sizes: [lite.md](lite.md).
+46 widgets on a 1-bit OLED, drawn 4 times bigger. Widget list and sizes: [lite.md](lite.md).
 
 | | |
 |---|---|
@@ -106,5 +106,22 @@ The same screen in every ready theme, switched while the app runs. Details and e
 | Toast after the delete | 20 hand drawn symbols, blinking alert banner |
 | ![15-meters](../screenshots/lite-15-meters.png) | ![16-inverted](../screenshots/lite-16-inverted.png) |
 | 7-segment digits, level meters with peak, vertical bar | The whole screen inverted (zll_set_inverted) |
+
+### Lite icons: 67 of 8x8 and 76 of 16x16, drawn by hand
+
+![8x8 icons](../screenshots/lite-icons-8.png)
+
+![16x16 icons](../screenshots/lite-icons-16.png)
+
+| | |
+|---|---|
+| ![](../screenshots/lite-17-icons-8x8.png) | ![](../screenshots/lite-18-icons-16x16-1.png) |
+| All 8x8 icons on the OLED | 16x16 icons, page 1 |
+| ![](../screenshots/lite-18-icons-16x16-2.png) | ![](../screenshots/lite-18-icons-16x16-3.png) |
+| page 2 | page 3 |
+| ![](../screenshots/lite-18-icons-16x16-4.png) | ![](../screenshots/lite-19-big-icons.png) |
+| page 4 | icons at 2x and 3x |
+| ![](../screenshots/lite-20-icon-menu.png) | |
+| icon menu (`Icon_Room_Menu`) | |
 
 Make them again: `make screens` (writes `screenshots/`). The widget list with functions is in [widgets.md](widgets.md) and [lite.md](lite.md).

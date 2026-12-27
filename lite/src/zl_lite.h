@@ -37,7 +37,7 @@
 extern "C" {
 #endif
 
-#define ZLL_VERSION "0.2.0"
+#define ZLL_VERSION "0.3.0"
 
 /* ------------------------------------------------------------ display */
 
@@ -61,6 +61,8 @@ enum {
 	ZLL_LED, ZLL_LEVEL, ZLL_KNOB, ZLL_BARCHART, ZLL_CHART, ZLL_TABLE, ZLL_CALENDAR,
 	ZLL_TEXTINPUT, ZLL_KEYPAD, ZLL_MARQUEE, ZLL_SCROLLBAR, ZLL_STEPPER, ZLL_SYMBOL,
 	ZLL_COMPASS, ZLL_THERMO, ZLL_ACLOCK, ZLL_STATUSBAR, ZLL_ALERT,
+	/* 0.3 */
+	ZLL_BIGICON,
 	ZLL_TYPE_COUNT
 };
 
@@ -101,6 +103,9 @@ void zll_check(zll_obj *o, uint8_t x, uint8_t y, const char *text, uint8_t flags
 void zll_toggle(zll_obj *o, uint8_t x, uint8_t y, const char *text, uint8_t flags, bool on, zll_cb cb);
 void zll_radio(zll_obj *o, uint8_t x, uint8_t y, const char *text, uint8_t flags, bool on, zll_cb cb);
 void zll_icon(zll_obj *o, uint8_t x, uint8_t y, const uint8_t *bitmap_pgm, uint8_t w, uint8_t h);
+/* The same picture drawn scale times bigger (2, 3, 4...): a 16x16 icon at 2 is 32x32.
+ * Ready icons: zll_icons.h, e.g. zll_icon_big(&o, 0, 0, ZLL_ICON16(smile), 2). */
+void zll_icon_big(zll_obj *o, uint8_t x, uint8_t y, const uint8_t *bitmap_pgm, uint8_t w, uint8_t h, uint8_t scale);
 void zll_frame(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, uint8_t h, const char *title, uint8_t flags);
 void zll_separator(zll_obj *o, uint8_t y);
 /* Text that scrolls sideways when it is wider than w (moves in zll_tick). */
@@ -238,4 +243,5 @@ void zll_oled_flip(zll_oled *o, bool upside_down);       /* turn the picture by 
 #ifdef __cplusplus
 }
 #endif
+#include "zll_icons.h"   /* 67 icons of 8x8 and 76 of 16x16, each linked only when used */
 #endif

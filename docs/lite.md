@@ -1,8 +1,8 @@
 # zerolag-ui-lite: for Arduino Uno, Nano, Mega and other small RAM boards
 
-> **Short answer: the full zerolag-ui does not fit an Arduino Uno. zerolag-ui-lite does, with 45 widgets.**
+> **Short answer: the full zerolag-ui does not fit an Arduino Uno. zerolag-ui-lite does, with 46 widgets and 143 icons.**
 >
-> An Uno (ATmega328P) has **2 KB RAM and 32 KB flash**. The full toolkit needs a color screen buffer, a memory pool of several KB and about 49 KB of code plus fonts, so it is made for 32-bit boards. zerolag-ui-lite is a separate, much smaller toolkit for 1-bit OLED screens: **45 widgets, each only 22 bytes of RAM, and each widget's code is linked only if your sketch uses it.**
+> An Uno (ATmega328P) has **2 KB RAM and 32 KB flash**. The full toolkit needs a color screen buffer, a memory pool of several KB and about 49 KB of code plus fonts, so it is made for 32-bit boards. zerolag-ui-lite is a separate, much smaller toolkit for 1-bit OLED screens: **46 widgets and 143 hand drawn icons; each widget is only 22 bytes of RAM, and each widget's code and each icon is linked only if your sketch uses it.**
 
 ![Menu](../screenshots/lite-1-menu.png) ![Navigation](../screenshots/lite-05-navigation.png)
 
@@ -42,7 +42,7 @@ flowchart LR
 5. **Everything constant stays in flash** (PROGMEM): the 5x7 font (520 bytes, drawn by hand for this project), the 20 symbols (160 bytes, also hand drawn), month names, and your texts if you write them with `PSTR("...")` and the `ZLL_PGM` flag.
 6. **Integer math only.** Round widgets use a 7-entry sine table and straight lines; no floats, so the float library is never linked.
 
-## The 45 widgets and what each costs
+## The 46 widgets and what each costs
 
 Flash = how much the program grows when you add that widget to a sketch that has only a label (ATmega328P, avr-gcc -Os -flto, unused code dropped). The base (core, page buffer, OLED driver, font, one label) is **3.6 KB flash and about 200 B RAM**. Round widgets (gauge, knob, compass, analog clock) share about 1 KB of circle code, so the second one costs less than the table shows. RAM for every widget is its 22-byte `zll_obj` (plus your own arrays for charts and text input).
 
@@ -54,8 +54,9 @@ Flash = how much the program grows when you add that widget to a sketch that has
 | button | `zll_button` | framed text, OK clicks it | 546 B |
 | frame | `zll_frame` | box with a title | 408 B |
 | separator | `zll_separator` | dotted line | 164 B |
-| icon | `zll_icon` | your own bitmap from flash | 244 B |
-| symbol | `zll_symbol` | 20 built-in 8x8 symbols (Wi-Fi, bell, home, lock, heart, drop, bolt, mail, play...) | 358 B |
+| icon | `zll_icon` | a ready icon (`ZLL_ICON16(home)`) or your own bitmap | 246 B + 8 or 32 B per icon |
+| big icon | `zll_icon_big` | an icon 2, 3 or 4 times bigger (16x16 at 2 = 32x32) | 0.8 KB + the icon |
+| symbol | `zll_symbol` | the first 20 8x8 icons by number (`ZLL_SYM_*`), in one 160-byte table | 358 B |
 | **Choices** | | | |
 | check | `zll_check` | check box | 1.2 KB |
 | toggle | `zll_toggle` | on / off switch | 1.2 KB |
@@ -107,6 +108,43 @@ Input is by keys: `ZLL_KEY_UP`, `DOWN` (move the focus or a list cursor), `LEFT`
 **Edit mode.** Widgets that need the arrows for themselves (spin box, roller, calendar, text input, key pad) start editing on OK and end on OK (or BACK). While editing they get every arrow; otherwise the arrows move the focus as usual. `zll_editing(o)` tells you which one is being edited.
 
 **Popups.** `zll_popup(&box)` puts a message box on top of the current screen and gives it all keys until the user picks a button; then the focus goes back where it was. `zll_toast()` shows a note for some milliseconds and removes itself.
+
+## Icons: 67 small (8x8) and 76 big (16x16)
+
+Every icon is drawn by hand for zerolag-ui-lite (`lite/tools/icons.py`, as rows of pixels or small drawing steps); none is copied from another icon set. **Each icon is its own array in flash, so a sketch only pays for the icons it uses: 8 bytes for an 8x8 icon, 32 bytes for a 16x16 icon.** They need no RAM. Adding all 143 icons to the library did not change the size of the 4-screen demo by one byte (12,686 B before and after), because it uses none of them.
+
+```cpp
+static zll_obj a, b, c;
+zll_icon(&a, 0, 0, ZLL_ICON16(home));           /* 16x16 */
+zll_icon(&b, 20, 4, ZLL_ICON8(wifi));           /* 8x8 */
+zll_icon_big(&c, 40, 0, ZLL_ICON16(smile), 2);  /* 32x32 (scale 2); 3 = 48x48, 4 = 64x64 */
+c.data = zll_i16_sad; zll_invalidate(&c);      /* change the picture */
+```
+
+Icons are drawn with XOR, so they also show on an inverted label or status bar.
+
+### 8x8 icons (67)
+
+![8x8 icons](../screenshots/lite-icons-8.png)
+
+`wifi`, `bt`, `bell`, `home`, `gear`, `lock`, `heart`, `sun`, `drop`, `temp`, `bolt`, `alarm`, `mail`, `ok`, `no`, `warn`, `play`, `pause`, `music`, `fan`, `up`, `down`, `left`, `right`, `back`, `menu`, `search`, `plus`, `minus`, `power`, `batt_full`, `batt_low`, `plug`, `cloud`, `rain`, `snow`, `moon`, `wind`, `bulb`, `motor`, `key`, `unlock`, `user`, `camera`, `mic`, `speaker`, `mute`, `phone`, `star`, `flag`, `folder`, `file`, `trash`, `edit`, `save`, `refresh`, `download`, `upload`, `calendar`, `smile`, `sad`, `game`, `car`, `leaf`, `fire`, `pin`, `hourglass`
+
+### 16x16 icons (76)
+
+![16x16 icons](../screenshots/lite-icons-16.png)
+
+`home`, `menu`, `gear`, `back`, `forward`, `search`, `user`, `users`, `wifi`, `bt`, `signal`, `battery_full`, `battery_half`, `battery_low`, `charging`, `plug`, `power`, `bulb`, `bulb_on`, `fan`, `motor`, `lock`, `unlock`, `key`, `bell`, `mail`, `chat`, `phone`, `camera`, `music`, `play`, `pause`, `stop`, `next`, `volume`, `sun`, `cloud`, `rain`, `snow`, `storm`, `moon`, `thermometer`, `humidity`, `plant`, `fire`, `clock`, `alarm`, `calendar`, `heart`, `star`, `smile`, `laugh`, `sad`, `wink`, `love`, `angry`, `robot`, `car`, `rocket`, `game`, `trophy`, `gift`, `folder`, `file`, `trash`, `check`, `cross`, `warning`, `info`, `question`, `location`, `settings`, `refresh`, `download`, `upload`, `cpu`
+
+### On the OLED
+
+| | |
+|---|---|
+| ![8x8 on the OLED](../screenshots/lite-17-icons-8x8.png) | ![16x16 on the OLED](../screenshots/lite-18-icons-16x16-1.png) |
+| All 67 small icons on one screen | 21 big icons on one screen |
+| ![Big icons](../screenshots/lite-19-big-icons.png) | ![Icon menu](../screenshots/lite-20-icon-menu.png) |
+| 16x16 icons drawn at 2x (32 px) and 3x (48 px) | A room menu with icons (`Icon_Room_Menu` example) |
+
+Ideas for projects: a room or toy control menu (`Icon_Room_Menu`), a weather station (sun, cloud, rain, storm, snow, thermometer, humidity), a plant waterer (plant, drop, sun), a music box (play, pause, next, volume), a game score screen (game, trophy, star, smile / sad), a robot face (robot, love, angry, wink).
 
 ## Styles
 
@@ -173,7 +211,7 @@ void loop()
 }
 ```
 
-This sketch is `lite/examples/Greenhouse_Minimal`. Bigger examples: `Uno_OLED_Menu` (list menu, two screens) and **`Uno_Thermostat`** (tabs, status bar with clock, 7-segment temperature, LED, spin box, roller, toggle, line chart and a message box before saving, 6 buttons). Step by step with wiring: [tutorials/08-uno-nano-mega-lite.md](../tutorials/08-uno-nano-mega-lite.md).
+This sketch is `lite/examples/Greenhouse_Minimal`. Bigger examples: `Uno_OLED_Menu` (list menu, two screens), **`Icon_Room_Menu`** (big icons, switch 4 outputs) and **`Uno_Thermostat`** (tabs, status bar with clock, 7-segment temperature, LED, spin box, roller, toggle, line chart and a message box before saving, 6 buttons). Step by step with wiring: [tutorials/08-uno-nano-mega-lite.md](../tutorials/08-uno-nano-mega-lite.md).
 
 ## Rules for staying small
 
@@ -193,12 +231,19 @@ lite/
   src/zll_w_dial.c              gauge, knob, compass, thermometer, level, clocks, 7-segment, LED
   src/zll_w_nav.c               spin box, roller, tabs, dots, stepper, scroll bar, popups, status bar
   src/zll_w_data.c              charts, table, calendar, text input, key pad
-  src/zll_font.c, zll_icons.c   hand drawn 5x7 font and 8x8 symbols
+  src/zll_font.c                hand drawn 5x7 font
+  src/zll_icons.h, zll_icons_8.c, zll_icons_16.c, zll_icons.c   hand drawn icons (8x8, 16x16, zll_symbol table)
   library.properties            Arduino library "zerolag-ui-lite"
-  examples/                     Greenhouse_Minimal, Uno_OLED_Menu, Uno_Thermostat, avr-uno-baremetal
+  examples/                     Greenhouse_Minimal, Uno_OLED_Menu, Icon_Room_Menu, Uno_Thermostat, avr-uno-baremetal
   sim/                          PC simulator, the test, and the demo screens
-  tools/font5x7.py, icons8.py   the font and symbols as text, and their generators
+  tools/font5x7.py, icons.py    the font and the icons as text / drawing steps, and their generators
 ```
+
+## Changes in 0.3
+
+- 67 icons of 8x8 and 76 icons of 16x16, each linked only when used (`zll_icons.h`, `ZLL_ICON8()`, `ZLL_ICON16()`).
+- `zll_icon_big()` draws any icon 2, 3 or 4 times bigger.
+- `Icon_Room_Menu` example.
 
 ## Changes in 0.2
 

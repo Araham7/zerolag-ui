@@ -8,6 +8,7 @@
 #define INPUT 0
 #define INPUT_PULLUP 2
 #define A0 14
+#define PROGMEM
 #define PSTR(s) (s)
 inline int digitalRead(int) { return 1; }
 inline int analogRead(int) { return 512; }
