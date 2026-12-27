@@ -159,6 +159,24 @@ static void partial(int fmt, int rows)
 	zl_ui_sim_close(&sim);
 }
 
+static void themes(void)
+{
+	zl_ui_obj *b = zl_ui_button_create(NULL, "Theme");
+	zl_ui_sim_wait(20);
+	int names = 1;
+	for (const char *p = zl_ui_theme_names(); *p; p++) names += *p == '\n';
+	CHECK(names == ZL_UI_THEME_COUNT, "theme names %d", names);
+	for (int id = 0; id < ZL_UI_THEME_COUNT; id++) {
+		zl_ui_use_theme((uint8_t)id);
+		zl_ui_sim_wait(20);
+		zl_ui_theme t; zl_ui_theme_preset(&t, 480, 800, (uint8_t)id);
+		CHECK(zl_ui_theme_get()->bg == t.bg && zl_ui_screen()->st.bg == t.bg, "theme %d applied to the screen", id);
+		CHECK(b->st.bg == t.primary, "theme %d restyled the button", id);
+	}
+	zl_ui_use_theme(ZL_UI_THEME_LIGHT);
+	zl_ui_obj_del(b);
+}
+
 int main(void)
 {
 	zl_ui_sim sim;
@@ -167,6 +185,7 @@ int main(void)
 	text();
 	scroll();
 	memory();
+	themes();
 	zl_ui_sim_close(&sim);
 	partial(ZL_UI_FMT_XRGB8888, 40);
 	partial(ZL_UI_FMT_RGB565, 7);

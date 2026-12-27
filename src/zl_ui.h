@@ -29,6 +29,8 @@ extern "C" {
 
 typedef int16_t zl_coord;
 typedef uint32_t zl_color;                     /* 0xRRGGBB */
+/* A color that follows the theme: the theme's primary color, also after a theme switch. */
+#define ZL_UI_COLOR_PRIMARY 0x01000000u
 #define ZL_UI_RGB(r, g, b) ((zl_color)(((r) & 255) << 16 | ((g) & 255) << 8 | ((b) & 255)))
 
 typedef struct { zl_coord x0, y0, x1, y1; } zl_ui_area;   /* x1, y1 exclusive */
@@ -215,6 +217,21 @@ typedef struct {
 void zl_ui_theme_auto(zl_ui_theme *t, zl_coord screen_w, zl_coord screen_h, bool dark);
 void zl_ui_set_theme(const zl_ui_theme *t);    /* re-styles every object */
 const zl_ui_theme *zl_ui_theme_get(void);
+
+/* Ready themes. zl_ui_use_theme(id) switches the running app at once; zl_ui_theme_preset fills
+ * a theme you can change further (then zl_ui_set_theme). zl_ui_theme_names() is "Light\nDark\n..."
+ * for a dropdown or roller, in id order, so a theme picker is one line. */
+enum {
+	ZL_UI_THEME_LIGHT, ZL_UI_THEME_DARK, ZL_UI_THEME_AMOLED, ZL_UI_THEME_HIGH_CONTRAST, ZL_UI_THEME_ZEROLAG,
+	ZL_UI_THEME_OCEAN, ZL_UI_THEME_DEEP_SEA, ZL_UI_THEME_FOREST, ZL_UI_THEME_NIGHT_FOREST, ZL_UI_THEME_SUNSET,
+	ZL_UI_THEME_EMBER, ZL_UI_THEME_ARCTIC, ZL_UI_THEME_PAPER, ZL_UI_THEME_RETRO, ZL_UI_THEME_MONO,
+	ZL_UI_THEME_ROSE, ZL_UI_THEME_LAVENDER, ZL_UI_THEME_GRAPE_NIGHT, ZL_UI_THEME_COFFEE, ZL_UI_THEME_MINT,
+	ZL_UI_THEME_COUNT
+};
+void zl_ui_theme_preset(zl_ui_theme *t, zl_coord screen_w, zl_coord screen_h, uint8_t id);
+void zl_ui_use_theme(uint8_t id);
+const char *zl_ui_theme_name(uint8_t id);
+const char *zl_ui_theme_names(void);
 
 /* ------------------------------------------------------------------ core */
 
@@ -445,7 +462,7 @@ zl_ui_obj *zl_ui_accordion_content(zl_ui_obj *acc);
 
 zl_ui_obj *zl_ui_chart_create(zl_ui_obj *parent, uint8_t kind, int points);   /* line / bar / area */
 enum { ZL_UI_CHART_LINE, ZL_UI_CHART_BAR, ZL_UI_CHART_AREA };
-int  zl_ui_chart_series(zl_ui_obj *ch, zl_color c);       /* index or -1 (max 4) */
+int  zl_ui_chart_series(zl_ui_obj *ch, zl_color c);       /* index or -1 (max 4); ZL_UI_COLOR_PRIMARY = theme color */
 void zl_ui_chart_push(zl_ui_obj *ch, int series, int16_t v);   /* shift in a new point */
 void zl_ui_chart_set(zl_ui_obj *ch, int series, int idx, int16_t v);
 void zl_ui_chart_range(zl_ui_obj *ch, int16_t min, int16_t max);

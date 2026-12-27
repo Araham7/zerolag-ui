@@ -10,6 +10,12 @@ All pictures here are made by the code itself, on the PC simulator (`make screen
 
 ![hello](../screenshots/hello.png)
 
+## 20 themes
+
+The same screen in every ready theme, switched while the app runs. Details and each theme bigger: [themes.md](themes.md).
+
+![All themes](../screenshots/themes-all.png)
+
 ## Full edition: 60 widgets
 
 ### Basic widgets: label, buttons, checkbox, radio, switch, LED, badge, chip, card, icon, avatar, divider, line

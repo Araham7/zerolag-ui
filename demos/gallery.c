@@ -169,7 +169,7 @@ static void chart_page(void)
 {
 	zl_ui_obj *s = page("Charts");
 	zl_ui_obj *c = zl_ui_chart_create(s, ZL_UI_CHART_AREA, 16);
-	int a = zl_ui_chart_series(c, 0x2f6fe4), b2 = zl_ui_chart_series(c, 0xf2662d);
+	int a = zl_ui_chart_series(c, ZL_UI_COLOR_PRIMARY), b2 = zl_ui_chart_series(c, 0xf2662d);
 	for (int i = 0; i < 16; i++) { zl_ui_chart_set(c, a, i, (int16_t)(50 + 30 * ((i * 37) % 11) / 11 - i)); zl_ui_chart_set(c, b2, i, (int16_t)(20 + (i * 53) % 40)); }
 	zl_ui_obj *r = row(s);
 	zl_ui_obj *bar = zl_ui_chart_create(r, ZL_UI_CHART_BAR, 7);

@@ -44,6 +44,7 @@ static void chart_draw(zl_ui_obj *o, zl_ui_draw *d)
 	for (int s = 0; s < c->ns; s++) {
 		int16_t *v = c->data[s];
 		if (!v) continue;
+		zl_color sc = c->col[s] == ZL_UI_COLOR_PRIMARY ? G.theme.primary : c->col[s];
 #define PX(i) (in.x0 + (c->points > 1 ? (int)((long)w * (i) / (c->points - 1)) : w / 2))
 #define PY(i) (in.y1 - 1 - (int)((long)(ZCLAMP(v[i], c->min, c->max) - c->min) * (h - 1) / rng))
 		if (c->kind == ZL_UI_CHART_BAR) {
@@ -51,7 +52,7 @@ static void chart_draw(zl_ui_obj *o, zl_ui_draw *d)
 			for (int i = 0; i < c->points; i++) {
 				int x = in.x0 + w * i / c->points + bw / 2 + s * bw;
 				zl_ui_area b = { (zl_coord)x, (zl_coord)PY(i), (zl_coord)(x + bw - 1), in.y1 };
-				zl_ui_draw_rect(d, &b, c->col[s], 255, bw / 3);
+				zl_ui_draw_rect(d, &b, sc, 255, bw / 3);
 			}
 			continue;
 		}
@@ -60,12 +61,12 @@ static void chart_draw(zl_ui_obj *o, zl_ui_draw *d)
 				int x0 = PX(i), x1 = PX(i + 1), y0 = PY(i), y1 = PY(i + 1);
 				for (int x = x0; x < x1; x++) {
 					int y = y0 + (y1 - y0) * (x - x0) / ZMAX(1, x1 - x0);
-					for (int yy = y; yy < in.y1; yy++) zl_ui_draw_px(d, x, yy, c->col[s], (uint8_t)(110 - 90 * (yy - y) / ZMAX(1, in.y1 - y)));
+					for (int yy = y; yy < in.y1; yy++) zl_ui_draw_px(d, x, yy, sc, (uint8_t)(110 - 90 * (yy - y) / ZMAX(1, in.y1 - y)));
 				}
 			}
 		int lw = c->spark ? 2 : ZMAX(2, G.theme.border_w + 1);
-		for (int i = 0; i + 1 < c->points; i++) zl_ui_draw_line(d, PX(i), PY(i), PX(i + 1), PY(i + 1), lw, c->col[s], 255);
-		if (c->spark && c->points) zl_ui_draw_circle(d, PX(c->points - 1), PY(c->points - 1), 3, c->col[s], 255);
+		for (int i = 0; i + 1 < c->points; i++) zl_ui_draw_line(d, PX(i), PY(i), PX(i + 1), PY(i + 1), lw, sc, 255);
+		if (c->spark && c->points) zl_ui_draw_circle(d, PX(c->points - 1), PY(c->points - 1), 3, sc, 255);
 #undef PX
 #undef PY
 	}
@@ -110,7 +111,7 @@ void zl_ui_chart_range(zl_ui_obj *o, int16_t mn, int16_t mx) { chart_t *c = (cha
 zl_ui_obj *zl_ui_sparkline_create(zl_ui_obj *parent, int points)
 {
 	zl_ui_obj *o = zl_ui_chart_create(parent, ZL_UI_CHART_AREA, points);
-	if (o) { ((chart_t *)o)->spark = 1; zl_ui_chart_series(o, G.theme.primary); }
+	if (o) { ((chart_t *)o)->spark = 1; zl_ui_chart_series(o, ZL_UI_COLOR_PRIMARY); }
 	return o;
 }
 
