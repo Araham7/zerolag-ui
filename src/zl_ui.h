@@ -252,7 +252,10 @@ struct zl_ui_obj {
 	zl_coord scroll_x, scroll_y;
 	zl_coord content_w, content_h;           /* size of the children (for scrolling) */
 	uint16_t flags;
-	uint8_t at, layout, place, cross, wrap, grow;
+	uint8_t at, layout, place, cross;
+	uint8_t wrap : 1;                          /* layout wraps to more lines */
+	uint8_t dying : 1;                         /* internal: deleted, waiting to be freed */
+	uint8_t grow;
 	zl_ui_style st;
 	zl_ui_cb cb;
 	void *user;

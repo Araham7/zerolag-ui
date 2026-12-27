@@ -119,6 +119,85 @@ static void memory(void)
 	CHECK(a.used == b.used, "memory back after 50 create/delete: %zu -> %zu", a.used, b.used);
 }
 
+
+/* Deleting inside callbacks: zl_ui_obj_clean() from a timer or a click used to loop
+ * forever. Objects are now freed when the callback returns; the tree must stay usable. */
+static int rebuilds, deletes_seen;
+static zl_ui_obj *rebuilt_btn;
+static void rebuild(zl_ui_obj *scr, int n)
+{
+	zl_ui_obj_clean(scr);                              /* the call that used to hang */
+	for (int i = 0; i < n; i++) zl_ui_label_create(scr, "row");
+	rebuilt_btn = zl_ui_button_create(scr, "Again");
+	rebuilds++;
+}
+static void timer_rebuild(void *u) { (void)u; rebuild(zl_ui_screen(), 20); }
+static void click_rebuild(zl_ui_obj *o, zl_ui_event *e)
+{
+	if (e->code != ZL_UI_EV_CLICKED) return;
+	zl_ui_obj *scr = zl_ui_screen();
+	rebuild(scr, 15);                                  /* o itself is deleted here */
+	CHECK(zl_ui_child_count(scr) == 16, "new children only, right after clean: %d", zl_ui_child_count(scr));
+	CHECK(zl_ui_child(scr, 0) != o, "first child is a new one");
+	zl_ui_set_cb(rebuilt_btn, click_rebuild, NULL);
+}
+static void on_delete_kill_next(zl_ui_obj *o, zl_ui_event *e)
+{
+	if (e->code != ZL_UI_EV_DELETE) return;
+	deletes_seen++;
+	if (o->next) zl_ui_obj_del(o->next);               /* a DELETE handler deletes its sibling */
+}
+static void del_self(zl_ui_obj *o, zl_ui_event *e) { if (e->code == ZL_UI_EV_CLICKED) { zl_ui_obj_del(o); zl_ui_obj_del(o); } }
+static void many_screens_timer(void *u)
+{
+	zl_ui_obj **scr = u;                               /* more subtrees than the table holds */
+	for (int i = 0; i < 20; i++) zl_ui_obj_clean(scr[i]);
+}
+
+static void deferred_delete(void)
+{
+	zl_ui_obj *s = zl_ui_screen();
+	zl_ui_obj_clean(s);
+	zl_ui_sim_wait(20);
+	zl_ui_mem_info a, b;
+	zl_ui_mem_get(&a);
+
+	int t = zl_ui_timer_add(10, timer_rebuild, NULL);
+	zl_ui_sim_wait(35);                                /* about 3 runs, each cleans 21 objects */
+	zl_ui_timer_del(t);
+	CHECK(rebuilds >= 3, "timer rebuilt the screen %d times", rebuilds);
+	CHECK(zl_ui_child_count(s) == 21, "screen has the last build only: %d", zl_ui_child_count(s));
+
+	zl_ui_set_cb(rebuilt_btn, click_rebuild, NULL);
+	zl_ui_sim_wait(20);
+	for (int k = 0; k < 3; k++) { int r = rebuilds; zl_ui_sim_tap(cx(rebuilt_btn), cy(rebuilt_btn)); CHECK(rebuilds == r + 1, "tap %d rebuilt", k); }
+
+	zl_ui_obj_clean(s);
+	zl_ui_obj *row = zl_ui_obj_create(s);
+	for (int i = 0; i < 5; i++) zl_ui_set_cb(zl_ui_label_create(row, "x"), on_delete_kill_next, NULL);
+	zl_ui_obj *me = zl_ui_button_create(s, "Bye");
+	zl_ui_set_cb(me, del_self, NULL);
+	zl_ui_sim_wait(20);
+	zl_ui_sim_tap(cx(me), cy(me));
+	CHECK(zl_ui_child_count(s) == 1, "button deleted itself (twice, safely)");
+	zl_ui_obj_del(row);
+	CHECK(deletes_seen == 5, "each label got one DELETE: %d", deletes_seen);
+
+	zl_ui_obj *scr[20];
+	for (int i = 0; i < 20; i++) { scr[i] = zl_ui_screen_create(); for (int j = 0; j < 4; j++) zl_ui_label_create(scr[i], "y"); }
+	t = zl_ui_timer_add(5, many_screens_timer, scr);
+	zl_ui_sim_wait(8);
+	zl_ui_timer_del(t);
+	int left = 0;
+	for (int i = 0; i < 20; i++) { left += zl_ui_child_count(scr[i]); zl_ui_obj_del(scr[i]); }
+	CHECK(left == 0, "20 screens cleaned from one timer: %d left", left);
+
+	zl_ui_obj_clean(s);
+	zl_ui_sim_wait(20);
+	zl_ui_mem_get(&b);
+	CHECK(a.used == b.used, "memory back after deletes inside callbacks: %zu -> %zu", a.used, b.used);
+}
+
 /* Partial redraw must give exactly the same picture as drawing everything again. */
 static void partial(int fmt, int rows)
 {
@@ -185,6 +264,7 @@ int main(void)
 	text();
 	scroll();
 	memory();
+	deferred_delete();
 	themes();
 	zl_ui_sim_close(&sim);
 	partial(ZL_UI_FMT_XRGB8888, 40);

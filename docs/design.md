@@ -27,7 +27,16 @@ Every widget is a `zl_ui_obj` with a class (`zl_ui_class`). The class gives the 
 
 Objects form a tree: `parent`, first `child`, `next` sibling. Children are drawn in order, so the last child is on top. Two roots exist: the active screen and the top layer (popups, toasts, dropdown lists, message boxes).
 
-Deleting an object inside its own event (for example a "Close" button that deletes its window) is safe: the delete waits until the event is over.
+Deleting inside a callback is safe: in an event, a timer or an animation, `zl_ui_obj_del()` and `zl_ui_obj_clean()` only mark the objects as dying and hide them; they are freed when the outermost callback returns. So a "Close" button can delete its own window, and a timer can clear the screen and build a new one in the same call. Dying objects stay in the tree until then (code around the callback may still walk it), but `zl_ui_child()` and `zl_ui_child_count()` skip them, so right after a `clean` the parent counts only the new children. A table of 16 entries (`ZL_UI_MAX_DEFERRED`) remembers which subtrees hold dying objects; when it is full the entries fold into their screens, so any number of objects can wait. Nothing is allocated for it.
+
+```mermaid
+flowchart LR
+    CB["your callback<br/>(event, timer, animation)"] --> D["zl_ui_obj_del / zl_ui_obj_clean"]
+    D --> M["mark dying + hide<br/>(stays in the tree)"]
+    M --> Q["remember the subtree<br/>(16 entries, fold into screens)"]
+    CB --> R["callback returns<br/>(outermost)"]
+    R --> F["free every dying object<br/>(DELETE event, destroy, pool)"]
+```
 
 ## Memory
 

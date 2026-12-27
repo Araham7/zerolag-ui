@@ -69,20 +69,54 @@ static void del_rec(zl_ui_obj *o)
 	zl_ui_free(o);
 }
 
+/* Deleting from inside a callback (event, timer, animation) must not free an object that
+ * the code around the callback still uses. So there the object is only marked "dying" and
+ * hidden; it stays in the tree, and it is freed when the outermost callback returns.
+ * A small table remembers where to look: an entry is a subtree that holds dying objects.
+ * When the table is full, its entries are folded into their screens (a screen holds them
+ * all), so any number of objects can wait. Nothing is allocated for this. */
 static int event_depth;
-static zl_ui_obj *del_later[16];
+#ifndef ZL_UI_MAX_DEFERRED
+#define ZL_UI_MAX_DEFERRED 16
+#endif
+static zl_ui_obj *del_later[ZL_UI_MAX_DEFERRED];
 static int ndel;
+static bool flushing;
 
-void zl_ui_obj_del(zl_ui_obj *o)
+static zl_ui_obj *root_of(zl_ui_obj *o) { while (o->parent) o = o->parent; return o; }
+
+static bool queue_scan(zl_ui_obj *o)
 {
-	if (!o || o == G.scr || o == G.top) return;
-	if (event_depth && ndel < 16) {                 /* inside an event: delete after it */
-		for (int i = 0; i < ndel; i++) if (del_later[i] == o) return;
-		o->flags |= ZL_UI_HIDDEN;
-		zl_ui_invalidate(o);
-		del_later[ndel++] = o;
-		return;
+	for (int i = 0; i < ndel; i++) if (in_tree(del_later[i], o)) return true;   /* covered */
+	if (ndel == ZL_UI_MAX_DEFERRED) {                  /* fold entries into their screens */
+		int n = 0;
+		for (int i = 0; i < ndel; i++) {
+			zl_ui_obj *r = root_of(del_later[i]);
+			int k = 0;
+			while (k < n && del_later[k] != r) k++;
+			if (k == n) del_later[n++] = r;
+		}
+		ndel = n;
+		o = root_of(o);
+		for (int i = 0; i < ndel; i++) if (del_later[i] == o) return true;
+		if (ndel == ZL_UI_MAX_DEFERRED) return false;  /* 16 screens all waiting: give up */
 	}
+	for (int i = 0; i < ndel; i++)                     /* the new entry covers old ones */
+		if (in_tree(o, del_later[i])) { del_later[i--] = del_later[--ndel]; }
+	del_later[ndel++] = o;
+	return true;
+}
+
+static void mark_dying(zl_ui_obj *o)
+{
+	o->dying = 1;
+	for (zl_ui_obj *c = o->child; c; c = c->next) mark_dying(c);
+}
+
+static void unlink_free(zl_ui_obj *o)
+{
+	for (int i = 0; i < ndel; i++)                     /* entries inside o go with it */
+		if (in_tree(o, del_later[i])) del_later[i--] = del_later[--ndel];
 	zl_ui_invalidate(o);
 	forget(o);
 	if (o->parent) {
@@ -90,18 +124,66 @@ void zl_ui_obj_del(zl_ui_obj *o)
 		while (*pp && *pp != o) pp = &(*pp)->next;
 		if (*pp) *pp = o->next;
 	}
+	mark_dying(o);                                     /* a DELETE handler can't queue them again */
 	del_rec(o);
 	G.layout_dirty = true;
 }
 
+static bool defer(zl_ui_obj *o, zl_ui_obj *scan)
+{
+	if (!queue_scan(scan)) return false;
+	o->dying = 1;
+	o->flags |= ZL_UI_HIDDEN;
+	zl_ui_invalidate(o);
+	G.layout_dirty = true;
+	if (in_tree(o, G.press)) G.press = NULL;           /* no more input for it */
+	if (in_tree(o, G.focus)) G.focus = NULL;
+	return true;
+}
+
+void zl_ui_obj_del(zl_ui_obj *o)
+{
+	if (!o || o == G.scr || o == G.top) return;
+	if (o->dying) return;                              /* already on its way out */
+	if (event_depth && defer(o, o)) return;
+	unlink_free(o);
+}
+
+/* free everything dying under o (o included) */
+static void sweep(zl_ui_obj *o)
+{
+	if (o->dying) { unlink_free(o); return; }
+	zl_ui_obj *c = o->child;
+	while (c) { zl_ui_obj *n = c->next; sweep(c); c = n; }
+}
+
 static void flush_deletes(void)
 {
-	while (ndel && !event_depth) { zl_ui_obj *o = del_later[--ndel]; zl_ui_obj_del(o); }
+	if (flushing) return;
+	flushing = true;
+	while (ndel && !event_depth) {
+		sweep(del_later[--ndel]);           /* entries never overlap, so it is still alive */
+	}
+	flushing = false;
 }
 
 void zl_ui_obj_clean(zl_ui_obj *o)
 {
-	while (o->child) zl_ui_obj_del(o->child);
+	if (!o || o->dying) return;
+	if (event_depth && o->child) {                     /* inside a callback: free them after it */
+		if (queue_scan(o)) {
+			for (zl_ui_obj *c = o->child; c; c = c->next) {
+				c->dying = 1; c->flags |= ZL_UI_HIDDEN;
+				if (in_tree(c, G.press)) G.press = NULL;
+				if (in_tree(c, G.focus)) G.focus = NULL;
+			}
+			zl_ui_invalidate(o);
+			G.layout_dirty = true;
+			o->scroll_x = o->scroll_y = 0;
+			return;
+		}
+	}
+	while (o->child) unlink_free(o->child);
 	o->scroll_x = o->scroll_y = 0;
 }
 
@@ -129,22 +211,24 @@ void zl_ui_set_grow(zl_ui_obj *o, uint8_t g) { o->grow = g; CHANGED(); }
 void zl_ui_set_flag(zl_ui_obj *o, uint16_t f, bool on)
 {
 	uint16_t old = o->flags;
+	if (o->dying) f &= (uint16_t)~ZL_UI_HIDDEN;        /* a deleted object stays hidden */
 	o->flags = on ? (uint16_t)(o->flags | f) : (uint16_t)(o->flags & ~f);
 	if (old != o->flags) { if (f & ZL_UI_HIDDEN) { G.layout_dirty = true; forget(o); } zl_ui_invalidate(o); }
 }
 bool zl_ui_has_flag(const zl_ui_obj *o, uint16_t f) { return (o->flags & f) != 0; }
-void zl_ui_set_hidden(zl_ui_obj *o, bool h) { if (!h) { o->flags &= ~ZL_UI_HIDDEN; G.layout_dirty = true; } zl_ui_set_flag(o, ZL_UI_HIDDEN, h); }
+void zl_ui_set_hidden(zl_ui_obj *o, bool h) { if (!h && !o->dying) { o->flags &= ~ZL_UI_HIDDEN; G.layout_dirty = true; } zl_ui_set_flag(o, ZL_UI_HIDDEN, h); }
 void zl_ui_set_cb(zl_ui_obj *o, zl_ui_cb cb, void *user) { o->cb = cb; o->user = user; }
 zl_coord zl_ui_width(const zl_ui_obj *o) { return (zl_coord)(o->a.x1 - o->a.x0); }
 zl_coord zl_ui_height(const zl_ui_obj *o) { return (zl_coord)(o->a.y1 - o->a.y0); }
 zl_ui_obj *zl_ui_child(const zl_ui_obj *o, int i)
 {
-	zl_ui_obj *c = o->child;
+	zl_ui_obj *c = o->child;                           /* deleted children don't count */
 	if (i < 0) i += zl_ui_child_count(o);
-	while (c && i-- > 0) c = c->next;
+	while (c && c->dying) c = c->next;
+	while (c && i-- > 0) { c = c->next; while (c && c->dying) c = c->next; }
 	return c;
 }
-int zl_ui_child_count(const zl_ui_obj *o) { int n = 0; for (zl_ui_obj *c = o->child; c; c = c->next) n++; return n; }
+int zl_ui_child_count(const zl_ui_obj *o) { int n = 0; for (zl_ui_obj *c = o->child; c; c = c->next) n += !c->dying; return n; }
 void zl_ui_relayout(void) { G.layout_dirty = true; }
 
 /* Style setters */
@@ -854,7 +938,7 @@ void zl_ui_anim_tick(uint32_t now)
 	}
 }
 
-static void anims_timers_reset(void) { memset(anims, 0, sizeof anims); memset(timers, 0, sizeof timers); ndel = 0; event_depth = 0; }
+static void anims_timers_reset(void) { memset(anims, 0, sizeof anims); memset(timers, 0, sizeof timers); ndel = 0; event_depth = 0; flushing = false; }
 
 void zl_ui_tick(uint32_t now)
 {

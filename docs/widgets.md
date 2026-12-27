@@ -16,7 +16,8 @@ zl_ui_set_hidden(o, true);
 zl_ui_set_flag(o, ZL_UI_DISABLED, true);
 zl_ui_set_bg(o, ZL_UI_RGB(30, 90, 200), 255);     /* style setters: bg, gradient, border, radius, */
 zl_ui_set_text_color(o, 0xffffff);                /* pad, text color, font, align, accent, opa, shadow */
-zl_ui_obj_del(o);
+zl_ui_obj_del(o);                                 /* also safe inside callbacks */
+zl_ui_obj_clean(o);                               /* delete all children, e.g. to rebuild a screen from a timer */
 ```
 
 Text in every widget (labels, buttons, lists, dropdown, tabs, menus, tables...) can be in any language once its script font is added with `zl_ui_font_add()`: Hindi, Bangla, Urdu (right to left), Tamil, Thai, Russian and more, also mixed in one string. See [languages.md](languages.md). The text area and keyboard take such text too, but the cursor moves by characters, not by syllables.
