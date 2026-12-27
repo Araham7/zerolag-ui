@@ -85,6 +85,25 @@ static void urdu(void)
 	zl_ui_list_add(l, ZL_UI_SYM_SETTINGS, "ترتیبات", "زبان: اردو");
 }
 
+static void nastaliq(void)
+{
+	const zl_ui_font *n = &zl_ui_font_nast_20;
+	zl_ui_obj *s = page("Urdu: Nastaliq");
+	text(s, "اردو نستعلیق", n);
+	text(s, "السلام علیکم! زیرو لیگ یو آئی میں خوش آمدید۔", n);
+	text(s, "اردو دائیں سے بائیں لکھی جاتی ہے، اور حروف آپس میں جڑتے ہیں۔", n);
+	text(s, "پاکستان، ہندوستان، لاہور، کراچی، محبت، شکریہ، زندگی", n);
+	text(s, "سال 2026 میں 3 کتابیں (English بھی)", n);
+	text(s, "شُکْرِیَہ، بِسْمِ اللّٰہِ", n);
+	zl_ui_obj *r = row(s);
+	zl_ui_obj *b = zl_ui_button_create(r, "ٹھیک ہے");
+	zl_ui_set_font(zl_ui_button_label(b), n);
+	b = zl_ui_button_create(r, "منسوخ");
+	zl_ui_button_set_kind(b, ZL_UI_BTN_OUTLINE);
+	zl_ui_set_font(zl_ui_button_label(b), n);
+	text(s, "Naskh (same text): السلام علیکم! زیرو لیگ یو آئی میں خوش آمدید۔", &zl_ui_font_20);
+}
+
 static void world(void)
 {
 	zl_ui_obj *s = page("Languages / भाषाएँ");
@@ -119,10 +138,10 @@ int main(int argc, char **argv)
 	zl_ui_sim sim;
 	if (zl_ui_sim_open(&sim, 480, 800, ZL_UI_FMT_XRGB8888, 40, pool, sizeof pool)) return 1;
 	zl_ui_font_add_world();
-	static void (*const pg[])(void) = { hindi, bangla, urdu, world };
-	static const char *nm[] = { "lang-01-hindi", "lang-02-bangla", "lang-03-urdu", "lang-04-world" };
+	static void (*const pg[])(void) = { hindi, bangla, urdu, world, nastaliq };
+	static const char *nm[] = { "lang-01-hindi", "lang-02-bangla", "lang-03-urdu", "lang-04-world", "lang-05-nastaliq" };
 	char p[256];
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 5; i++) {
 		zl_ui_obj_clean(zl_ui_top_layer());
 		pg[i](); zl_ui_sim_wait(400);
 		uint32_t t = zl_ui_sim_us();

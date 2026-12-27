@@ -22,12 +22,16 @@ static const struct { const char *sc, *text, *want; } gold[] = {
 	{ "beng", "ভালোবাসি", "4239 39:0:0:0 50:738:0:3 57:1011:0:9 43:1365:0:6 50:2114:0:9 38:2386:0:12 50:2996:0:15 51:3269:0:21 46:3541:0:18" },
 	{ "arab", "بِسْمِ", "1501 367:1220:0:0 77:1284:-239:2 507:541:0:4 79:840:17:6 679:0:0:8 77:268:-96:10" },
 	{ "arab", "الرَّحْمٰنِ", "2548 36:2304:0:0 654:2087:0:2 489:1673:0:4 932:1811:98:8 444:1022:0:10 79:1261:130:12 680:599:0:14 109:802:126:16 682:0:0:18 77:195:-330:20" },
+	{ "nast", "پاکستان", "3503 384:3201:0:0 938:3201:0:0 215:3295:-212:0 361:2895:0:2 802:2509:462:4 938:2509:0:4 686:1780:186:6 464:1439:0:8 211:1678:-529:8 331:1102:0:10 334:0:0:12 217:508:-1:12" },
+	{ "nast", "شکریہ", "2213 469:1436:436:0 938:1436:0:0 212:1859:-9:0 796:1190:481:2 432:673:0:4 419:294:-44:6 939:294:0:6 214:488:-241:6 379:0:0:8" },
+	{ "nast", "بِسْمِ", "1731 411:1412:1030:0 938:1412:0:0 213:1464:773:0 69:1464:499:2 589:561:733:4 71:1165:312:6 382:0:0:8 69:388:-291:10" },
 };
 
 static const zl_ui_font *font_of(const char *sc)
 {
 	if (!strcmp(sc, "deva")) return &zl_ui_font_deva_16;
 	if (!strcmp(sc, "beng")) return &zl_ui_font_beng_16;
+	if (!strcmp(sc, "nast")) return &zl_ui_font_nast_20;      /* Urdu Nastaliq: cursive attachment */
 	return &zl_ui_font_arab_16;
 }
 
@@ -46,7 +50,7 @@ int main(void)
 		for (int k = 0; k < n && p < (int)sizeof got - 32; k++)
 			p += snprintf(got + p, sizeof got - p, " %d:%d:%d:%d", out[k].f == f ? out[k].g : -1, (int)out[k].x, (int)out[k].y, out[k].cl);
 		CHECK(!strcmp(got, gold[i].want), "%s %s\n  got  %s\n  want %s", gold[i].sc, gold[i].text, got, gold[i].want);
-		CHECK(rtl == (gold[i].sc[0] == 'a'), "%s: rtl flag %d", gold[i].text, rtl);
+		CHECK(rtl == (gold[i].sc[0] == 'a' || gold[i].sc[0] == 'n'), "%s: rtl flag %d", gold[i].text, rtl);
 	}
 
 	/* mixed Urdu + English in one line: Unicode bidi gives this visual order (byte offsets) */
@@ -70,6 +74,9 @@ int main(void)
 	CHECK(zl_ui_font_for(&zl_ui_font_28, 0x0995, &idx) == &zl_ui_font_beng_28, "Bangla KA -> beng 28");
 	CHECK(zl_ui_font_for(&zl_ui_font_16, 'A', &idx) == &zl_ui_font_16, "Latin A stays in the widget font");
 	CHECK(zl_ui_font_for(&zl_ui_font_16, 0x0416, &idx) == &zl_ui_font_latn_16, "Cyrillic ZHE -> latn 16");
+
+	/* sizes: a 16 px widget takes the 16 px script font, not a smaller one */
+	CHECK(zl_ui_font_for(&zl_ui_font_16, 0x0627, &idx) == &zl_ui_font_arab_16, "Arabic ALEF -> arab 16");
 
 	/* with no fonts added, plain text takes the old fast path */
 	zl_ui_font_clear();

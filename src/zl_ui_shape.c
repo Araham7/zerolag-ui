@@ -29,6 +29,7 @@ typedef struct {
 #define NMAX ZL_UI_SHAPE_MAX
 static gi B[NMAX + 32];
 static int N;
+static bool RUN_RTL;      /* direction of the run being shaped (for cursive attachment) */
 static const zl_ui_otl *O;
 static uint8_t next_lig;
 
@@ -329,6 +330,20 @@ static int prev_base(int i, const lctx *c, int want)   /* want: 1 base/lig (skip
 	return -1;
 }
 
+/* A glyph that gets a new cursive parent: turn its old chain around so the whole old
+ * tree now hangs on the new parent (as the OpenType cursive rules need). */
+static void cursive_unlink(int i, int new_parent)
+{
+	if (B[i].att_t != 2 || !B[i].att) return;
+	int j = i + B[i].att;
+	int chain = B[i].att;
+	B[i].att = 0; B[i].att_t = 0;
+	if (j == new_parent || j < 0 || j >= N) return;
+	cursive_unlink(j, new_parent);
+	B[j].yo = -B[i].yo;
+	B[j].att = (int16_t)-chain; B[j].att_t = 2;
+}
+
 static bool gpos_apply(const lctx *c, int type, const uint16_t *t, int i, int *next, int *delta)
 {
 	*next = i + 1;
@@ -362,6 +377,32 @@ static bool gpos_apply(const lctx *c, int type, const uint16_t *t, int i, int *n
 		B[i].xo += S(v[0]); B[i].yo += S(v[1]); B[i].xa += S(v[2]);
 		B[k].xo += S(v[3]); B[k].yo += S(v[4]); B[k].xa += S(v[5]);
 		if (v[3] || v[4] || v[5]) *next = k + 1; else *next = k;
+		return true;
+	}
+	case 3: {
+		/* cursive: join this glyph's entry to the exit of the glyph before (logical order) */
+		const uint16_t *me = rec_find(t, 7, B[i].g);
+		if (!me || !me[3]) return false;
+		int p = i - 1;
+		while (p >= 0 && may_skip(c, p, false)) p--;
+		if (p < 0) return false;
+		const uint16_t *pr = rec_find(t, 7, B[p].g);
+		if (!pr || !pr[6]) return false;
+		int32_t ex = S(pr[4]), ey = S(pr[5]), nx = S(me[1]), ny = S(me[2]);
+		if (!RUN_RTL) {
+			B[p].xa = ex + B[p].xo;
+			int32_t d = nx + B[i].xo; B[i].xa -= d; B[i].xo -= d;
+		} else {
+			int32_t d = ex + B[p].xo; B[p].xa -= d; B[p].xo -= d;
+			B[i].xa = nx + B[i].xo;
+		}
+		int child = p, parent = i;
+		int32_t yoff = ny - ey;
+		if (!(c->lflag & 1)) { child = i; parent = p; yoff = -yoff; }
+		cursive_unlink(child, parent);
+		B[child].att_t = 2; B[child].att = (int16_t)(parent - child);
+		B[child].yo = yoff;
+		if (B[parent].att_t == 2 && B[parent].att == -B[child].att) { B[parent].att_t = 0; B[parent].att = 0; B[parent].yo = 0; }
 		return true;
 	}
 	case 4: case 6: {
@@ -991,10 +1032,21 @@ static void reorder_marks(uint32_t *cp, uint16_t *cl, int n)
  * 1/64 px relative to the run start, x growing to the right in visual order. */
 typedef struct { uint16_t g; int32_t x, y; uint16_t cl; } sg;
 
+static void cursive_prop(int i, int depth)
+{
+	if (B[i].att_t != 2 || depth > 64) return;
+	int j = i + B[i].att;
+	B[i].att_t = 0; B[i].att = 0;
+	if (j < 0 || j >= N) return;
+	cursive_prop(j, depth + 1);
+	B[i].yo += B[j].yo;
+}
+
 static int shape_run(const zl_ui_font *f, const uint32_t *cps, const uint16_t *cls, int n, bool rtl, sg *out, int max, int32_t *width)
 {
 	O = f->otl;
 	cur_font = f;
+	RUN_RTL = rtl;
 	N = 0;
 	next_lig = 0;
 	static uint32_t c2[NMAX];
@@ -1026,6 +1078,8 @@ static int shape_run(const zl_ui_font *f, const uint32_t *cps, const uint16_t *c
 	if (!indic) for (int i = 0; i < N; i++) if (is_mark_g(B[i].g)) B[i].xa = 0;     /* marks take no room */
 	/* joiners take no room and are not drawn */
 	for (int i = 0; i < N; i++) if (B[i].flags & (GF_ZWJ | GF_ZWNJ)) B[i].xa = 0;
+	/* cursive chains: each glyph takes the height of the glyph it hangs on */
+	for (int i = 0; i < N; i++) cursive_prop(i, 0);
 	int32_t tot = 0;
 	for (int i = 0; i < N; i++) tot += B[i].xa;
 	/* origin of each glyph, font units, visual x */

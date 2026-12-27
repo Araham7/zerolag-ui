@@ -69,6 +69,6 @@ o.append(f"static const zl_ui_glyph gl[{len(glyphs)}] = {{")
 for g in glyphs:
     o.append(f"  {{{g[1]},{g[2]},{g[3]},{g[4]},{g[5]},{g[6]}}},")
 o.append("};")
-o.append(f"const zl_ui_font zl_ui_{name} = {{ {asc + desc}, {asc}, 4, {len(glyphs)}, cp, gl, bmp, 0 }};")
+o.append(f"const zl_ui_font zl_ui_{name} = {{ {asc + desc}, {asc}, 4, {len(glyphs)}, cp, gl, bmp, 0, NULL, {px} }};")
 print("\n".join(o))
 print(f"{name}: {len(glyphs)} glyphs, {len(bmp)} bytes bitmap", file=sys.stderr)

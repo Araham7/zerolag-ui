@@ -65,6 +65,7 @@ typedef struct zl_ui_font {
 	const uint8_t *bmp;
 	const struct zl_ui_font *fallback;         /* asked when a code point is missing */
 	const zl_ui_otl *otl;                      /* shaping rules (script fonts), else NULL */
+	uint8_t px;                                /* size in pixels (to pick the closest added font) */
 } zl_ui_font;
 
 /* ---------------------------------------------------------------- languages and scripts
@@ -89,6 +90,7 @@ void zl_ui_font_add_world(void);                   /* every script font below (b
 extern const zl_ui_font zl_ui_font_deva_14, zl_ui_font_deva_16, zl_ui_font_deva_20, zl_ui_font_deva_28;  /* Hindi... */
 extern const zl_ui_font zl_ui_font_beng_14, zl_ui_font_beng_16, zl_ui_font_beng_20, zl_ui_font_beng_28;  /* Bangla */
 extern const zl_ui_font zl_ui_font_arab_14, zl_ui_font_arab_16, zl_ui_font_arab_20, zl_ui_font_arab_28;  /* Urdu, Arabic */
+extern const zl_ui_font zl_ui_font_nast_20;  /* Urdu in Nastaliq style (add it instead of arab for Urdu) */
 extern const zl_ui_font zl_ui_font_latn_14, zl_ui_font_latn_16, zl_ui_font_latn_20;  /* Cyrillic, Greek, more Latin */
 extern const zl_ui_font zl_ui_font_guru_16, zl_ui_font_gujr_16, zl_ui_font_orya_16, zl_ui_font_taml_16,
                         zl_ui_font_telu_16, zl_ui_font_knda_16, zl_ui_font_mlym_16, zl_ui_font_hebr_16,

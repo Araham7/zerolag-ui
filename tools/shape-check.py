@@ -6,7 +6,8 @@ A word passes when the glyphs are the same and every glyph is within 1 px of Har
 import json, subprocess, sys
 import uharfbuzz as hb
 script, ttf, names, words = sys.argv[1:5]
-PX = 16
+import os
+PX = int(os.environ.get("PX", "16"))
 glist = json.load(open(names))
 blob = hb.Blob.from_file_path(ttf); face = hb.Face(blob); font = hb.Font(face)
 upem = face.upem

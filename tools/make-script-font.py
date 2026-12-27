@@ -164,7 +164,7 @@ def rules_chain(st, ty, gpos):
         b.put(3, len(bt)); [b.ref(cov(c)) for c in bt]
         b.put(len(ip)); [b.ref(cov(c)) for c in ip]
         b.put(len(la)); [b.ref(cov(c)) for c in la]
-        rr = [(x.SequenceIndex, x.LookupListIndex) for x in (st.PosLookupRecord if gpos else st.SubstLookupRecord)]
+        rr = [(x.SequenceIndex, x.LookupListIndex + (gsub_n if gpos else 0)) for x in (st.PosLookupRecord if gpos else st.SubstLookupRecord)]
         b.put(len(rr)); [b.put(s_, l_) for s_, l_ in rr]
         return b
     def rule(r, by_class):
@@ -175,7 +175,7 @@ def rules_chain(st, ty, gpos):
             bt, ip, la = [], (r.Input if not by_class else r.Class), []
         conv = (lambda x: x) if by_class else L
         rb.put(len(bt), *[conv(x) for x in bt]); rb.put(len(ip), *[conv(x) for x in ip]); rb.put(len(la), *[conv(x) for x in la])
-        rr = [(x.SequenceIndex, x.LookupListIndex) for x in (r.PosLookupRecord if gpos else r.SubstLookupRecord)]
+        rr = [(x.SequenceIndex, x.LookupListIndex + (gsub_n if gpos else 0)) for x in (r.PosLookupRecord if gpos else r.SubstLookupRecord)]
         rb.put(len(rr)); [rb.put(s_, l_) for s_, l_ in rr]
         return rb
     def ruleset(rs, by_class):
@@ -352,7 +352,7 @@ o.append(f"static const uint32_t sub[{max(1, len(SUB))}] = {{ " + ", ".join(str(
 o.append(f"static const uint32_t look[{max(1, len(LOOK))}] = {{ " + ", ".join(str(x) for x in LOOK or [0]) + " };")
 o.append(f"static const zl_ui_otl otl = {{ d, sub, look, {off_cls}, {off_adv}, {off_feat}, {off_ms}, {off_canon},")
 o.append(f"\t{len(gls)}, {upem}, {len(LOOK)}, {len(feat_list)}, {len(ms)}, {len(canon)}, {ms_first}, {sid}, {px} }};")
-o.append(f"const zl_ui_font {name} = {{ {line_h}, {base}, 4, {len(entries)}, cp, gl, bmp, NULL, &otl }};")
+o.append(f"const zl_ui_font {name} = {{ {line_h}, {base}, 4, {len(entries)}, cp, gl, bmp, NULL, &otl, {px} }};")
 print("\n".join(o))
 import os, json
 if os.environ.get("ZL_GLYPH_NAMES"):

@@ -1145,4 +1145,4 @@ static const zl_ui_glyph gl[221] = {
   {21703,17,17,13,0,6},
   {21820,17,17,14,0,5},
 };
-const zl_ui_font zl_ui_font_20 = { 24, 19, 4, 221, cp, gl, bmp, 0 };
+const zl_ui_font zl_ui_font_20 = { 24, 19, 4, 221, cp, gl, bmp, 0, NULL, 20 };

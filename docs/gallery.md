@@ -98,6 +98,10 @@ Made by `demos/languages.c` (480x800). Hindi conjuncts and matras, Bangla, Urdu 
 |---|---|
 | ![Urdu](../screenshots/lang-03-urdu.png) | ![World](../screenshots/lang-04-world.png) |
 
+| Urdu Nastaliq |
+|---|
+| ![Urdu Nastaliq](../screenshots/lang-05-nastaliq.png) |
+
 ## Drawn by the GPU (OpenGL ES 2)
 
 The same pages drawn by the OpenGL ES 2 renderer instead of the CPU (Mesa llvmpipe on a PC). They match the CPU pictures above. More in [gpu.md](gpu.md).
