@@ -92,7 +92,7 @@ Supported: rectangles with rounded corners, vertical gradients, borders, soft sh
 
 ## Text
 
-Fonts are 4-bit antialiased bitmaps, proportional, made by `tools/make-font.py` from DejaVu Sans: 12, 14, 16 and 20 px with Latin-1 (accents, °, µ, ä, é...), 28 and 40 px with ASCII, 64 px with only digits and number signs (`zl_ui_font_num_64`), plus about 30 symbols used as icons (`ZL_UI_SYM_*`: check, arrows, home, settings, Wi-Fi style, battery bolt...). A missing character is looked up in the font's fallback, then drawn as a box.
+Fonts are 4-bit antialiased bitmaps, proportional, made by `tools/make-font.py` from DejaVu Sans: 12, 14, 16 and 20 px with Latin-1 (accents, °, µ, ä, é...), 28 and 40 px with ASCII, 64 px with only digits and number signs (`zl_ui_font_num_64`), and 12 and 14 px of DejaVu Sans Mono for the log view (`zl_ui_font_mono_12`, `zl_ui_font_mono_14`), plus about 30 symbols used as icons (`ZL_UI_SYM_*`: check, arrows, home, settings, Wi-Fi style, battery bolt...). A missing character is looked up in the font's fallback, then drawn as a box.
 
 Text is UTF-8. Labels can wrap at words, clip, end with dots, or scroll sideways. For a news line that rests, loops and also runs right to left, use the marquee widget.
 
@@ -119,4 +119,4 @@ and light or dark colors. On top of that come 20 ready color themes (`zl_ui_use_
 
 ## Make your own widget
 
-Make a struct that starts with `zl_ui_obj`, a `zl_ui_class` with your functions, and a create function that calls `zl_ui_obj_make(&my_class, parent)`. Draw with the public `zl_ui_draw_*` functions inside `draw`. The 69 built-in widgets are made the same way; `src/w_basic.c` is the simplest file to read first.
+Make a struct that starts with `zl_ui_obj`, a `zl_ui_class` with your functions, and a create function that calls `zl_ui_obj_make(&my_class, parent)`. Draw with the public `zl_ui_draw_*` functions inside `draw`. The 74 built-in widgets are made the same way; `src/w_basic.c` is the simplest file to read first.

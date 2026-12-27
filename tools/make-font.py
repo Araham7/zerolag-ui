@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """make-font.py: make a zerolag-ui bitmap font (C file) from a TTF font.
 
-Use: make-font.py FONT.ttf PX NAME [latin1 | num] > NAME.c
-(num: only digits and the signs of a number, for big readings)
+Use: make-font.py FONT.ttf PX NAME [latin1 | num | ascii] > NAME.c
+(num: only digits and the signs of a number, for big readings; ascii: plain ASCII, no symbols)
 Each glyph is a 4-bit alpha bitmap (antialiased), proportional width. The C file holds
 only data; zerolag-ui's text code reads it. The glyph shapes keep the license of the
 source font (written at the top of the file).
@@ -22,6 +22,8 @@ SYMS = "…✓✕◀▶▲▼←↑→↓★☆●○☰⚙⌂♪⚡☀☁✎⌫
 cps += [ord(c) for c in SYMS]
 if len(sys.argv) > 4 and sys.argv[4] == "num":
     cps = [ord(c) for c in " +,-.0123456789:%°−"]
+if len(sys.argv) > 4 and sys.argv[4] == "ascii":
+    cps = list(range(32, 127))
 cps = sorted(set(cps))
 
 def shape(ch):

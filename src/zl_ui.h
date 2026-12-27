@@ -113,6 +113,8 @@ extern const zl_ui_font zl_ui_font_hans_demo_16, zl_ui_font_hans_demo_20, zl_ui_
 extern const zl_ui_font zl_ui_font_12, zl_ui_font_14, zl_ui_font_16, zl_ui_font_20, zl_ui_font_28, zl_ui_font_40;
 /* Only digits and + - . , : % and the degree sign, 64 px (16 KB): for zl_ui_bignum on big screens. */
 extern const zl_ui_font zl_ui_font_num_64;
+/* Letters of one width (ASCII, DejaVu Sans Mono), for the log view and tables of numbers. */
+extern const zl_ui_font zl_ui_font_mono_12, zl_ui_font_mono_14;
 
 /* Symbols that the built-in fonts carry (UTF-8). Use them as icons in any text. */
 #define ZL_UI_SYM_OK       "\xE2\x9C\x93"   /* check mark */
@@ -227,6 +229,7 @@ typedef struct zl_ui_class {
 	void (*layout)(zl_ui_obj *o);              /* after its area is known (place parts) */
 	uint8_t value;                             /* 1 = struct starts with zl_ui_valobj fields */
 	uint8_t keep_size;                         /* 1 = not stretched by ZL_UI_PLACE_STRETCH */
+	uint8_t own_press;                         /* 1 = redraws itself on PRESSED / RELEASED, only the part it needs */
 	uint8_t touch_only;                        /* 1 = keys and encoder don't stop on it */
 	void (*changed)(zl_ui_obj *o);             /* value set by code: redraw only what changed (NULL = all) */
 } zl_ui_class;
@@ -651,6 +654,36 @@ void zl_ui_shade_clear(zl_ui_obj *shade);
 void zl_ui_shade_open(zl_ui_obj *shade, bool open);
 bool zl_ui_shade_is_open(const zl_ui_obj *shade);
 void zl_ui_shade_set_texts(zl_ui_obj *shade, const char *clear, const char *empty);   /* "Clear all", "No notifications" */
+
+/* ------------------------------------------------------------------ widgets: panels */
+
+/* PIN entry: dots and a number pad. Event READY when all digits are typed; read them with
+ * zl_ui_pin_get, then tell the user with zl_ui_pin_result (false = red shake; both empty it). */
+zl_ui_obj *zl_ui_pin_create(zl_ui_obj *parent, int digits);          /* 1..12 */
+const char *zl_ui_pin_get(const zl_ui_obj *pin);
+void zl_ui_pin_result(zl_ui_obj *pin, bool ok);
+void zl_ui_pin_clear(zl_ui_obj *pin);
+/* Slide the knob to the right end: event READY (and on to the start again after zl_ui_swipe_reset). */
+zl_ui_obj *zl_ui_swipe_create(zl_ui_obj *parent, const char *text);
+void zl_ui_swipe_reset(zl_ui_obj *sw);
+/* Tank with a level, marks and limits. zl_ui_set_value redraws only the band that changed. */
+zl_ui_obj *zl_ui_tank_create(zl_ui_obj *parent, int32_t min, int32_t max, int32_t val, const char *unit);
+void zl_ui_tank_set_limits(zl_ui_obj *tank, int32_t low, int32_t high);   /* warning color outside */
+/* Alarm list of a machine. An alarm stays until it is gone AND somebody has seen it:
+ * tap = seen (event VALUE_CHANGED, param = id). Not seen: its mark blinks. */
+enum { ZL_UI_ALARM_INFO, ZL_UI_ALARM_WARNING, ZL_UI_ALARM_ERROR };
+zl_ui_obj *zl_ui_alarms_create(zl_ui_obj *parent);
+void zl_ui_alarms_raise(zl_ui_obj *al, int id, uint8_t level, const char *text, const char *time);
+void zl_ui_alarms_gone(zl_ui_obj *al, int id);
+void zl_ui_alarms_ack(zl_ui_obj *al, int id);                        /* seen; id -1 = all */
+int  zl_ui_alarms_count(const zl_ui_obj *al, bool not_seen);         /* all, or only those not seen yet */
+/* Log / terminal: the last lines of text (up to cols bytes each) in one block of the pool.
+ * Follows the newest line; drag to look back. ASCII, or any language after zl_ui_font_add. */
+enum { ZL_UI_LOG_NORMAL, ZL_UI_LOG_DIM, ZL_UI_LOG_OK, ZL_UI_LOG_WARN, ZL_UI_LOG_ERROR };
+zl_ui_obj *zl_ui_log_create(zl_ui_obj *parent, int lines, int cols);
+void zl_ui_log_add(zl_ui_obj *log, uint8_t kind, const char *text);
+void zl_ui_log_addf(zl_ui_obj *log, uint8_t kind, const char *fmt, ...);
+void zl_ui_log_clear(zl_ui_obj *log);
 
 #ifdef __cplusplus
 }

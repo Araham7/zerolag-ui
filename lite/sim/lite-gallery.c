@@ -4,6 +4,7 @@
 #include "screens2.h"
 #include "screens3.h"
 #include "screens4.h"
+#include "screens5.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -143,6 +144,20 @@ int main(int argc, char **argv)
 	zll_key(ZLL_KEY_RIGHT); CHECK(ib.val == 1, "icon bar: RIGHT");
 	zll_key(ZLL_KEY_LEFT); zll_key(ZLL_KEY_LEFT); CHECK(ib.val == 3, "icon bar wraps");
 	SHOT("21-tiles");
+	make_screens5();
+	zll_show(&s_pin);
+	zll_key(ZLL_KEY_OK); zll_key(ZLL_KEY_UP); zll_key(ZLL_KEY_OK); zll_key(ZLL_KEY_DOWN); zll_key(ZLL_KEY_OK);
+	zll_key(ZLL_KEY_UP); zll_key(ZLL_KEY_UP);
+	SHOT("22-pin");
+	zll_key(ZLL_KEY_OK); zll_key(ZLL_KEY_BACK); zll_key(ZLL_KEY_OK); zll_key(ZLL_KEY_OK);
+	CHECK(pn_done == 1 && !strcmp(pn_buf, "1900") && !zll_editing(&pn), "PIN: digits, BACK, READY");
+	zll_key(ZLL_KEY_OK); zll_key(ZLL_KEY_LEFT); CHECK(!zll_editing(&pn), "PIN: LEFT at the start leaves it");
+	zll_show(&s_plant); SHOT("23-plant");
+	CHECK(!memcmp(lg_buf, "Start", 6) && !memcmp(lg_buf + 48, "Valve 2 open", 12), "log keeps the last lines, cut to the width");
+	zll_set_value(&tk[0], 1000); zll_set_value(&tk[1], 0); zll_tick(now += 100);
+	uint16_t sent = zll_pages_sent();
+	for (int i = 0; i < 8; i++) zll_tick(now += 100);
+	CHECK(zll_pages_sent() == sent, "full and empty tanks have no waves");
 	printf("zll_obj is %zu bytes here (22 on AVR)\n", sizeof(zll_obj));
 	printf("lite-gallery: %s\n", fails ? "FAIL" : "PASS");
 	return fails;

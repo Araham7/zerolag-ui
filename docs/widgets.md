@@ -1,6 +1,6 @@
 # Widgets
 
-zerolag-ui has **69 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
+zerolag-ui has **74 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
 
 Want to try a screen layout with the mouse first? Use [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio), the drag and drop designer for these widgets, in the browser.
 
@@ -237,6 +237,41 @@ stateDiagram-v2
 
 While the shade is closed, a strip of half a touch target at the top edge belongs to it (14 px on small screens, 20 or 24 px on bigger ones), so don't put small buttons there.
 
+## 11. Machine and door panels (5)
+
+![Tanks, alarm list, log view](../screenshots/phone-16-machine.png)
+
+| Widget | Create | Notes |
+|---|---|---|
+| PIN entry | `zl_ui_pin_create(p, 4)` | 1 to 12 digits, touch or number keys; event READY when all are typed, `zl_ui_pin_get`, then `zl_ui_pin_result(pin, ok)` (wrong = red and shakes; both empty it) |
+| Swipe to unlock | `zl_ui_swipe_create(p, "Swipe to unlock")` | READY only when the knob is dragged to the end, otherwise it goes back; `zl_ui_swipe_reset`. Good for steps nobody should start by a wrong tap |
+| Tank | `zl_ui_tank_create(p, 0, 1000, 640, "L")` | `zl_ui_set_value` redraws only the band that changed; `zl_ui_tank_set_limits(tank, 100, 900)` marks the limits and changes the color outside them |
+| Alarm list | `zl_ui_alarms_create(p)` | `zl_ui_alarms_raise(list, id, ZL_UI_ALARM_ERROR, "Motor too hot", "10:47")`, `zl_ui_alarms_gone(list, id)`, tap or `zl_ui_alarms_ack(list, id)` = seen, `zl_ui_alarms_count(list, not_seen)` |
+| Log view | `zl_ui_log_create(p, 40, 60)` | the last 40 lines of up to 60 bytes in one block, no memory per line; `zl_ui_log_add(log, ZL_UI_LOG_WARN, "text")`, `zl_ui_log_addf` with a format; follows the newest line, drag to look back; letters of one width (DejaVu Sans Mono, 5 KB per size, linked only with this widget) |
+
+![PIN entry and swipe to unlock](../screenshots/phone-15-lock.png)
+
+```c
+static void on_pin(zl_ui_obj *pin, zl_ui_event *e)
+{
+	if (e->code == ZL_UI_EV_READY) zl_ui_pin_result(pin, check_pin(zl_ui_pin_get(pin)));   /* check_pin is yours */
+}
+```
+
+An alarm leaves the list only when it is over **and** somebody has seen it, so a short fault at night is still there in the morning:
+
+```mermaid
+stateDiagram-v2
+    [*] --> New: raise
+    New --> Seen: tap or ack
+    New --> Over: gone
+    Seen --> [*]: gone
+    Over --> [*]: tap or ack
+    Over --> New: raise again
+```
+
+New: full mark, blinks. Seen: full mark, quiet. Over but not seen: ring, blinks.
+
 ## Dark theme
 
 The same widgets in dark colors (`zl_ui_theme_auto(&t, w, h, true)`):
@@ -263,6 +298,7 @@ The same pages on a 240x320 ESP32 style screen, with the small size class picked
 | Gauges and indicators | 9 |
 | Readings and notices | 4 |
 | App shell | 5 |
-| **Total** | **69** |
+| Machine and door panels | 5 |
+| **Total** | **74** |
 
-The lite edition for Uno / Nano / Mega has its own 48 widgets and 143 icons: see [lite.md](lite.md).
+The lite edition for Uno / Nano / Mega has its own 51 widgets and 143 icons: see [lite.md](lite.md).

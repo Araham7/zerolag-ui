@@ -253,7 +253,7 @@ zll_screen *zll_current(void) { return zll__S; }
 void zll_set_value(zll_obj *o, int16_t v)
 {
 	uint8_t t = o->type;
-	if (t == ZLL_BAR || t == ZLL_SLIDER || t == ZLL_GAUGE || t == ZLL_SPINBOX || t == ZLL_KNOB || t == ZLL_THERMO) {
+	if (t == ZLL_BAR || t == ZLL_SLIDER || t == ZLL_GAUGE || t == ZLL_SPINBOX || t == ZLL_KNOB || t == ZLL_THERMO || t == ZLL_TANK) {
 		if (v < o->min) v = o->min;
 		if (v > o->max) v = o->max;
 	}

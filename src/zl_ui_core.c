@@ -796,6 +796,8 @@ static void snap(zl_ui_obj *o)
 	zl_ui_scroll_to(o, hx ? (zl_coord)t : o->scroll_x, hx ? o->scroll_y : (zl_coord)t, true);
 }
 
+static void press_redraw(zl_ui_obj *o) { if (!o->cls->own_press) zl_ui_invalidate(o); }
+
 void zl_ui_pointer(zl_coord x, zl_coord y, bool down)
 {
 	int dx = x - G.px, dy = y - G.py;
@@ -816,7 +818,7 @@ void zl_ui_pointer(zl_coord x, zl_coord y, bool down)
 		if (G.press) {
 			G.press_inside = true;
 			G.press->flags |= ZL_UI_PRESSED;
-			zl_ui_invalidate(G.press);
+			press_redraw(G.press);
 			if (G.press->flags & ZL_UI_FOCUSABLE) zl_ui_focus(G.press);
 			zl_ui_send(G.press, ZL_UI_EV_PRESSED, 0);
 		}
@@ -835,7 +837,7 @@ void zl_ui_pointer(zl_coord x, zl_coord y, bool down)
 				G.scrolling = true;
 				if (G.press) {
 					G.press->flags &= ~ZL_UI_PRESSED;
-					zl_ui_invalidate(G.press);
+					press_redraw(G.press);
 					zl_ui_send(G.press, ZL_UI_EV_PRESS_LOST, 0);
 					G.press = NULL;
 				}
@@ -852,7 +854,7 @@ void zl_ui_pointer(zl_coord x, zl_coord y, bool down)
 			if (!lock && in != G.press_inside) {
 				G.press_inside = in;
 				if (in) G.press->flags |= ZL_UI_PRESSED; else G.press->flags &= ~ZL_UI_PRESSED;
-				zl_ui_invalidate(G.press);
+				press_redraw(G.press);
 			}
 			if (lock || in) zl_ui_send(G.press, ZL_UI_EV_PRESSING, 0);
 		}
@@ -878,7 +880,7 @@ void zl_ui_pointer(zl_coord x, zl_coord y, bool down)
 			zl_ui_obj *p = G.press;
 			bool in = zl_ui_area_in(&p->a, x, y) || (p->flags & ZL_UI_PRESS_LOCK);
 			p->flags &= ~ZL_UI_PRESSED;
-			zl_ui_invalidate(p);
+			press_redraw(p);
 			zl_ui_send(p, ZL_UI_EV_RELEASED, 0);
 			if (in && !G.long_sent && G.press == p) {
 				if (p->flags & ZL_UI_CHECKABLE) {

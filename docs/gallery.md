@@ -18,7 +18,7 @@ The same screen in every ready theme, switched while the app runs. Details and e
 
 ![All themes](../screenshots/themes-all.png)
 
-## Full edition: 69 widgets
+## Full edition: 74 widgets
 
 ### Basic widgets: label, buttons, checkbox, radio, switch, LED, badge, chip, card, icon, avatar, divider, line
 
@@ -100,6 +100,15 @@ Moving (`demos/notices.c`): the marquee in English, Hindi and Urdu, and only the
 | ![14-shade phone](../screenshots/phone-14-shade.png) | ![14-shade esp32](../screenshots/esp32-14-shade.png) |
 | ![14-shade phone dark](../screenshots/phone-14-shade-dark.png) | ![14-shade esp32 dark](../screenshots/esp32-14-shade-dark.png) |
 
+### Machine and door panels: PIN entry, swipe to unlock, tanks, alarm list, log view
+
+| Phone 480x800 | ESP32 240x320 |
+|---|---|
+| ![15-lock phone](../screenshots/phone-15-lock.png) | ![15-lock esp32](../screenshots/esp32-15-lock.png) |
+| ![15-lock phone dark](../screenshots/phone-15-lock-dark.png) | ![15-lock esp32 dark](../screenshots/esp32-15-lock-dark.png) |
+| ![16-machine phone](../screenshots/phone-16-machine.png) | ![16-machine esp32](../screenshots/esp32-16-machine.png) |
+| ![16-machine phone dark](../screenshots/phone-16-machine-dark.png) | ![16-machine esp32 dark](../screenshots/esp32-16-machine-dark.png) |
+
 ### Dark theme
 
 | Phone 480x800 | ESP32 240x320 |
@@ -140,7 +149,7 @@ The same pages drawn by the OpenGL ES 2 renderer instead of the CPU (Mesa llvmpi
 
 ## Lite edition: Arduino Uno / Nano / Mega, 128x64 OLED
 
-48 widgets on a 1-bit OLED, drawn 4 times bigger. Widget list and sizes: [lite.md](lite.md).
+51 widgets on a 1-bit OLED, drawn 4 times bigger. Widget list and sizes: [lite.md](lite.md).
 
 | | |
 |---|---|
@@ -177,7 +186,9 @@ The same pages drawn by the OpenGL ES 2 renderer instead of the CPU (Mesa llvmpi
 | page 4 | icons at 2x and 3x |
 | ![](../screenshots/lite-20-icon-menu.png) | |
 | icon menu (`Icon_Room_Menu`) | |
-| ![](../screenshots/lite-21-tiles.png) | |
-| on / off tiles and icon bar | |
+| ![](../screenshots/lite-21-tiles.png) | ![](../screenshots/lite-22-pin.png) |
+| on / off tiles and icon bar | PIN entry |
+| ![](../screenshots/lite-23-plant.png) | |
+| tanks and log | |
 
 Make them again: `make screens` (writes `screenshots/`). The widget list with functions is in [widgets.md](widgets.md) and [lite.md](lite.md).

@@ -37,7 +37,7 @@
 extern "C" {
 #endif
 
-#define ZLL_VERSION "0.4.0"
+#define ZLL_VERSION "0.5.0"
 
 /* ------------------------------------------------------------ display */
 
@@ -65,6 +65,8 @@ enum {
 	ZLL_BIGICON,
 	/* 0.4 */
 	ZLL_ICONBAR, ZLL_TILE,
+	/* 0.5 */
+	ZLL_PIN, ZLL_TANK, ZLL_LOG,
 	ZLL_TYPE_COUNT
 };
 
@@ -135,6 +137,8 @@ void zll_knob(zll_obj *o, uint8_t x, uint8_t y, uint8_t size, int16_t min, int16
 /* Segment level meter 0..100 (VU meter) with a falling peak mark. */
 void zll_level(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, uint8_t h, int16_t percent);
 void zll_thermo(zll_obj *o, uint8_t x, uint8_t y, uint8_t h, int16_t min, int16_t max, int16_t val);
+/* Tank with its level and the percent in it; the surface has small waves. */
+void zll_tank(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, uint8_t h, int16_t min, int16_t max, int16_t val);
 void zll_compass(zll_obj *o, uint8_t x, uint8_t y, uint8_t size, int16_t heading_deg);
 
 /* --- choices and navigation */
@@ -184,6 +188,9 @@ void zll_barchart(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_
 void zll_chart_push(zll_obj *o, uint8_t v);   /* shift a new value in (chart, barchart) */
 /* Table "Name|Temp\nRoom|24\nOut|12": '|' = next cell, '\n' = next row; ZLL_INVERT = header row. */
 void zll_table(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, const char *cells, uint8_t flags);
+/* Log: the last lines of text. buf (rows * cols bytes) is yours: 21 columns fill 128 pixels. */
+void zll_log(zll_obj *o, uint8_t x, uint8_t y, char *buf, uint8_t rows, uint8_t cols);
+void zll_log_add(zll_obj *o, const char *text, uint8_t pgm);
 /* Big 7-segment digits: digit_h 10..64 px, digits = how many places (right aligned). */
 void zll_seg7(zll_obj *o, uint8_t x, uint8_t y, uint8_t digit_h, uint8_t digits, int16_t val, uint8_t dec);
 
@@ -204,6 +211,9 @@ void zll_textinput(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, char *buf, uint8
  * zll_keypad_key() = the key), BACK ends. */
 void zll_keypad(zll_obj *o, uint8_t x, uint8_t y, uint8_t w, uint8_t h, const char *keys, uint8_t flags, zll_cb cb);
 char zll_keypad_key(const zll_obj *kp);
+/* PIN entry in your buffer (size = digits + 1). OK starts, UP / DOWN turn the digit, OK takes it,
+ * BACK or LEFT goes back. After the last one ZLL_EV_CLICK; zll_set_value(o, 0) empties it. */
+void zll_pin(zll_obj *o, uint8_t x, uint8_t y, char *buf, uint8_t digits, zll_cb cb);
 
 /* ------------------------------------------------------------ screens and changes */
 

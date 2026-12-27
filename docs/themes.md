@@ -84,6 +84,12 @@ The alert banners mix their color (`primary`, `success`, `warning`, `danger`) in
 
 ![App bar, settings rows and bottom navigation in all 20 themes](../screenshots/shell-themes.png)
 
+## Tanks, alarms and the log in every theme
+
+A tank takes `primary`, `danger` below the low limit and `warning` above the high one. The log mixes `success`, `warning` and `danger` a little with the text color, so that thin letters stay readable on every surface.
+
+![Tanks, alarm list and log view in all 20 themes](../screenshots/panel-themes.png)
+
 ## The lite edition (1-bit OLED)
 
 A 1-bit screen has only two colors, so the lite edition has its own small style options instead (inverted screen and the OLED contrast). See [lite.md](lite.md).

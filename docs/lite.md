@@ -1,8 +1,8 @@
 # zerolag-ui-lite: for Arduino Uno, Nano, Mega and other small RAM boards
 
-> **Short answer: the full zerolag-ui does not fit an Arduino Uno. zerolag-ui-lite does, with 48 widgets and 143 icons.**
+> **Short answer: the full zerolag-ui does not fit an Arduino Uno. zerolag-ui-lite does, with 51 widgets and 143 icons.**
 >
-> An Uno (ATmega328P) has **2 KB RAM and 32 KB flash**. The full toolkit needs a color screen buffer, a memory pool of several KB and about 65 KB of code plus fonts, so it is made for 32-bit boards. zerolag-ui-lite is a separate, much smaller toolkit for 1-bit OLED screens: **48 widgets and 143 hand drawn icons; each widget is only 22 bytes of RAM, and each widget's code and each icon is linked only if your sketch uses it.**
+> An Uno (ATmega328P) has **2 KB RAM and 32 KB flash**. The full toolkit needs a color screen buffer, a memory pool of several KB and about 72 KB of code plus fonts, so it is made for 32-bit boards. zerolag-ui-lite is a separate, much smaller toolkit for 1-bit OLED screens: **51 widgets and 143 hand drawn icons; each widget is only 22 bytes of RAM, and each widget's code and each icon is linked only if your sketch uses it.**
 
 ![Menu](../screenshots/lite-1-menu.png) ![Navigation](../screenshots/lite-05-navigation.png)
 
@@ -42,9 +42,9 @@ flowchart LR
 5. **Everything constant stays in flash** (PROGMEM): the 5x7 font (520 bytes, drawn by hand for this project), the 20 symbols (160 bytes, also hand drawn), month names, and your texts if you write them with `PSTR("...")` and the `ZLL_PGM` flag.
 6. **Integer math only.** Round widgets use a 7-entry sine table and straight lines; no floats, so the float library is never linked.
 
-## The 48 widgets and what each costs
+## The 51 widgets and what each costs
 
-Marquee, big number, scroll bar and alert banner are also in the full edition, for color screens: [widgets.md](widgets.md#9-readings-and-notices-4).
+Marquee, big number, scroll bar, alert banner, tile, PIN entry, tank and log are also in the full edition, for color screens: [widgets.md](widgets.md).
 
 Flash = how much the program grows when you add that widget to a sketch that has only a label (ATmega328P, avr-gcc -Os -flto, unused code dropped). The base (core, page buffer, OLED driver, font, one label) is **3.6 KB flash and about 200 B RAM**. Round widgets (gauge, knob, compass, analog clock) share about 1 KB of circle code, so the second one costs less than the table shows. RAM for every widget is its 22-byte `zll_obj` (plus your own arrays for charts and text input).
 
@@ -78,6 +78,7 @@ Flash = how much the program grows when you add that widget to a sketch that has
 | gauge | `zll_gauge` | half dial with needle | 2.1 KB |
 | knob | `zll_knob` | 270 degree knob, LEFT / RIGHT | 2.2 KB |
 | thermo | `zll_thermo` | thermometer with scale | 1.2 KB |
+| tank | `zll_tank` | tank with level, small waves and percent | 1.3 KB |
 | compass | `zll_compass` | compass rose with heading | 2.1 KB |
 | **Time** | | | |
 | clock | `zll_clock` | digital clock, seconds optional, scale 1 to 4 | 668 B |
@@ -88,6 +89,7 @@ Flash = how much the program grows when you add that widget to a sketch that has
 | chart | `zll_chart` | line chart with frame, grid, last value | 1.5 KB |
 | barchart | `zll_barchart` | bar chart | 770 B |
 | table | `zll_table` | grid of cells, header row | 936 B |
+| log | `zll_log + zll_log_add` | the last lines of text, in your buffer (rows x columns bytes) | 512 B |
 | scrollbar | `zll_scrollbar` | for your own long content | 754 B |
 | **Navigation and status** | | | |
 | icon bar | `zll_iconbar` | bottom bar of 8x8 icons, LEFT / RIGHT choose | 848 B |
@@ -105,11 +107,12 @@ Flash = how much the program grows when you add that widget to a sketch that has
 | alert | `zll_alert` | blinking banner for alarms | 560 B |
 | **Text entry** | | | |
 | textinput | `zll_textinput` | type with UP / DOWN / LEFT / RIGHT, BACK deletes | 1.3 KB |
+| pin | `zll_pin` | PIN in your buffer: UP / DOWN turn the digit, OK takes it, BACK goes back | 826 B |
 | keypad | `zll_keypad` | key grid like `123 / 456 / 789 / *0#` | 1.3 KB |
 
 Input is by keys: `ZLL_KEY_UP`, `DOWN` (move the focus or a list cursor), `LEFT`, `RIGHT` (change a value, switch tabs), `OK` (click, toggle, start or end editing), `BACK`. Buttons or a rotary encoder (turn = UP / DOWN, press = OK) work.
 
-**Edit mode.** Widgets that need the arrows for themselves (spin box, roller, calendar, text input, key pad) start editing on OK and end on OK (or BACK). While editing they get every arrow; otherwise the arrows move the focus as usual. `zll_editing(o)` tells you which one is being edited.
+**Edit mode.** Widgets that need the arrows for themselves (spin box, roller, calendar, text input, key pad, PIN entry) start editing on OK and end on OK (or BACK). While editing they get every arrow; otherwise the arrows move the focus as usual. `zll_editing(o)` tells you which one is being edited.
 
 **Popups.** `zll_popup(&box)` puts a message box on top of the current screen and gives it all keys until the user picks a button; then the focus goes back where it was. `zll_toast()` shows a note for some milliseconds and removes itself.
 
@@ -260,6 +263,7 @@ lite/
   src/zll_w_dial.c              gauge, knob, compass, thermometer, level, clocks, 7-segment, LED
   src/zll_w_nav.c               spin box, roller, tabs, dots, stepper, scroll bar, popups, status bar
   src/zll_w_data.c              charts, table, calendar, text input, key pad
+  src/zll_w_panel.c             icon bar, tile, PIN entry, tank, log
   src/zll_font.c                hand drawn 5x7 font
   src/zll_icons.h, zll_icons_8.c, zll_icons_16.c, zll_icons.c   hand drawn icons (8x8, 16x16, zll_symbol table)
   library.properties            Arduino library "zerolag-ui-lite"
@@ -267,6 +271,10 @@ lite/
   sim/                          PC simulator, the test, and the demo screens
   tools/font5x7.py, icons.py    the font and the icons as text / drawing steps, and their generators
 ```
+
+## Changes in 0.5
+
+- `zll_pin` (PIN entry), `zll_tank` (level with waves), `zll_log` (last lines of text).
 
 ## Changes in 0.4
 
