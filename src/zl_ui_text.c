@@ -19,6 +19,16 @@ const zl_ui_font *zl_ui_xfont[ZL_UI_MAX_FONTS];
 uint8_t zl_ui_nxfont;
 int (*zl_ui_layout_fn)(const char *s, int n, const zl_ui_font *f, zl_ui_pg *out, int max, int32_t *width64, bool *rtl);
 
+/* Same list as zl_ui_font_add(), but without the shaper, which plain fonts do not need. */
+int zl_ui_icons_add(const zl_ui_font *f)
+{
+	for (int i = 0; i < zl_ui_nxfont; i++) if (zl_ui_xfont[i] == f) return 0;
+	if (zl_ui_nxfont >= ZL_UI_MAX_FONTS) return -1;
+	zl_ui_xfont[zl_ui_nxfont++] = f;
+	if (zl_ui_screen()) zl_ui_invalidate_area(&zl_ui_screen()->a);
+	return 0;
+}
+
 static int find_cp(const zl_ui_font *f, uint32_t cp)
 {
 	int lo = 0, hi = f->count - 1;

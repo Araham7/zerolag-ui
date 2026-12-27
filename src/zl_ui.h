@@ -88,6 +88,7 @@ enum { ZL_UI_SCRIPT_LATN, ZL_UI_SCRIPT_DEVA, ZL_UI_SCRIPT_BENG, ZL_UI_SCRIPT_GUR
        ZL_UI_SCRIPT_ARAB = 20, ZL_UI_SCRIPT_HEBR, ZL_UI_SCRIPT_THAI, ZL_UI_SCRIPT_ETHI };
 void zl_ui_glyph_alpha(const zl_ui_font *f, const zl_ui_glyph *g, uint8_t *out);  /* w*h bytes 0..255, for GPU code */
 int  zl_ui_font_add(const zl_ui_font *f);          /* 0 ok, -1 list full (ZL_UI_MAX_FONTS) */
+int  zl_ui_icons_add(const zl_ui_font *f);         /* the same for icon fonts: does not link the shaper (32 KB) */
 void zl_ui_font_clear(void);                       /* forget all added fonts */
 void zl_ui_use_thai_words(void);                  /* Thai lines break between words (word list, 135 KB) */
 void zl_ui_font_add_world(void);                   /* every script font below (big: about 2.5 MB flash) */
