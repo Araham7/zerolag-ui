@@ -511,13 +511,16 @@ void zl_ui_refresh(void)
 		zl_ui_area a = G.dirty[i];
 		int w = a.x1 - a.x0, rows = (int)(ds->buf_px / (uint32_t)w);
 		if (rows < 1) rows = 1;
+		if (ds->gpu && ds->gpu->full) rows = a.y1 - a.y0;     /* the GPU target holds the whole screen */
 		for (int y = a.y0; y < a.y1; y += rows) {
 			void *buf = (ds->buf2 && G.buf_idx) ? ds->buf2 : ds->buf;
 			if (ds->wait) ds->wait(ds, buf);
-			zl_ui_draw d = { buf, ds->fmt, { a.x0, (zl_coord)y, a.x1, (zl_coord)ZMIN(y + rows, a.y1) }, { 0, 0, 0, 0 }, 255 };
+			zl_ui_draw d = { buf, ds->fmt, { a.x0, (zl_coord)y, a.x1, (zl_coord)ZMIN(y + rows, a.y1) }, { 0, 0, 0, 0 }, 255, ds->gpu };
 			d.clip = d.buf_a;
+			if (d.gpu && d.gpu->begin) d.gpu->begin(d.gpu, &d);
 			draw_tree(G.scr, &d, &d.buf_a);
 			draw_tree(G.top, &d, &d.buf_a);
+			if (d.gpu && d.gpu->end) d.gpu->end(d.gpu, &d);
 			ds->flush(ds, &d.buf_a, buf);
 			G.stats.flushes++;
 			G.stats.px_drawn += (uint32_t)(w * (d.buf_a.y1 - d.buf_a.y0));

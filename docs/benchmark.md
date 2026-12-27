@@ -98,3 +98,14 @@ zerolag-ui 1080x2340 32-bit: full 602.6..1289.9 µs slider 11.8..16.6  touch 14.
 ```
 
 The machine is shared with other work, so single runs move a lot: in one of the three runs zerolag-ui's 1080x2340 full redraw and scroll were slower than LVGL's best. That is why the tables compare the best run of each side. Touch and slider times were faster in every run, even when zerolag-ui's slowest run is put next to LVGL's fastest.
+
+## GPU renderer (OpenGL ES 2)
+
+`make test-gpu` draws all 11 gallery pages (480x800, 32-bit) with the CPU renderer and with the OpenGL ES 2 renderer, and compares them pixel by pixel. Run on 2026-12-27 on the same PC, with **Mesa llvmpipe**, which is a software GPU on the same CPU cores, not a real GPU:
+
+| All 11 pages, full redraw each (best of 5) | Time |
+|---|---|
+| CPU renderer | 6.1 ms |
+| OpenGL ES 2 on llvmpipe | 11.4 ms |
+
+The pictures match (0.000% of pixels differ by more than 24 of 255, biggest channel difference 3). A normal page is one draw call. Because llvmpipe runs on the CPU, this is **not** the speed of a real GPU, and we have not compared with LVGL's GPU support. Real GPU numbers (Raspberry Pi, Adreno on the Poco F1) will be added here when they are measured. See [gpu.md](gpu.md).

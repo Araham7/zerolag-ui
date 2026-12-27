@@ -141,6 +141,17 @@ void app_ui(void)               /* call after MX_..._Init() */
 }
 ```
 
+## Step 4b: DMA2D (STM32F429, F469, F7, H7, L4R/L4S, U5)
+
+If your chip has DMA2D (Chrom-ART), let it do the big fills and images. Copy `ports/stm32-hal/zl_ui_dma2d.c` and `.h` into the project and add two lines before `zl_ui_init()`:
+
+```c
+__HAL_RCC_DMA2D_CLK_ENABLE();
+disp.gpu = zl_ui_dma2d_gpu();
+```
+
+Use `ZL_UI_FMT_RGB565` (not `_SWAP`) for the buffer, or the CPU keeps drawing everything. On F7 / H7 with the data cache on, add `-DZL_UI_DMA2D_CACHE_CLEAN(a,n)=SCB_CleanInvalidateDCache_by_Addr((void*)(a),(int32_t)(n))`. Not yet tested on a board: see [docs/gpu.md](../docs/gpu.md).
+
 ## Step 5: XPT2046 instead of a capacitive touch
 
 Use the XPT2046 part of [01-generic-mcu.md](01-generic-mcu.md) with a second SPI (or the same SPI at 2 MHz with its own CS): `zl_ui_xpt2046 touch` with an `xfer` that uses `HAL_SPI_TransmitReceive`, and call `zl_ui_xpt2046_read` in `zl_ui_stm32_loop`.

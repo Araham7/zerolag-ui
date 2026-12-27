@@ -84,6 +84,14 @@ The same screen in every ready theme, switched while the app runs. Details and e
 |---|---|
 | ![11-dark-theme phone](../screenshots/phone-11-dark-theme.png) | ![11-dark-theme esp32](../screenshots/esp32-11-dark-theme.png) |
 
+## Drawn by the GPU (OpenGL ES 2)
+
+The same pages drawn by the OpenGL ES 2 renderer instead of the CPU (Mesa llvmpipe on a PC). They match the CPU pictures above. More in [gpu.md](gpu.md).
+
+| Values | Charts | Gauges |
+|---|---|---|
+| ![GPU values](../screenshots/gpu-02-values.png) | ![GPU charts](../screenshots/gpu-08-charts.png) | ![GPU gauges](../screenshots/gpu-09-gauges.png) |
+
 ## Lite edition: Arduino Uno / Nano / Mega, 128x64 OLED
 
 46 widgets on a 1-bit OLED, drawn 4 times bigger. Widget list and sizes: [lite.md](lite.md).

@@ -73,6 +73,8 @@ All drawing goes into the strip buffer in the screen's own format:
 
 Shapes are antialiased with a distance function: for each pixel near an edge the coverage is worked out from the distance to the shape. Inside rows are filled as whole spans with 32-bit and 64-bit stores, which is where most of the speed comes from. Arcs use the squared distance (no square root inside the ring) and cross products for the end caps (no `atan2`).
 
+**GPU.** If the display has a `gpu` (OpenGL ES 2, STM32 DMA2D, ESP32-P4 PPA), each drawing call first asks it; when it says no, the CPU code below draws. A 2D engine gets the straight inside rows of a box as one block, while the CPU draws the rounded corners around it. See [gpu.md](gpu.md).
+
 Supported: rectangles with rounded corners, vertical gradients, borders, soft shadows, circles, arcs with round ends, lines of any width, images (ARGB8888, RGB565, A8 alpha mask with a tint) and text.
 
 ## Text

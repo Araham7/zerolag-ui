@@ -2,6 +2,7 @@
 #   make            -> libzerolag-ui.a + examples (host)
 #   make test       -> run tests (core + lite edition)
 #   make screens    -> write gallery screenshots to screenshots/ (full + lite)
+#   make test-gpu   -> OpenGL ES 2 renderer vs CPU, page by page (needs EGL + GLES2, e.g. Mesa)
 CC      ?= cc
 AR      ?= ar
 CFLAGS  ?= -O2
@@ -46,6 +47,15 @@ screens: all build/lite-gallery
 	build/hello screenshots/hello.png
 	build/lite-gallery screenshots
 
+GL_LIBS ?= -lEGL -lGLESv2
+GLES2 := ports/gles2/gpu-test.c ports/gles2/zl_ui_gles2.c ports/gles2/zl_ui_egl.c ports/sim/zl_ui_sim.c
+build/gpu-test: $(GLES2) ports/gles2/zl_ui_gles2.h ports/gles2/zl_ui_egl.h demos/gallery.c build/libzerolag-ui.a
+	$(CC) $(CFLAGS) -Iports/gles2 $(GLES2) build/libzerolag-ui.a -o $@ $(GL_LIBS) $(LDLIBS)
+
+test-gpu: build/gpu-test
+	@mkdir -p build/gpu
+	build/gpu-test build/gpu
+
 clean:
 	rm -rf build
-.PHONY: all test screens clean
+.PHONY: all test screens clean test-gpu

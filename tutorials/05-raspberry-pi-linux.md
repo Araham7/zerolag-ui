@@ -119,6 +119,10 @@ void zl_ui_linux_fb_close(zl_ui_linux_fb *p);
 #endif
 ```
 
+## With the GPU (OpenGL ES 2)
+
+The Pi's GPU can draw the whole UI: `ports/gles2/zl_ui_gles2.c` is a full OpenGL ES 2 renderer. Install the headers (`sudo apt install libegl-dev libgles-dev`) and try it first without a screen: `make test-gpu` draws every gallery page on the GPU and checks it against the CPU. To show it on a screen you need an EGL window (Wayland, X11, or DRM/KMS with GBM); the DRM/KMS part is not written yet. See [docs/gpu.md](../docs/gpu.md).
+
 ## A bigger screen
 
 The theme picks sizes from the screen size by itself: on an 800x480 DSI screen you get the medium size class (16 px text, 40 px touch targets), on a 1920x1080 HDMI monitor the big one. To build your own app, copy `example.c`, change the widgets and add it to the Makefile line.

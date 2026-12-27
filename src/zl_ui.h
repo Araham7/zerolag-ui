@@ -109,6 +109,8 @@ struct zl_ui_display {
 	/* Optional: called once after the last flush of a refresh (ports that show whole frames). */
 	void (*frame)(zl_ui_display *d);
 	void *user;
+	/* Optional GPU / 2D engine (see "GPU" below). NULL = everything is drawn by the CPU. */
+	const struct zl_ui_gpu *gpu;
 };
 
 /* ------------------------------------------------------------------ objects */
@@ -316,11 +318,49 @@ void zl_ui_anim_stop(zl_ui_obj *o, zl_ui_anim_cb cb);       /* cb NULL = all of 
 
 /* ------------------------------------------------------------------ drawing (for custom widgets) */
 
+/* Images: ARGB8888 (alpha used), RGB565, or A8 (one color, alpha mask). */
+enum { ZL_UI_IMG_ARGB8888, ZL_UI_IMG_RGB565, ZL_UI_IMG_A8 };
+typedef struct { uint16_t w, h; uint8_t fmt; const void *data; } zl_ui_image_dsc;
+
 struct zl_ui_draw {
 	void *buf; uint8_t fmt;
 	zl_ui_area buf_a;                          /* screen area the buffer holds */
 	zl_ui_area clip;
 	uint8_t opa;
+	const struct zl_ui_gpu *gpu;               /* from the display, NULL = CPU only */
+};
+
+/* ------------------------------------------------------------------ GPU (optional)
+ *
+ * A GPU or 2D engine plugs in here. Every function is optional and returns true when
+ * it drew, false to let the CPU draw the same thing (so the CPU path always works).
+ * opa is already multiplied with d->opa, and the GPU must keep to d->clip.
+ *
+ * Two kinds:
+ *  - 2D engines that work on the CPU draw buffer (STM32 DMA2D, ESP32-P4 PPA): give
+ *    fill (and image). The CPU keeps drawing rounded corners, text and the rest.
+ *  - full renderers (OpenGL ES 2): set full = true and give every function. They draw
+ *    into their own target (an FBO), so d->buf is never touched. */
+typedef struct zl_ui_gpu zl_ui_gpu;
+struct zl_ui_gpu {
+	const char *name;
+	bool full;                                 /* draws everything, not in d->buf */
+	uint32_t min_px;                           /* smaller fills stay on the CPU (setup cost) */
+	void (*begin)(const zl_ui_gpu *g, zl_ui_draw *d);   /* before a buffer is drawn */
+	void (*end)(const zl_ui_gpu *g, zl_ui_draw *d);     /* after, before flush: finish the GPU work */
+	bool (*fill)(const zl_ui_gpu *g, zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t opa);
+	bool (*rect)(const zl_ui_gpu *g, zl_ui_draw *d, const zl_ui_area *a, zl_color top, zl_color bottom,
+	             bool grad, uint8_t opa, int radius);
+	bool (*border)(const zl_ui_gpu *g, zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t opa, int radius, int width);
+	bool (*shadow)(const zl_ui_gpu *g, zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t opa, int radius, int size);
+	bool (*arc)(const zl_ui_gpu *g, zl_ui_draw *d, int cx, int cy, int r, int width, int start_deg, int sweep_deg,
+	            zl_color c, uint8_t opa, bool round);
+	bool (*line)(const zl_ui_gpu *g, zl_ui_draw *d, int x0, int y0, int x1, int y1, int width, zl_color c, uint8_t opa);
+	/* One glyph of font f (4 bits per pixel) with its top left at x, y. */
+	bool (*glyph)(const zl_ui_gpu *g, zl_ui_draw *d, int x, int y, const struct zl_ui_font *f,
+	              const zl_ui_glyph *gl, zl_color c, uint8_t opa);
+	bool (*image)(const zl_ui_gpu *g, zl_ui_draw *d, int x, int y, const zl_ui_image_dsc *img, zl_color tint, uint8_t opa);
+	void *user;
 };
 
 bool zl_ui_area_clip(zl_ui_area *out, const zl_ui_area *a, const zl_ui_area *b);
@@ -340,9 +380,6 @@ void zl_ui_draw_text(zl_ui_draw *d, const zl_ui_area *a, const char *s, const zl
 void zl_ui_text_size(const char *s, const zl_ui_font *f, zl_coord max_w, bool wrap, zl_coord *w, zl_coord *h);
 int  zl_ui_text_width(const char *s, const zl_ui_font *f, int n_bytes);
 
-/* Images: ARGB8888 (alpha used), RGB565, or A8 (one color, alpha mask). */
-enum { ZL_UI_IMG_ARGB8888, ZL_UI_IMG_RGB565, ZL_UI_IMG_A8 };
-typedef struct { uint16_t w, h; uint8_t fmt; const void *data; } zl_ui_image_dsc;
 void zl_ui_draw_image(zl_ui_draw *d, int x, int y, const zl_ui_image_dsc *img, zl_color tint, uint8_t opa);
 
 zl_color zl_ui_mix(zl_color a, zl_color b, uint8_t t);     /* t 0 = a, 255 = b */

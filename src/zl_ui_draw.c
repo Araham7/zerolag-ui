@@ -90,6 +90,11 @@ static void span(zl_ui_draw *d, int y, int x0, int x1, zl_color c, unsigned a)
 	if (x1 <= x0) return;
 	a = a * d->opa / 255;
 	if (a < 2) return;
+	if (d->gpu && d->gpu->full) {                     /* full renderer: nothing goes into d->buf */
+		zl_ui_area r = { (zl_coord)x0, (zl_coord)y, (zl_coord)x1, (zl_coord)(y + 1) };
+		if (d->gpu->fill) d->gpu->fill(d->gpu, d, &r, c, (uint8_t)a);
+		return;
+	}
 	int bw = d->buf_a.x1 - d->buf_a.x0;
 	size_t i = (size_t)(y - d->buf_a.y0) * bw + (x0 - d->buf_a.x0);
 	int n = x1 - x0;
@@ -163,6 +168,21 @@ static int fix_radius(const zl_ui_area *a, int r)
 	return r > m ? m : r < 0 ? 0 : r;
 }
 
+/* ---------------------------------------------------------------- GPU helpers */
+
+#define GPU(d, op) ((d)->gpu && (d)->gpu->op)
+static inline uint8_t eff(const zl_ui_draw *d, uint8_t opa) { return (uint8_t)(opa * d->opa / 255); }
+
+/* A plain block (already inside d->clip) to a 2D engine. false = CPU draws it. */
+static bool gpu_block(zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t opa)
+{
+	if (!GPU(d, fill) || a->x1 <= a->x0 || a->y1 <= a->y0) return false;
+	if ((uint32_t)(a->x1 - a->x0) * (uint32_t)(a->y1 - a->y0) < d->gpu->min_px) return false;
+	uint8_t o = eff(d, opa);
+	if (o < 2) return true;
+	return d->gpu->fill(d->gpu, d, a, c, o);
+}
+
 /* ---------------------------------------------------------------- rects */
 
 static void fill(zl_ui_draw *d, const zl_ui_area *a, zl_color c1, zl_color c2, bool grad, uint8_t opa, int r)
@@ -170,11 +190,19 @@ static void fill(zl_ui_draw *d, const zl_ui_area *a, zl_color c1, zl_color c2, b
 	zl_ui_area cl;
 	if (!zl_ui_area_clip(&cl, a, &d->clip)) return;
 	r = fix_radius(a, r);
+	if (GPU(d, rect) && d->gpu->rect(d->gpu, d, a, c1, c2, grad, eff(d, opa), r)) return;
 	int h = a->y1 - a->y0;
 	float cx = (a->x0 + a->x1) * .5f, cy = (a->y0 + a->y1) * .5f, hx = (a->x1 - a->x0) * .5f, hy = h * .5f;
+	int by0 = cl.y0, by1 = cl.y1;                 /* straight rows (no corner) inside the clip */
+	if (r) { by0 = ZMAX(by0, a->y0 + r); by1 = ZMIN(by1, a->y1 - r); }
+	bool body_done = false;
+	if (!grad && by1 > by0) {
+		zl_ui_area b = { cl.x0, (zl_coord)by0, cl.x1, (zl_coord)by1 };
+		body_done = gpu_block(d, &b, c1, opa);
+	}
 	for (int y = cl.y0; y < cl.y1; y++) {
 		zl_color c = grad ? zl_ui_mix(c1, c2, (uint8_t)(h > 1 ? (y - a->y0) * 255 / (h - 1) : 0)) : c1;
-		if (r == 0 || (y >= a->y0 + r && y < a->y1 - r)) { span(d, y, cl.x0, cl.x1, c, opa); continue; }
+		if (r == 0 || (y >= a->y0 + r && y < a->y1 - r)) { if (!body_done) span(d, y, cl.x0, cl.x1, c, opa); continue; }
 		span(d, y, a->x0 + r, a->x1 - r, c, opa);
 		for (int k = 0; k < 2; k++) {
 			int xs = k ? a->x1 - r : a->x0, xe = k ? a->x1 : a->x0 + r;
@@ -201,6 +229,7 @@ void zl_ui_draw_border(zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t o
 	zl_ui_area cl;
 	if (w <= 0 || !zl_ui_area_clip(&cl, a, &d->clip)) return;
 	r = fix_radius(a, r);
+	if (GPU(d, border) && d->gpu->border(d->gpu, d, a, c, eff(d, opa), r, w)) return;
 	int R = ZMAX(r, w);
 	float cx = (a->x0 + a->x1) * .5f, cy = (a->y0 + a->y1) * .5f, hx = (a->x1 - a->x0) * .5f, hy = (a->y1 - a->y0) * .5f;
 	float ri = (float)ZMAX(r - w, 0);
@@ -233,6 +262,7 @@ void zl_ui_draw_shadow(zl_ui_draw *d, const zl_ui_area *a0, zl_color c, uint8_t 
 	zl_ui_area ext = { (zl_coord)(a.x0 - size), (zl_coord)(a.y0 - size), (zl_coord)(a.x1 + size), (zl_coord)(a.y1 + size) }, cl;
 	if (!zl_ui_area_clip(&cl, &ext, &d->clip)) return;
 	r = fix_radius(&a, r);
+	if (GPU(d, shadow) && d->gpu->shadow(d->gpu, d, a0, c, eff(d, opa), r, size)) return;
 	float cx = (a.x0 + a.x1) * .5f, cy = (a.y0 + a.y1) * .5f, hx = (a.x1 - a.x0) * .5f, hy = (a.y1 - a.y0) * .5f;
 	for (int y = cl.y0; y < cl.y1; y++)
 		for (int x = cl.x0; x < cl.x1; x++) {
@@ -263,6 +293,7 @@ void zl_ui_draw_arc(zl_ui_draw *d, int cx, int cy, int r, int width, int start, 
 	else { sweep %= 360; if (sweep < 0) sweep += 360; }
 	if (sweep == 0) return;
 	start = ((start % 360) + 360) % 360;
+	if (GPU(d, arc) && d->gpu->arc(d->gpu, d, cx, cy, r, width, start, sweep, c, eff(d, opa), round)) return;
 	float ro = (float)r, ri = (float)(r - width), mid = (ro + ri) * .5f, hw = width * .5f;
 	const float D2R = 3.14159265f / 180.f;
 	float s0 = start * D2R, s1 = (start + sweep) * D2R;
@@ -317,6 +348,7 @@ void zl_ui_draw_line(zl_ui_draw *d, int x0, int y0, int x1, int y1, int width, z
 	zl_ui_area box = { (zl_coord)(ZMIN(x0, x1) - pad), (zl_coord)(ZMIN(y0, y1) - pad),
 	                   (zl_coord)(ZMAX(x0, x1) + pad + 1), (zl_coord)(ZMAX(y0, y1) + pad + 1) }, cl;
 	if (!zl_ui_area_clip(&cl, &box, &d->clip)) return;
+	if (GPU(d, line) && d->gpu->line(d->gpu, d, x0, y0, x1, y1, width, c, eff(d, opa))) return;
 	float ax = x0 + .5f, ay = y0 + .5f, bx = x1 + .5f - ax, by = y1 + .5f - ay, ll = bx * bx + by * by;
 	for (int y = cl.y0; y < cl.y1; y++)
 		for (int x = cl.x0; x < cl.x1; x++) {
@@ -335,6 +367,7 @@ void zl_ui_draw_image(zl_ui_draw *d, int x, int y, const zl_ui_image_dsc *img, z
 {
 	zl_ui_area a = { (zl_coord)x, (zl_coord)y, (zl_coord)(x + img->w), (zl_coord)(y + img->h) }, cl;
 	if (!img->data || !zl_ui_area_clip(&cl, &a, &d->clip)) return;
+	if (GPU(d, image) && d->gpu->image(d->gpu, d, x, y, img, tint, eff(d, opa))) return;
 	for (int j = cl.y0; j < cl.y1; j++)
 		for (int i = cl.x0; i < cl.x1; i++) {
 			size_t k = (size_t)(j - y) * img->w + (i - x);
