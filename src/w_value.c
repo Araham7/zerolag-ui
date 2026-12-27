@@ -528,14 +528,15 @@ bool zl_ui_is_value(const zl_ui_obj *o) { return o->cls->value; }
 
 int32_t zl_ui_get_value(const zl_ui_obj *o) { return zl_ui_is_value(o) ? V(o)->val : 0; }
 
-static void val_anim(zl_ui_obj *o, int32_t v) { V(o)->val = v; zl_ui_invalidate(o); }
+static void val_changed(zl_ui_obj *o) { if (o->cls->changed) o->cls->changed(o); else zl_ui_invalidate(o); }
+static void val_anim(zl_ui_obj *o, int32_t v) { V(o)->val = v; val_changed(o); }
 
 void zl_ui_set_value(zl_ui_obj *o, int32_t v, bool anim)
 {
 	if (!zl_ui_is_value(o)) return;
 	v = clampv(o, v);
 	if (anim) zl_ui_anim(o, val_anim, V(o)->val, v, 300, ZL_UI_EASE_OUT, false);
-	else { V(o)->val = v; zl_ui_invalidate(o); }
+	else { V(o)->val = v; val_changed(o); }
 	if (o->cls == &spin_class) spin_show(o);
 }
 
@@ -543,5 +544,5 @@ void zl_ui_set_range(zl_ui_obj *o, int32_t min, int32_t max)
 {
 	if (!zl_ui_is_value(o)) return;
 	V(o)->min = min; V(o)->max = max; V(o)->val = clampv(o, V(o)->val);
-	zl_ui_invalidate(o);
+	val_changed(o);
 }

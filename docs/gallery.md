@@ -18,7 +18,7 @@ The same screen in every ready theme, switched while the app runs. Details and e
 
 ![All themes](../screenshots/themes-all.png)
 
-## Full edition: 60 widgets
+## Full edition: 64 widgets
 
 ### Basic widgets: label, buttons, checkbox, radio, switch, LED, badge, chip, card, icon, avatar, divider, line
 
@@ -79,6 +79,17 @@ The same screen in every ready theme, switched while the app runs. Details and e
 | Phone 480x800 | ESP32 240x320 |
 |---|---|
 | ![10-table-calendar phone](../screenshots/phone-10-table-calendar.png) | ![10-table-calendar esp32](../screenshots/esp32-10-table-calendar.png) |
+
+### Readings and notices: marquee, big number, alert banner, scroll bar
+
+| Phone 480x800 | ESP32 240x320 |
+|---|---|
+| ![12-notices phone](../screenshots/phone-12-notices.png) | ![12-notices esp32](../screenshots/esp32-12-notices.png) |
+| ![12-notices phone dark](../screenshots/phone-12-notices-dark.png) | ![12-notices esp32 dark](../screenshots/esp32-12-notices-dark.png) |
+
+Moving (`demos/notices.c`): the marquee in English, Hindi and Urdu, and only the changed digit of the big number is drawn again.
+
+![Moving](../screenshots/notices.gif)
 
 ### Dark theme
 

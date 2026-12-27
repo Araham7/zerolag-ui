@@ -41,9 +41,11 @@ test: all build/lite-gallery
 	@echo "== build/lite-gallery"; build/lite-gallery build/tmp
 
 screens: all build/lite-gallery
-	@mkdir -p screenshots
+	@mkdir -p screenshots build/tmp
 	build/gallery screenshots
 	build/themes screenshots
+	build/notices screenshots build/tmp
+	-ffmpeg -v error -y -framerate 12.5 -i build/tmp/f%03d.png -vf "split[a][b];[a]palettegen[p];[b][p]paletteuse" screenshots/notices.gif
 	build/hello screenshots/hello.png
 	build/test_lcd build/tmp && cp build/tmp/gc9a01-round.png screenshots/driver-gc9a01-round.png && cp build/tmp/st7796-rot0.png screenshots/driver-st7796.png
 	build/test_clip build/tmp && cp build/tmp/clip-round.png screenshots/clip-round.png

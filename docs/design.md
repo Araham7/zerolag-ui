@@ -66,6 +66,8 @@ Fixed-size widgets (switch, LED, knob, gauge...) have `keep_size` in their class
 
 When something changes, its box (plus its shadow and focus ring) goes into a list of up to 16 dirty areas (`ZL_UI_MAX_DIRTY`). A new area is joined with one it touches when the joined box is not much bigger than both together. When the list is full, the new area is joined with the one that grows the least. So moving a slider knob redraws only the knob's old and new places, not the whole screen.
 
+A widget can also redraw only a part of itself. A class with a `changed` function gets called when `zl_ui_set_value()` sets a new value, and marks just what differs: the big number only the digits that changed, the scroll bar only the thumb's old and new places. The others redraw their whole box.
+
 At refresh, each dirty area is drawn in **strips**: as many full rows of the area as fit the draw buffer (`buf_px` pixels). For each strip, every object that touches it draws itself, clipped to the strip, and then `flush()` sends the strip. A 240x320 screen needs only one line of buffer (480 bytes) to work; 16 to 32 rows is a good size.
 
 **Shaped screens.** With `zl_ui_display.visible` (x0, x1 per row) a dirty area is first cut to the box of its visible part. Strips then take rows only while the box around their visible parts stays tight (at most 1/16 of it outside the glass), rows with nothing visible are skipped, and the CPU fills stop at each row's x0 and x1. Details in [porting.md](porting.md#round-and-shaped-screens).
@@ -90,9 +92,9 @@ Supported: rectangles with rounded corners, vertical gradients, borders, soft sh
 
 ## Text
 
-Fonts are 4-bit antialiased bitmaps, proportional, made by `tools/make-font.py` from DejaVu Sans: 12, 14, 16 and 20 px with Latin-1 (accents, °, µ, ä, é...), 28 and 40 px with ASCII, plus about 30 symbols used as icons (`ZL_UI_SYM_*`: check, arrows, home, settings, Wi-Fi style, battery bolt...). A missing character is looked up in the font's fallback, then drawn as a box.
+Fonts are 4-bit antialiased bitmaps, proportional, made by `tools/make-font.py` from DejaVu Sans: 12, 14, 16 and 20 px with Latin-1 (accents, °, µ, ä, é...), 28 and 40 px with ASCII, 64 px with only digits and number signs (`zl_ui_font_num_64`), plus about 30 symbols used as icons (`ZL_UI_SYM_*`: check, arrows, home, settings, Wi-Fi style, battery bolt...). A missing character is looked up in the font's fallback, then drawn as a box.
 
-Text is UTF-8. Labels can wrap at words, clip, end with dots, or scroll sideways (marquee).
+Text is UTF-8. Labels can wrap at words, clip, end with dots, or scroll sideways. For a news line that rests, loops and also runs right to left, use the marquee widget.
 
 Other languages: `zl_ui_font_add()` adds script fonts (Hindi, Bangla, Urdu, Tamil, Thai, Hebrew, Cyrillic...). Then each character takes the added font that has it, closest in size to the widget's font. A line with a character beyond plain Latin goes through `src/zl_ui_shape.c`: Unicode bidi levels, runs per font and direction, the script's own steps (Indic syllables and reph, Arabic joining, mark order) and the font's OpenType GSUB/GPOS rules, then visual order. Right-to-left paragraphs are right aligned. Lines wrap at spaces, between Chinese and Japanese characters (with the usual punctuation rules), and between Thai words when the Thai word list is on (`src/zl_ui_thai.c`). The rules come from each font (written into C by `tools/make-script-font.py`), so the C code has no list of conjuncts. With no fonts added, this code is never called. Details: [languages.md](languages.md).
 
@@ -117,4 +119,4 @@ and light or dark colors. On top of that come 20 ready color themes (`zl_ui_use_
 
 ## Make your own widget
 
-Make a struct that starts with `zl_ui_obj`, a `zl_ui_class` with your functions, and a create function that calls `zl_ui_obj_make(&my_class, parent)`. Draw with the public `zl_ui_draw_*` functions inside `draw`. The 60 built-in widgets are made the same way; `src/w_basic.c` is the simplest file to read first.
+Make a struct that starts with `zl_ui_obj`, a `zl_ui_class` with your functions, and a create function that calls `zl_ui_obj_make(&my_class, parent)`. Draw with the public `zl_ui_draw_*` functions inside `draw`. The 64 built-in widgets are made the same way; `src/w_basic.c` is the simplest file to read first.

@@ -2,7 +2,7 @@
 
 > **Short answer: the full zerolag-ui does not fit an Arduino Uno. zerolag-ui-lite does, with 46 widgets and 143 icons.**
 >
-> An Uno (ATmega328P) has **2 KB RAM and 32 KB flash**. The full toolkit needs a color screen buffer, a memory pool of several KB and about 49 KB of code plus fonts, so it is made for 32-bit boards. zerolag-ui-lite is a separate, much smaller toolkit for 1-bit OLED screens: **46 widgets and 143 hand drawn icons; each widget is only 22 bytes of RAM, and each widget's code and each icon is linked only if your sketch uses it.**
+> An Uno (ATmega328P) has **2 KB RAM and 32 KB flash**. The full toolkit needs a color screen buffer, a memory pool of several KB and about 59 KB of code plus fonts, so it is made for 32-bit boards. zerolag-ui-lite is a separate, much smaller toolkit for 1-bit OLED screens: **46 widgets and 143 hand drawn icons; each widget is only 22 bytes of RAM, and each widget's code and each icon is linked only if your sketch uses it.**
 
 ![Menu](../screenshots/lite-1-menu.png) ![Navigation](../screenshots/lite-05-navigation.png)
 
@@ -43,6 +43,8 @@ flowchart LR
 6. **Integer math only.** Round widgets use a 7-entry sine table and straight lines; no floats, so the float library is never linked.
 
 ## The 46 widgets and what each costs
+
+Marquee, big number, scroll bar and alert banner are also in the full edition, for color screens: [widgets.md](widgets.md#9-readings-and-notices-4).
 
 Flash = how much the program grows when you add that widget to a sketch that has only a label (ATmega328P, avr-gcc -Os -flto, unused code dropped). The base (core, page buffer, OLED driver, font, one label) is **3.6 KB flash and about 200 B RAM**. Round widgets (gauge, knob, compass, analog clock) share about 1 KB of circle code, so the second one costs less than the table shows. RAM for every widget is its 22-byte `zll_obj` (plus your own arrays for charts and text input).
 

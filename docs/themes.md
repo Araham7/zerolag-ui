@@ -74,6 +74,12 @@ Colors you give a widget yourself (`zl_ui_set_bg`, `zl_ui_set_text_color`...) ar
 | ![Lavender](../screenshots/theme-16.png) | ![Grape night](../screenshots/theme-17.png) | ![Coffee](../screenshots/theme-18.png) | ![Mint](../screenshots/theme-19.png) |
 | 16: Lavender | 17: Grape night | 18: Coffee | 19: Mint |
 
+## Alerts, big numbers and scroll bars in every theme
+
+The alert banners mix their color (`primary`, `success`, `warning`, `danger`) into the theme's `surface`, and a blinking one picks black or white text, whichever reads better on the full color.
+
+![Alert banners, big number and scroll bar in all 20 themes](../screenshots/notices-themes.png)
+
 ## The lite edition (1-bit OLED)
 
 A 1-bit screen has only two colors, so the lite edition has its own small style options instead (inverted screen and the OLED contrast). See [lite.md](lite.md).

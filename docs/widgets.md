@@ -1,6 +1,6 @@
 # Widgets
 
-zerolag-ui has **60 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
+zerolag-ui has **64 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
 
 Want to try a screen layout with the mouse first? Use [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio), the drag and drop designer for these widgets, in the browser.
 
@@ -154,6 +154,43 @@ static void on_change(zl_ui_obj *o, zl_ui_event *e)
 | Compass | `zl_ui_compass_create(p, heading)` | |
 | Canvas | `zl_ui_canvas_create(p, w, h, px)` | your own XRGB8888 pixels (no gallery picture yet) |
 
+## 9. Readings and notices (4)
+
+![Marquee, big number, alert banners, scroll bar](../screenshots/phone-12-notices.png)
+
+| Widget | Create | Notes |
+|---|---|---|
+| Marquee | `zl_ui_marquee_create(p, "Long news...")` | scrolls only when the text is wider than the widget, rests 1.2 s at the start of each round; Urdu and Arabic run the other way; `zl_ui_marquee_set_text`, `zl_ui_marquee_set_speed(m, px_per_s)` (-1 = from the theme, 0 = stand still) |
+| Big number | `zl_ui_bignum_create(p, 235, 1, "°C")` | shows 23.5 °C; `zl_ui_set_value` redraws only the digits that changed, `zl_ui_bignum_set_unit`; size with `zl_ui_set_font`, up to `&zl_ui_font_num_64` |
+| Scroll bar | `zl_ui_scrollbar_create(p, vertical)` | drag, tap or keys; `zl_ui_scrollbar_attach(sb, list)` or your own numbers with `zl_ui_scrollbar_set(sb, total, visible, pos)`; hidden while everything fits |
+| Alert banner | `zl_ui_alert_create(p, ZL_UI_ALERT_WARNING, "Text", closable)` | INFO, SUCCESS, WARNING, ERROR, each with its own sign; `zl_ui_alert_set(a, kind, text)`, `zl_ui_alert_set_blink(a, true)` for alarms |
+
+The same screen at 240x320, moving:
+
+![Marquee moving in English, Hindi and Urdu](../screenshots/notices.gif)
+
+A list with a scroll bar beside it, and an alarm that the user can close:
+
+```c
+zl_ui_obj *row = zl_ui_obj_create(NULL);
+zl_ui_set_size(row, ZL_UI_FILL, 200);
+zl_ui_set_layout(row, ZL_UI_LAYOUT_ROW, ZL_UI_PLACE_START, ZL_UI_PLACE_STRETCH, false);
+zl_ui_obj *list = zl_ui_list_create(row);
+zl_ui_set_size(list, 0, ZL_UI_FILL);
+zl_ui_set_grow(list, 1);                              /* the list takes the free width */
+zl_ui_scrollbar_attach(zl_ui_scrollbar_create(row, true), list);
+
+static void on_alarm(zl_ui_obj *a, zl_ui_event *e)
+{
+	if (e->code == ZL_UI_EV_CANCEL) alarm_seen();     /* closed: it deletes itself after this */
+}
+zl_ui_obj *a = zl_ui_alert_create(NULL, ZL_UI_ALERT_ERROR, "Motor too hot", true);
+zl_ui_alert_set_blink(a, true);
+zl_ui_set_cb(a, on_alarm, NULL);
+```
+
+A moving marquee and a blinking alert use one animation slot each (`ZL_UI_MAX_ANIMS`, 24). When all slots are taken, the text stands still until one is free and the layout runs again. Scripts that need shaping are limited to 256 characters per marquee (`ZL_UI_SHAPE_MAX`).
+
 ## Dark theme
 
 The same widgets in dark colors (`zl_ui_theme_auto(&t, w, h, true)`):
@@ -178,6 +215,7 @@ The same pages on a 240x320 ESP32 style screen, with the small size class picked
 | Windows and popups | 3 |
 | Charts and data | 6 |
 | Gauges and indicators | 9 |
-| **Total** | **60** |
+| Readings and notices | 4 |
+| **Total** | **64** |
 
 The lite edition for Uno / Nano / Mega has its own 46 widgets and 143 icons: see [lite.md](lite.md).

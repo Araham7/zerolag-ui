@@ -9,25 +9,14 @@
 
 typedef struct { zl_ui_obj o; char *text; uint8_t mode; int16_t off; } label_t;
 
-/* A label with the theme's default text colour / font takes its parent's (so text in a
- * button gets the button's colour). */
-static zl_color label_color(const zl_ui_obj *o)
-{
-	return (o->parent && o->st.text == G.theme.text) ? o->parent->st.text : o->st.text;
-}
-static const zl_ui_font *label_font(const zl_ui_obj *o)
-{
-	return (o->parent && o->st.font == G.theme.normal) ? o->parent->st.font : o->st.font;
-}
-
 static void label_content(zl_ui_obj *o, zl_coord *w, zl_coord *h)
 {
 	label_t *l = (label_t *)o;
 	zl_coord tw, th;
 	bool wrap = l->mode == ZL_UI_LABEL_WRAP && *w > 0;
-	zl_ui_text_size(l->text, label_font(o), wrap ? *w : 32000, wrap, &tw, &th);
+	zl_ui_text_size(l->text, zl_ui_own_font(o), wrap ? *w : 32000, wrap, &tw, &th);
 	if (l->mode != ZL_UI_LABEL_WRAP && o->w == ZL_UI_CONTENT && tw > *w && *w > 0 && l->mode != ZL_UI_LABEL_CLIP) tw = *w;
-	if (l->mode == ZL_UI_LABEL_DOTS || l->mode == ZL_UI_LABEL_SCROLL) th = label_font(o)->line_h;
+	if (l->mode == ZL_UI_LABEL_DOTS || l->mode == ZL_UI_LABEL_SCROLL) th = zl_ui_own_font(o)->line_h;
 	*w = tw; *h = th;
 }
 
@@ -37,11 +26,11 @@ static void label_draw(zl_ui_obj *o, zl_ui_draw *d)
 	zl_ui_area in;
 	zl_ui_inner(o, &in);
 	uint8_t f = l->mode == ZL_UI_LABEL_WRAP ? ZL_UI_TEXT_WRAP : l->mode == ZL_UI_LABEL_DOTS ? ZL_UI_TEXT_DOTS : 0;
-	if (zl_ui_ah(&in) > label_font(o)->line_h + 2 && l->mode != ZL_UI_LABEL_WRAP) f |= ZL_UI_TEXT_VCENTER;
-	if (l->mode == ZL_UI_LABEL_SCROLL && l->off) { in.x0 -= l->off; in.x1 = (zl_coord)(in.x0 + zl_ui_text_width(l->text, label_font(o), -1) + 4); }
+	if (zl_ui_ah(&in) > zl_ui_own_font(o)->line_h + 2 && l->mode != ZL_UI_LABEL_WRAP) f |= ZL_UI_TEXT_VCENTER;
+	if (l->mode == ZL_UI_LABEL_SCROLL && l->off) { in.x0 -= l->off; in.x1 = (zl_coord)(in.x0 + zl_ui_text_width(l->text, zl_ui_own_font(o), -1) + 4); }
 	zl_ui_area save = d->clip;
 	zl_ui_area_clip(&d->clip, &d->clip, &o->a);
-	zl_ui_draw_text(d, &in, l->text, label_font(o), label_color(o), 255, o->st.text_align, f);
+	zl_ui_draw_text(d, &in, l->text, zl_ui_own_font(o), zl_ui_own_text(o), 255, o->st.text_align, f);
 	d->clip = save;
 }
 
@@ -89,7 +78,7 @@ void zl_ui_label_set_mode(zl_ui_obj *o, uint8_t m)
 	l->off = 0;
 	if (m == ZL_UI_LABEL_SCROLL) {
 		if (o->w == ZL_UI_CONTENT) o->w = ZL_UI_FILL;
-		int tw = zl_ui_text_width(l->text, label_font(o), -1);
+		int tw = zl_ui_text_width(l->text, zl_ui_own_font(o), -1);
 		zl_ui_anim(o, marquee, 0, tw / 2 + 40, (uint32_t)tw * 12 + 600, ZL_UI_EASE_LINEAR, true);
 	}
 	G.layout_dirty = true;

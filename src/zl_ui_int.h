@@ -29,6 +29,7 @@ typedef struct {
 	uint8_t buf_idx;
 	zl_ui_stats stats;
 	uint32_t (*clock_us)(void);
+	void (*obj_gone)(zl_ui_obj *o);            /* set while scroll bars follow objects */
 } zl_ui_state;
 
 extern zl_ui_state zl_ui_g;
@@ -42,6 +43,8 @@ void zl_ui_apply_style(zl_ui_obj *o);          /* class style or base */
 int  zl_ui_size_eval(zl_coord v, int parent);  /* px / pct; CONTENT returns -1 */
 void zl_ui_inner(const zl_ui_obj *o, zl_ui_area *in);
 int  zl_ui_pad_v(const zl_ui_obj *o);
+void zl_ui_invalidate_part(const zl_ui_obj *o, const zl_ui_area *part);   /* only part of o changed */
+bool zl_ui_on_show(const zl_ui_obj *o);
 void zl_ui_mem_init(void *pool, size_t n);
 void zl_ui_anim_tick(uint32_t now);
 void zl_ui_timer_tick(uint32_t now);
@@ -56,6 +59,8 @@ int  zl_ui_utf8_len(uint32_t cp);
 extern void (*zl_ui_thai_seg_fn)(const uint32_t *cp, int n, uint8_t *brk);   /* set by zl_ui_use_thai_words() */
 const zl_ui_glyph *zl_ui_glyph_get(const zl_ui_font *f, uint32_t cp, const zl_ui_font **owner);
 void zl_ui_draw_glyph(zl_ui_draw *d, int x, int y, const zl_ui_font *f, uint32_t cp, zl_color c, uint8_t opa);
+void zl_ui_text_metrics(const char *s, const zl_ui_font *f, int *asc, int *lh);   /* baseline and height of a line */
+bool zl_ui_text_rtl(const char *s);            /* first strong letter is right to left */
 int  zl_ui_text_line_end(const char *s, const zl_ui_font *f, int max_w, bool wrap, int *width);
 
 /* Fonts added with zl_ui_font_add() and the complex text layout (zl_ui_shape.c). */
@@ -70,6 +75,17 @@ void zl_ui_draw_glyph_idx(zl_ui_draw *d, int x, int y, const zl_ui_font *line_f,
 /* Value widgets share this layout of fields after the base object. */
 typedef struct { zl_ui_obj o; int32_t min, max, val; } zl_ui_valobj;
 bool zl_ui_is_value(const zl_ui_obj *o);
+
+/* A text widget with the theme's default colour / font takes its parent's (so text in a
+ * button gets the button's colour). */
+static inline zl_color zl_ui_own_text(const zl_ui_obj *o)
+{
+	return (o->parent && o->st.text == G.theme.text) ? o->parent->st.text : o->st.text;
+}
+static inline const zl_ui_font *zl_ui_own_font(const zl_ui_obj *o)
+{
+	return (o->parent && o->st.font == G.theme.normal) ? o->parent->st.font : o->st.font;
+}
 
 /* Small helper for widgets */
 static inline zl_ui_obj *zl_ui_or_screen(zl_ui_obj *p) { return p ? p : zl_ui_screen(); }

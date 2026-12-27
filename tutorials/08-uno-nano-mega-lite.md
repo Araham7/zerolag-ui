@@ -420,4 +420,4 @@ All 46, with pictures and the flash each one costs, are on [docs/lite.md](../doc
 
 ## Need color and touch on a cheap board?
 
-An ESP32 or a Raspberry Pi Pico costs about the same as an Uno and runs the full zerolag-ui with all 60 widgets on a color touch screen: [03-arduino.md](03-arduino.md).
+An ESP32 or a Raspberry Pi Pico costs about the same as an Uno and runs the full zerolag-ui with all 64 widgets on a color touch screen: [03-arduino.md](03-arduino.md).

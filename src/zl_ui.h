@@ -110,6 +110,8 @@ extern const zl_ui_font zl_ui_font_hans_demo_16, zl_ui_font_hans_demo_20, zl_ui_
                         zl_ui_font_jpan_demo_20, zl_ui_font_kore_demo_16, zl_ui_font_kore_demo_20;
 
 extern const zl_ui_font zl_ui_font_12, zl_ui_font_14, zl_ui_font_16, zl_ui_font_20, zl_ui_font_28, zl_ui_font_40;
+/* Only digits and + - . , : % and the degree sign, 64 px (16 KB): for zl_ui_bignum on big screens. */
+extern const zl_ui_font zl_ui_font_num_64;
 
 /* Symbols that the built-in fonts carry (UTF-8). Use them as icons in any text. */
 #define ZL_UI_SYM_OK       "\xE2\x9C\x93"   /* check mark */
@@ -224,6 +226,7 @@ typedef struct zl_ui_class {
 	void (*layout)(zl_ui_obj *o);              /* after its area is known (place parts) */
 	uint8_t value;                             /* 1 = struct starts with zl_ui_valobj fields */
 	uint8_t keep_size;                         /* 1 = not stretched by ZL_UI_PLACE_STRETCH */
+	void (*changed)(zl_ui_obj *o);             /* value set by code: redraw only what changed (NULL = all) */
 } zl_ui_class;
 
 /* Object flags */
@@ -261,6 +264,7 @@ struct zl_ui_obj {
 	uint16_t flags;
 	uint8_t at, layout, place, cross;
 	uint8_t wrap : 1;                          /* layout wraps to more lines */
+	uint8_t own_bar : 1;                       /* internal: a scroll bar widget follows it */
 	uint8_t dying : 1;                         /* internal: deleted, waiting to be freed */
 	uint8_t grow;
 	zl_ui_style st;
@@ -589,6 +593,31 @@ zl_ui_obj *zl_ui_thermometer_create(zl_ui_obj *parent, int32_t min, int32_t max,
 zl_ui_obj *zl_ui_compass_create(zl_ui_obj *parent, int heading_deg);
 zl_ui_obj *zl_ui_canvas_create(zl_ui_obj *parent, zl_coord w, zl_coord h, uint32_t *px);   /* XRGB8888 user buffer */
 zl_ui_obj *zl_ui_heatmap_create(zl_ui_obj *parent, int cols, int rows, const uint8_t *cells);  /* 0..255 */
+
+/* ------------------------------------------------------------------ widgets: readings and notices */
+
+/* One line of text that scrolls sideways only when it is wider than the widget. Right to
+ * left text (Urdu, Arabic) moves the other way. Up to ZL_UI_SHAPE_MAX characters for scripts
+ * that need shaping. Speed in pixels per second: -1 = from the theme, 0 = stands still. */
+zl_ui_obj *zl_ui_marquee_create(zl_ui_obj *parent, const char *text);
+void zl_ui_marquee_set_text(zl_ui_obj *m, const char *text);
+void zl_ui_marquee_set_speed(zl_ui_obj *m, int px_per_s);
+/* A big reading with a small unit: value 235 with 1 decimal and "\xC2\xB0" "C" = 23.5 °C. Change it with
+ * zl_ui_set_value (only the digits that changed are drawn again), its size with zl_ui_set_font. */
+zl_ui_obj *zl_ui_bignum_create(zl_ui_obj *parent, int32_t val, int decimals, const char *unit);
+void zl_ui_bignum_set_unit(zl_ui_obj *b, const char *unit);
+/* Scroll bar that can be dragged. Give it the numbers of your own long content (event
+ * VALUE_CHANGED, zl_ui_get_value = position 0..total - visible), or let it follow a scrollable
+ * object: list, table, container. Hidden while everything fits. */
+zl_ui_obj *zl_ui_scrollbar_create(zl_ui_obj *parent, bool vertical);
+void zl_ui_scrollbar_set(zl_ui_obj *sb, int32_t total, int32_t visible, int32_t pos);
+void zl_ui_scrollbar_attach(zl_ui_obj *sb, zl_ui_obj *target);   /* NULL = let go */
+/* Banner with a sign, wrapped text and an optional close button (event CANCEL, then it
+ * deletes itself). Blinking is for alarms: half a second soft, half a second in full color. */
+enum { ZL_UI_ALERT_INFO, ZL_UI_ALERT_SUCCESS, ZL_UI_ALERT_WARNING, ZL_UI_ALERT_ERROR };
+zl_ui_obj *zl_ui_alert_create(zl_ui_obj *parent, uint8_t kind, const char *text, bool closable);
+void zl_ui_alert_set(zl_ui_obj *a, uint8_t kind, const char *text);
+void zl_ui_alert_set_blink(zl_ui_obj *a, bool on);
 
 #ifdef __cplusplus
 }

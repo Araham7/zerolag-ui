@@ -87,7 +87,7 @@ static bool complex_text(const char *s, int n)
 }
 
 /* Line height and baseline for text that may use added fonts (taller scripts). */
-static void metrics(const char *s, const zl_ui_font *f, int *asc, int *lh)
+void zl_ui_text_metrics(const char *s, const zl_ui_font *f, int *asc, int *lh)
 {
 	int a = f->base, dsc = f->line_h - f->base;
 	if (zl_ui_nxfont && s)
@@ -244,7 +244,7 @@ void zl_ui_text_size(const char *s, const zl_ui_font *f, zl_coord max_w, bool wr
 {
 	int w = 0, h = 0, lw, asc, LH;
 	if (!s || !*s) { *pw = 0; *ph = f->line_h; return; }
-	metrics(s, f, &asc, &LH);
+	zl_ui_text_metrics(s, f, &asc, &LH);
 	while (1) {
 		int n = zl_ui_text_line_end(s, f, max_w, wrap, &lw);
 		if (lw > w) w = lw;
@@ -376,7 +376,7 @@ static void draw_complex(zl_ui_draw *d, int x, int y, const char *s, int n, cons
 }
 
 /* Right-to-left paragraph (first strong letter is Hebrew / Arabic script)? */
-static bool rtl_para(const char *s)
+bool zl_ui_text_rtl(const char *s)
 {
 	if (!zl_ui_layout_fn) return false;
 	while (*s && *s != '\n') {
@@ -392,7 +392,7 @@ void zl_ui_draw_text(zl_ui_draw *d, const zl_ui_area *a, const char *s, const zl
 {
 	if (!s || !f) return;
 	int asc, LH;
-	metrics(s, f, &asc, &LH);
+	zl_ui_text_metrics(s, f, &asc, &LH);
 	int maxw = a->x1 - a->x0, y = a->y0;
 	bool wrap = flags & ZL_UI_TEXT_WRAP;
 	if (flags & ZL_UI_TEXT_VCENTER) {
@@ -413,7 +413,7 @@ void zl_ui_draw_text(zl_ui_draw *d, const zl_ui_area *a, const char *s, const zl
 			break;
 		}
 		uint8_t al = align;
-		if (al == ZL_UI_ALIGN_LEFT && rtl_para(s)) al = ZL_UI_ALIGN_RIGHT;     /* Urdu, Arabic, Hebrew */
+		if (al == ZL_UI_ALIGN_LEFT && zl_ui_text_rtl(s)) al = ZL_UI_ALIGN_RIGHT;     /* Urdu, Arabic, Hebrew */
 		int x = a->x0 + (al == ZL_UI_ALIGN_CENTER ? (maxw - lw) / 2 : al == ZL_UI_ALIGN_RIGHT ? maxw - lw : 0);
 		if (complex_text(s, n)) draw_complex(d, x, y + asc - f->base, s, n, f, c, opa);
 		else draw_run(d, x, y + asc - f->base, s, n, f, c, opa);

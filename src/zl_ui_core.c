@@ -65,6 +65,7 @@ static void del_rec(zl_ui_obj *o)
 	while (c) { zl_ui_obj *n = c->next; del_rec(c); c = n; }
 	zl_ui_anim_stop(o, NULL);
 	zl_ui_send(o, ZL_UI_EV_DELETE, 0);
+	if (G.obj_gone) G.obj_gone(o);
 	if (o->cls->destroy) o->cls->destroy(o);
 	zl_ui_free(o);
 }
@@ -378,6 +379,14 @@ void zl_ui_invalidate_area(const zl_ui_area *a0)
 	G.dirty[G.ndirty++] = a;
 }
 
+/* a of object o, cut to its parents (what can be seen of it) */
+static void invalidate_clipped(const zl_ui_obj *o, zl_ui_area a)
+{
+	for (zl_ui_obj *p = o->parent; p; p = p->parent)
+		if (!(p->flags & ZL_UI_NO_CLIP) && !zl_ui_area_clip(&a, &a, &p->a)) return;
+	if (a.x1 > a.x0) zl_ui_invalidate_area(&a);
+}
+
 void zl_ui_invalidate(zl_ui_obj *o)
 {
 	if (!o || G.in_refresh) return;
@@ -385,10 +394,22 @@ void zl_ui_invalidate(zl_ui_obj *o)
 	int s = o->st.shadow;
 	if (s) { a.x0 -= s; a.y0 -= s; a.x1 += s; a.y1 += s + s / 3; }
 	if (o->flags & ZL_UI_FOCUSED) { a.x0 -= 4; a.y0 -= 4; a.x1 += 4; a.y1 += 4; }
-	/* clip to parents (what can be seen of it) */
-	for (zl_ui_obj *p = o->parent; p; p = p->parent)
-		if (!(p->flags & ZL_UI_NO_CLIP) && !zl_ui_area_clip(&a, &a, &p->a)) return;
-	if (a.x1 > a.x0) zl_ui_invalidate_area(&a);
+	invalidate_clipped(o, a);
+}
+
+void zl_ui_invalidate_part(const zl_ui_obj *o, const zl_ui_area *part)
+{
+	zl_ui_area a;
+	if (!G.in_refresh && zl_ui_area_clip(&a, part, &o->a)) invalidate_clipped(o, a);
+}
+
+/* On the active screen or the top layer, and no parent hidden? (Animations skip the rest.) */
+bool zl_ui_on_show(const zl_ui_obj *o)
+{
+	for (;; o = o->parent) {
+		if (o->flags & ZL_UI_HIDDEN) return false;
+		if (!o->parent) return o == G.scr || o == G.top;
+	}
 }
 
 /* ================================================================== layout */
@@ -543,6 +564,7 @@ static void layout_obj(zl_ui_obj *o)
 		set_area(c, in.x0 + x - (flt ? 0 : o->scroll_x), in.y0 + y - (flt ? 0 : o->scroll_y), w, h);
 		if (!flt) { cw = ZMAX(cw, x + w); ch = ZMAX(ch, y + h); }
 	}
+	if (G.obj_gone && (o->content_w != cw || o->content_h != ch)) G.layout_dirty = true;   /* attached scroll bars look again */
 	o->content_w = (zl_coord)cw; o->content_h = (zl_coord)ch;
 	int mx = ZMAX(0, cw - iw), my = ZMAX(0, ch - ih);
 	if (o->scroll_x > mx || o->scroll_y > my) {       /* content got smaller: scroll back */
@@ -591,7 +613,7 @@ static void draw_tree(zl_ui_obj *o, zl_ui_draw *d, const zl_ui_area *clip)
 	d->clip = cl;
 	if (o->cls->draw_post) o->cls->draw_post(o, d);
 	/* scroll bar while this one scrolls */
-	if ((o->flags & ZL_UI_SCROLLABLE) && G.scroll == o) {
+	if ((o->flags & ZL_UI_SCROLLABLE) && G.scroll == o && !o->own_bar) {
 		zl_ui_area in; zl_ui_inner(o, &in);
 		int vh = zl_ui_ah(&o->a), ch = o->content_h + 2 * zl_ui_pad_v(o);
 		if (ch > vh && !(o->flags & ZL_UI_SCROLL_X)) {
