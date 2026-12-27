@@ -1,0 +1,15 @@
+# zerolag-ui. Works as an ESP-IDF component (put this folder in components/ or use
+# EXTRA_COMPONENT_DIRS) and as a normal CMake library (add_subdirectory(zerolag-ui)).
+if(ESP_PLATFORM)
+  file(GLOB ZLUI_SRCS src/*.c src/fonts/*.c src/drivers/*.c)
+  idf_component_register(SRCS ${ZLUI_SRCS} INCLUDE_DIRS src src/drivers)
+  target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-missing-field-initializers)
+else()
+  cmake_minimum_required(VERSION 3.13)
+  project(zerolag_ui C)
+  file(GLOB ZLUI_SRCS src/*.c src/fonts/*.c src/drivers/*.c)
+  add_library(zerolag_ui STATIC ${ZLUI_SRCS})
+  target_include_directories(zerolag_ui PUBLIC src src/drivers)
+  set_property(TARGET zerolag_ui PROPERTY C_STANDARD 99)
+  target_link_libraries(zerolag_ui PUBLIC m)
+endif()

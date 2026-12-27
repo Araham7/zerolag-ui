@@ -1,0 +1,70 @@
+/* zl_ui_int.h: shared inside zerolag-ui only (not for apps). */
+#ifndef ZL_UI_INT_H
+#define ZL_UI_INT_H
+
+#include "zl_ui.h"
+
+#include <string.h>
+
+#define ZMIN(a, b) ((a) < (b) ? (a) : (b))
+#define ZMAX(a, b) ((a) > (b) ? (a) : (b))
+#define ZCLAMP(v, lo, hi) ((v) < (lo) ? (lo) : (v) > (hi) ? (hi) : (v))
+
+/* Global state (one display). */
+typedef struct {
+	zl_ui_display *disp;
+	zl_ui_obj *scr, *top;
+	zl_ui_theme theme;
+	zl_ui_area dirty[ZL_UI_MAX_DIRTY];
+	int ndirty;
+	bool layout_dirty, render_on_input, key_nav, in_refresh;
+	uint32_t now;
+	/* pointer */
+	zl_ui_obj *press, *scroll;
+	zl_coord px, py, sx, sy;
+	int vx, vy;
+	uint32_t press_t, move_t;
+	bool down, scrolling, long_sent, press_inside;
+	zl_ui_obj *focus;
+	uint8_t buf_idx;
+	zl_ui_stats stats;
+	uint32_t (*clock_us)(void);
+} zl_ui_state;
+
+extern zl_ui_state zl_ui_g;
+#define G zl_ui_g
+
+/* Class of plain objects. */
+extern const zl_ui_class zl_ui_obj_class;
+
+void zl_ui_base_style(zl_ui_obj *o);           /* theme defaults on st */
+void zl_ui_apply_style(zl_ui_obj *o);          /* class style or base */
+int  zl_ui_size_eval(zl_coord v, int parent);  /* px / pct; CONTENT returns -1 */
+void zl_ui_inner(const zl_ui_obj *o, zl_ui_area *in);
+int  zl_ui_pad_v(const zl_ui_obj *o);
+void zl_ui_mem_init(void *pool, size_t n);
+void zl_ui_anim_tick(uint32_t now);
+void zl_ui_timer_tick(uint32_t now);
+void zl_ui_layout_all(void);
+bool zl_ui_area_in(const zl_ui_area *a, int x, int y);
+void zl_ui_draw_obj_box(zl_ui_obj *o, zl_ui_draw *d);
+void zl_ui_blend_px(zl_ui_draw *d, int x, int y, zl_color c, unsigned a);   /* already clipped */
+
+/* Text helpers */
+uint32_t zl_ui_utf8_next(const char **s);
+int  zl_ui_utf8_len(uint32_t cp);
+const zl_ui_glyph *zl_ui_glyph_get(const zl_ui_font *f, uint32_t cp, const zl_ui_font **owner);
+void zl_ui_draw_glyph(zl_ui_draw *d, int x, int y, const zl_ui_font *f, uint32_t cp, zl_color c, uint8_t opa);
+int  zl_ui_text_line_end(const char *s, const zl_ui_font *f, int max_w, bool wrap, int *width);
+
+/* Value widgets share this layout of fields after the base object. */
+typedef struct { zl_ui_obj o; int32_t min, max, val; } zl_ui_valobj;
+bool zl_ui_is_value(const zl_ui_obj *o);
+
+/* Small helper for widgets */
+static inline zl_ui_obj *zl_ui_or_screen(zl_ui_obj *p) { return p ? p : zl_ui_screen(); }
+static inline int zl_ui_aw(const zl_ui_area *a) { return a->x1 - a->x0; }
+static inline int zl_ui_ah(const zl_ui_area *a) { return a->y1 - a->y0; }
+static inline uint8_t zl_ui_opa_mul(uint8_t a, uint8_t b) { return (uint8_t)((a * b + 127) / 255); }
+
+#endif

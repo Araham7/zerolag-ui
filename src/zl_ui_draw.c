@@ -1,0 +1,373 @@
+/* zl_ui_draw.c: drawing into the draw buffer. All shapes are antialiased with a
+ * signed distance (how far a pixel centre is from the shape's edge). Only pixels
+ * inside d->clip are touched. */
+#include "zl_ui_int.h"
+
+#include <math.h>
+
+/* ---------------------------------------------------------------- colors */
+
+zl_color zl_ui_mix(zl_color a, zl_color b, uint8_t t)
+{
+	unsigned u = 255 - t;
+	unsigned r = (((a >> 16) & 255) * u + ((b >> 16) & 255) * t + 127) / 255;
+	unsigned g = (((a >> 8) & 255) * u + ((b >> 8) & 255) * t + 127) / 255;
+	unsigned bl = ((a & 255) * u + (b & 255) * t + 127) / 255;
+	return r << 16 | g << 8 | bl;
+}
+zl_color zl_ui_lighten(zl_color c, uint8_t t) { return zl_ui_mix(c, 0xffffff, t); }
+zl_color zl_ui_darken(zl_color c, uint8_t t) { return zl_ui_mix(c, 0x000000, t); }
+
+zl_color zl_ui_hsv(uint16_t h, uint8_t s, uint8_t v)
+{
+	h %= 360;
+	float S = s / 100.f, V = v / 100.f, C = V * S;
+	float X = C * (1 - fabsf(fmodf(h / 60.f, 2) - 1)), m = V - C, r = 0, g = 0, b = 0;
+	switch (h / 60) {
+	case 0: r = C; g = X; break;
+	case 1: r = X; g = C; break;
+	case 2: g = C; b = X; break;
+	case 3: g = X; b = C; break;
+	case 4: r = X; b = C; break;
+	default: r = C; b = X; break;
+	}
+	return ZL_UI_RGB((int)((r + m) * 255 + .5f), (int)((g + m) * 255 + .5f), (int)((b + m) * 255 + .5f));
+}
+
+static inline uint16_t to565(zl_color c)
+{
+	return (uint16_t)(((c >> 8) & 0xf800) | ((c >> 5) & 0x07e0) | ((c >> 3) & 0x001f));
+}
+static inline zl_color from565(uint16_t p)
+{
+	unsigned r = (p >> 11) & 31, g = (p >> 5) & 63, b = p & 31;
+	return (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
+}
+static inline uint16_t sw16(uint16_t v) { return (uint16_t)(v << 8 | v >> 8); }
+
+/* ---------------------------------------------------------------- areas */
+
+bool zl_ui_area_clip(zl_ui_area *o, const zl_ui_area *a, const zl_ui_area *b)
+{
+	zl_ui_area r = { ZMAX(a->x0, b->x0), ZMAX(a->y0, b->y0), ZMIN(a->x1, b->x1), ZMIN(a->y1, b->y1) };
+	*o = r;
+	return r.x1 > r.x0 && r.y1 > r.y0;
+}
+
+bool zl_ui_area_in(const zl_ui_area *a, int x, int y)
+{
+	return x >= a->x0 && x < a->x1 && y >= a->y0 && y < a->y1;
+}
+
+/* ---------------------------------------------------------------- pixels and spans */
+
+/* Opaque fills, 8 bytes per store (the hot loop of every redraw). */
+static void fill32(uint32_t *p, uint32_t c, int n)
+{
+	if (((uintptr_t)p & 4) && n) { *p++ = c; n--; }
+	uint64_t v = (uint64_t)c << 32 | c, *q = (uint64_t *)(void *)p;
+	int k = n >> 1;
+	for (; k >= 4; k -= 4, q += 4) { q[0] = v; q[1] = v; q[2] = v; q[3] = v; }
+	while (k--) *q++ = v;
+	if (n & 1) *(uint32_t *)(void *)q = c;
+}
+static void fill16(uint16_t *p, uint16_t c, int n)
+{
+	while (((uintptr_t)p & 7) && n) { *p++ = c; n--; }
+	uint64_t v = (uint64_t)c * 0x0001000100010001ull, *q = (uint64_t *)(void *)p;
+	int k = n >> 2;
+	for (; k >= 4; k -= 4, q += 4) { q[0] = v; q[1] = v; q[2] = v; q[3] = v; }
+	while (k--) *q++ = v;
+	p = (uint16_t *)(void *)q;
+	for (n &= 3; n; n--) *p++ = c;
+}
+
+static void span(zl_ui_draw *d, int y, int x0, int x1, zl_color c, unsigned a)
+{
+	if (y < d->clip.y0 || y >= d->clip.y1) return;
+	if (x0 < d->clip.x0) x0 = d->clip.x0;
+	if (x1 > d->clip.x1) x1 = d->clip.x1;
+	if (x1 <= x0) return;
+	a = a * d->opa / 255;
+	if (a < 2) return;
+	int bw = d->buf_a.x1 - d->buf_a.x0;
+	size_t i = (size_t)(y - d->buf_a.y0) * bw + (x0 - d->buf_a.x0);
+	int n = x1 - x0;
+	if (d->fmt == ZL_UI_FMT_XRGB8888) {
+		uint32_t *p = (uint32_t *)d->buf + i;
+		if (a >= 254) { fill32(p, c, n); return; }
+		unsigned u = 255 - a, sr = (c >> 16 & 255) * a, sg = (c >> 8 & 255) * a, sb = (c & 255) * a;
+		while (n--) {
+			uint32_t q = *p;
+			*p++ = ((sr + (q >> 16 & 255) * u) / 255) << 16 | ((sg + (q >> 8 & 255) * u) / 255) << 8 |
+			       ((sb + (q & 255) * u) / 255);
+		}
+	} else {
+		uint16_t *p = (uint16_t *)d->buf + i;
+		bool swp = d->fmt == ZL_UI_FMT_RGB565_SWAP;
+		if (a >= 254) {
+			uint16_t v = to565(c);
+			if (swp) v = sw16(v);
+			fill16(p, v, n);
+			return;
+		}
+		while (n--) {
+			uint16_t q = swp ? sw16(*p) : *p;
+			uint16_t v = to565(zl_ui_mix(from565(q), c, (uint8_t)a));
+			*p++ = swp ? sw16(v) : v;
+		}
+	}
+}
+
+void zl_ui_draw_px(zl_ui_draw *d, int x, int y, zl_color c, uint8_t opa) { span(d, y, x, x + 1, c, opa); }
+
+/* For callers that already clipped to d->clip: one pixel, no checks. */
+void zl_ui_blend_px(zl_ui_draw *d, int x, int y, zl_color c, unsigned a)
+{
+	a = a * d->opa >> 8;
+	if (a < 2) return;
+	size_t i = (size_t)(y - d->buf_a.y0) * (d->buf_a.x1 - d->buf_a.x0) + (x - d->buf_a.x0);
+	if (d->fmt == ZL_UI_FMT_XRGB8888) {
+		uint32_t *p = (uint32_t *)d->buf + i, q = *p;
+		if (a >= 254) { *p = c; return; }
+		unsigned u = 256 - a;
+		*p = ((((c >> 16 & 255) * a + (q >> 16 & 255) * u) >> 8) << 16) | ((((c >> 8 & 255) * a + (q >> 8 & 255) * u) >> 8) << 8) |
+		     (((c & 255) * a + (q & 255) * u) >> 8);
+	} else {
+		uint16_t *p = (uint16_t *)d->buf + i;
+		bool swp = d->fmt == ZL_UI_FMT_RGB565_SWAP;
+		uint16_t q = swp ? sw16(*p) : *p;
+		uint16_t v = a >= 254 ? to565(c) : to565(zl_ui_mix(from565(q), c, (uint8_t)a));
+		*p = swp ? sw16(v) : v;
+	}
+}
+
+static inline unsigned cov(float dist)  /* dist < 0 inside; returns 0..255 */
+{
+	float v = 0.5f - dist;
+	return v <= 0 ? 0 : v >= 1 ? 255 : (unsigned)(v * 255.f);
+}
+
+/* Signed distance from point (px, py) to a rounded rect (centre cx cy, half size hx hy, radius r). */
+static inline float sd_rrect(float px, float py, float cx, float cy, float hx, float hy, float r)
+{
+	float qx = fabsf(px - cx) - (hx - r), qy = fabsf(py - cy) - (hy - r);
+	float ox = qx > 0 ? qx : 0, oy = qy > 0 ? qy : 0;
+	float in = qx > qy ? qx : qy;
+	return sqrtf(ox * ox + oy * oy) + (in < 0 ? in : 0) - r;
+}
+
+static int fix_radius(const zl_ui_area *a, int r)
+{
+	int w = a->x1 - a->x0, h = a->y1 - a->y0, m = ZMIN(w, h) / 2;
+	return r > m ? m : r < 0 ? 0 : r;
+}
+
+/* ---------------------------------------------------------------- rects */
+
+static void fill(zl_ui_draw *d, const zl_ui_area *a, zl_color c1, zl_color c2, bool grad, uint8_t opa, int r)
+{
+	zl_ui_area cl;
+	if (!zl_ui_area_clip(&cl, a, &d->clip)) return;
+	r = fix_radius(a, r);
+	int h = a->y1 - a->y0;
+	float cx = (a->x0 + a->x1) * .5f, cy = (a->y0 + a->y1) * .5f, hx = (a->x1 - a->x0) * .5f, hy = h * .5f;
+	for (int y = cl.y0; y < cl.y1; y++) {
+		zl_color c = grad ? zl_ui_mix(c1, c2, (uint8_t)(h > 1 ? (y - a->y0) * 255 / (h - 1) : 0)) : c1;
+		if (r == 0 || (y >= a->y0 + r && y < a->y1 - r)) { span(d, y, cl.x0, cl.x1, c, opa); continue; }
+		span(d, y, a->x0 + r, a->x1 - r, c, opa);
+		for (int k = 0; k < 2; k++) {
+			int xs = k ? a->x1 - r : a->x0, xe = k ? a->x1 : a->x0 + r;
+			for (int x = ZMAX(xs, cl.x0); x < ZMIN(xe, cl.x1); x++) {
+				unsigned v = cov(sd_rrect(x + .5f, y + .5f, cx, cy, hx, hy, (float)r));
+				if (v) span(d, y, x, x + 1, c, v * opa / 255);
+			}
+		}
+	}
+}
+
+void zl_ui_draw_rect(zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t opa, int radius)
+{
+	fill(d, a, c, c, false, opa, radius);
+}
+
+void zl_ui_draw_rect_grad(zl_ui_draw *d, const zl_ui_area *a, zl_color top, zl_color bot, uint8_t opa, int radius)
+{
+	fill(d, a, top, bot, true, opa, radius);
+}
+
+void zl_ui_draw_border(zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t opa, int r, int w)
+{
+	zl_ui_area cl;
+	if (w <= 0 || !zl_ui_area_clip(&cl, a, &d->clip)) return;
+	r = fix_radius(a, r);
+	int R = ZMAX(r, w);
+	float cx = (a->x0 + a->x1) * .5f, cy = (a->y0 + a->y1) * .5f, hx = (a->x1 - a->x0) * .5f, hy = (a->y1 - a->y0) * .5f;
+	float ri = (float)ZMAX(r - w, 0);
+	for (int y = cl.y0; y < cl.y1; y++) {
+		bool edge = y < a->y0 + w || y >= a->y1 - w;
+		if (y >= a->y0 + R && y < a->y1 - R) {               /* straight sides */
+			span(d, y, a->x0, a->x0 + w, c, opa);
+			span(d, y, a->x1 - w, a->x1, c, opa);
+			continue;
+		}
+		if (edge) span(d, y, a->x0 + R, a->x1 - R, c, opa);
+		for (int k = 0; k < 2; k++) {
+			int xs = k ? a->x1 - R : a->x0, xe = k ? a->x1 : a->x0 + R;
+			for (int x = ZMAX(xs, cl.x0); x < ZMIN(xe, cl.x1); x++) {
+				float px = x + .5f, py = y + .5f;
+				int vo = (int)cov(sd_rrect(px, py, cx, cy, hx, hy, (float)r));
+				int vi = (int)cov(sd_rrect(px, py, cx, cy, hx - w, hy - w, ri));
+				int v = vo - vi;
+				if (v > 0) span(d, y, x, x + 1, c, (unsigned)v * opa / 255);
+			}
+		}
+	}
+}
+
+void zl_ui_draw_shadow(zl_ui_draw *d, const zl_ui_area *a0, zl_color c, uint8_t opa, int r, int size)
+{
+	if (size <= 0) return;
+	int dy = size / 3;
+	zl_ui_area a = { a0->x0, (zl_coord)(a0->y0 + dy), a0->x1, (zl_coord)(a0->y1 + dy) };
+	zl_ui_area ext = { (zl_coord)(a.x0 - size), (zl_coord)(a.y0 - size), (zl_coord)(a.x1 + size), (zl_coord)(a.y1 + size) }, cl;
+	if (!zl_ui_area_clip(&cl, &ext, &d->clip)) return;
+	r = fix_radius(&a, r);
+	float cx = (a.x0 + a.x1) * .5f, cy = (a.y0 + a.y1) * .5f, hx = (a.x1 - a.x0) * .5f, hy = (a.y1 - a.y0) * .5f;
+	for (int y = cl.y0; y < cl.y1; y++)
+		for (int x = cl.x0; x < cl.x1; x++) {
+			if (zl_ui_area_in(a0, x, y)) { x = ZMIN(a0->x1, cl.x1) - 1; continue; }  /* under the box */
+			float dist = sd_rrect(x + .5f, y + .5f, cx, cy, hx, hy, (float)r);
+			if (dist >= size) continue;
+			float t = dist <= 0 ? 1.f : 1.f - dist / size;
+			unsigned v = (unsigned)(t * t * opa);
+			if (v) span(d, y, x, x + 1, c, v);
+		}
+}
+
+void zl_ui_draw_circle(zl_ui_draw *d, int cx, int cy, int r, zl_color c, uint8_t opa)
+{
+	zl_ui_area a = { (zl_coord)(cx - r), (zl_coord)(cy - r), (zl_coord)(cx + r), (zl_coord)(cy + r) };
+	fill(d, &a, c, c, false, opa, r);
+}
+
+/* ---------------------------------------------------------------- arcs and lines */
+
+void zl_ui_draw_arc(zl_ui_draw *d, int cx, int cy, int r, int width, int start, int end,
+                    zl_color c, uint8_t opa, bool round)
+{
+	zl_ui_area box = { (zl_coord)(cx - r), (zl_coord)(cy - r), (zl_coord)(cx + r), (zl_coord)(cy + r) }, cl;
+	if (width <= 0 || !zl_ui_area_clip(&cl, &box, &d->clip)) return;
+	int sweep = end - start;
+	if (sweep >= 360) sweep = 360;
+	else { sweep %= 360; if (sweep < 0) sweep += 360; }
+	if (sweep == 0) return;
+	start = ((start % 360) + 360) % 360;
+	float ro = (float)r, ri = (float)(r - width), mid = (ro + ri) * .5f, hw = width * .5f;
+	const float D2R = 3.14159265f / 180.f;
+	float s0 = start * D2R, s1 = (start + sweep) * D2R;
+	float sx = cosf(s0), sy = sinf(s0), ex = cosf(s1), ey = sinf(s1);
+	float c0x = mid * sx, c0y = mid * sy, c1x = mid * ex, c1y = mid * ey;
+	/* radius^2 limits: fully covered between in2 and out2 */
+	float in2 = (ri + .5f) * (ri + .5f), out2 = (ro - .5f) * (ro - .5f), cap2 = (hw + 1) * (hw + 1);
+	bool full = sweep >= 360, wide = sweep > 180;
+	float fcx = (float)cx, fcy = (float)cy;
+	for (int y = cl.y0; y < cl.y1; y++) {
+		/* only the ring band of this row: [-xo, -xi] and [xi, xo] around cx */
+		float dy = y + .5f - fcy, o2 = (ro + 1) * (ro + 1) - dy * dy, i2 = (ri - 1) * (ri - 1) - dy * dy;
+		if (o2 <= 0) continue;
+		int xo = (int)sqrtf(o2) + 1, xi = i2 > 0 ? (int)sqrtf(i2) - 1 : -1;
+		for (int part = 0; part < 2; part++) {
+			int xs, xe;
+			if (xi < 0) { if (part) break; xs = cx - xo; xe = cx + xo + 1; }
+			else if (part) { xs = cx + xi; xe = cx + xo + 1; }
+			else { xs = cx - xo; xe = cx - xi; }
+			xs = ZMAX(xs, cl.x0); xe = ZMIN(xe, cl.x1);
+			for (int x = xs; x < xe; x++) {
+				float px = x + .5f - fcx, py = dy, d2 = px * px + py * py;
+				unsigned v;
+				if (d2 >= in2 && d2 <= out2) v = 255;
+				else {
+					float dist = sqrtf(d2);
+					v = cov(fabsf(dist - mid) - hw);
+					if (!v) continue;
+				}
+				if (!full) {
+					float cs = sx * py - sy * px, ce = px * ey - py * ex;   /* signed distance to the end lines */
+					float ins = wide ? ZMAX(cs, ce) : ZMIN(cs, ce);
+					if (!wide && (px * (sx + ex) + py * (sy + ey)) < 0 && sweep < 90) ins = -1e9f;   /* opposite side */
+					unsigned va = round ? (ins >= 0 ? 255 : 0) : cov(-ins);
+					if (round && va == 0) {
+						float a0 = (px - c0x) * (px - c0x) + (py - c0y) * (py - c0y);
+						float a1 = (px - c1x) * (px - c1x) + (py - c1y) * (py - c1y);
+						float m = ZMIN(a0, a1);
+						v = m < cap2 ? cov(sqrtf(m) - hw) : 0;
+					} else if (va < 255) v = v * va / 255;
+				}
+				if (v) span(d, y, x, x + 1, c, v * opa / 255);
+			}
+		}
+	}
+}
+
+void zl_ui_draw_line(zl_ui_draw *d, int x0, int y0, int x1, int y1, int width, zl_color c, uint8_t opa)
+{
+	float hw = width * .5f;
+	int pad = (int)hw + 2;
+	zl_ui_area box = { (zl_coord)(ZMIN(x0, x1) - pad), (zl_coord)(ZMIN(y0, y1) - pad),
+	                   (zl_coord)(ZMAX(x0, x1) + pad + 1), (zl_coord)(ZMAX(y0, y1) + pad + 1) }, cl;
+	if (!zl_ui_area_clip(&cl, &box, &d->clip)) return;
+	float ax = x0 + .5f, ay = y0 + .5f, bx = x1 + .5f - ax, by = y1 + .5f - ay, ll = bx * bx + by * by;
+	for (int y = cl.y0; y < cl.y1; y++)
+		for (int x = cl.x0; x < cl.x1; x++) {
+			float px = x + .5f - ax, py = y + .5f - ay;
+			float t = ll > 0 ? (px * bx + py * by) / ll : 0;
+			t = ZCLAMP(t, 0.f, 1.f);
+			float ex = px - bx * t, ey = py - by * t;
+			unsigned v = cov(sqrtf(ex * ex + ey * ey) - hw);
+			if (v) span(d, y, x, x + 1, c, v * opa / 255);
+		}
+}
+
+/* ---------------------------------------------------------------- images */
+
+void zl_ui_draw_image(zl_ui_draw *d, int x, int y, const zl_ui_image_dsc *img, zl_color tint, uint8_t opa)
+{
+	zl_ui_area a = { (zl_coord)x, (zl_coord)y, (zl_coord)(x + img->w), (zl_coord)(y + img->h) }, cl;
+	if (!img->data || !zl_ui_area_clip(&cl, &a, &d->clip)) return;
+	for (int j = cl.y0; j < cl.y1; j++)
+		for (int i = cl.x0; i < cl.x1; i++) {
+			size_t k = (size_t)(j - y) * img->w + (i - x);
+			zl_color c; unsigned al = opa;
+			if (img->fmt == ZL_UI_IMG_ARGB8888) {
+				uint32_t p = ((const uint32_t *)img->data)[k];
+				c = p & 0xffffff; al = (p >> 24) * opa / 255;
+				if (tint) c = zl_ui_mix(c, tint, 128);
+			} else if (img->fmt == ZL_UI_IMG_RGB565) {
+				c = from565(((const uint16_t *)img->data)[k]);
+			} else {
+				c = tint; al = ((const uint8_t *)img->data)[k] * opa / 255;
+			}
+			if (al) span(d, j, i, i + 1, c, al);
+		}
+}
+
+/* ---------------------------------------------------------------- object box */
+
+void zl_ui_draw_obj_box(zl_ui_obj *o, zl_ui_draw *d)
+{
+	const zl_ui_style *s = &o->st;
+	int r = s->radius == ZL_UI_RADIUS_FULL ? 10000 : s->radius;
+	zl_color bg = s->bg, bg2 = s->bg2;
+	bool pressed = (o->flags & ZL_UI_PRESSED) && !(o->flags & ZL_UI_NO_PRESS_STYLE);
+	if (pressed) { bg = zl_ui_darken(bg, G.theme.dark ? 0 : 40); bg2 = zl_ui_darken(bg2, 40);
+		if (G.theme.dark) { bg = zl_ui_lighten(s->bg, 40); bg2 = zl_ui_lighten(s->bg2, 40); } }
+	if (s->shadow) zl_ui_draw_shadow(d, &o->a, G.theme.shadow, 70, r, s->shadow);
+	if (s->bg_opa) {
+		if (s->grad) zl_ui_draw_rect_grad(d, &o->a, bg, bg2, s->bg_opa, r);
+		else zl_ui_draw_rect(d, &o->a, bg, s->bg_opa, r);
+	} else if (pressed && (o->flags & ZL_UI_CLICKABLE)) {
+		zl_ui_draw_rect(d, &o->a, G.theme.text, 30, r);
+	}
+	if (s->border_w) zl_ui_draw_border(d, &o->a, s->border, 255, r, s->border_w);
+}

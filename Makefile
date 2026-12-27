@@ -1,0 +1,49 @@
+# zerolag-ui: build the library and the host simulator programs.
+#   make            -> libzerolag-ui.a + examples (host)
+#   make test       -> run tests (core + lite edition)
+#   make screens    -> write gallery screenshots to screenshots/ (full + lite)
+CC      ?= cc
+AR      ?= ar
+CFLAGS  ?= -O2
+CFLAGS  += -std=c99 -Wall -Wextra -Wno-missing-field-initializers -Isrc -Iports/sim
+LDLIBS  += -lm
+
+SRC  := $(wildcard src/*.c) $(wildcard src/fonts/*.c) $(wildcard src/drivers/*.c)
+OBJ  := $(patsubst %.c,build/%.o,$(SRC))
+SIM  := build/ports/sim/zl_ui_sim.o
+EX   := $(patsubst demos/%.c,build/%,$(wildcard demos/*.c))
+TST  := $(patsubst tests/%.c,build/%,$(wildcard tests/*.c))
+
+all: build/libzerolag-ui.a $(EX) $(TST)
+
+build/%.o: %.c src/zl_ui.h src/zl_ui_conf.h src/zl_ui_int.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -Isrc -c $< -o $@
+
+build/libzerolag-ui.a: $(OBJ)
+	$(AR) rcs $@ $^
+
+build/%: demos/%.c build/libzerolag-ui.a $(SIM)
+	$(CC) $(CFLAGS) $< $(SIM) build/libzerolag-ui.a -o $@ $(LDLIBS)
+
+build/%: tests/%.c build/libzerolag-ui.a $(SIM)
+	$(CC) $(CFLAGS) $< $(SIM) build/libzerolag-ui.a -o $@ $(LDLIBS)
+
+LITE := lite/src/zl_lite.c lite/src/zll_font.c lite/sim/zll_sim.c
+build/lite-gallery: lite/sim/lite-gallery.c $(LITE) lite/src/zl_lite.h lite/sim/screens.h
+	@mkdir -p build
+	$(CC) -O2 -std=c99 -Wall -Ilite/src -Ilite/sim lite/sim/lite-gallery.c $(LITE) -o $@
+
+test: all build/lite-gallery
+	@mkdir -p build/tmp
+	@for t in $(TST); do echo "== $$t"; $$t || exit 1; done
+	@echo "== build/lite-gallery"; build/lite-gallery build/tmp
+
+screens: all build/lite-gallery
+	@mkdir -p screenshots
+	build/gallery screenshots
+	build/lite-gallery screenshots
+
+clean:
+	rm -rf build
+.PHONY: all test screens clean

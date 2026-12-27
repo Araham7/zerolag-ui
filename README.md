@@ -1,0 +1,163 @@
+# zerolag-ui
+
+**A fast, small UI toolkit in plain C for any screen: phone, Raspberry Pi, ESP32, STM32, Arduino.**
+
+zerolag-ui is written from scratch for [ZeroLag OS](https://github.com/Araham7/zerolag-os), and it runs the same way on microcontrollers. It is not a fork of any other UI library: no code from LVGL or anything else is inside. Only plain C99, no malloc, no other library.
+
+| | |
+|---|---|
+| ![Phone: basic widgets](screenshots/phone-01-basic.png) | ![Phone: charts](screenshots/phone-08-charts.png) |
+| ![ESP32 screen: gauges](screenshots/esp32-09-gauges.png) | ![Uno OLED: menu](screenshots/lite-1-menu.png) |
+
+## In short
+
+- **60 widgets**: buttons, sliders, arcs, knobs, switches, lists, menus, tabs, keyboard, charts, gauges, calendar, table, clock, 7-segment display, compass, heatmap and more ([full list](docs/widgets.md)).
+- **Faster than LVGL 9.6.1** in every test of our benchmark on a PC: touch to screen 2.4 to 4.1 times faster, slider update 2.7 to 4 times faster, full redraw 1.5 to 2 times faster, 1.8 to 3.4 times less UI memory ([numbers and method](docs/benchmark.md)).
+- **No malloc**: you give one memory pool. A 240x320 screen with a few widgets needs about 7 KB of it.
+- **Adaptive**: the theme picks sizes for the screen (small MCU screen, tablet, phone) and has light and dark colors.
+- **Touch, buttons, rotary encoder and keyboard**, scrolling with momentum and snap, long press, animations, timers.
+- **Two editions**:
+  - **zerolag-ui** (this folder `src/`): for 32-bit chips and Linux, color screens.
+  - **zerolag-ui-lite** (folder [`lite/`](lite/)): for **Arduino Uno, Nano and Mega** (2 KB RAM) on small OLED screens. 19 widgets in about 10 KB flash and 0.7 KB RAM. [Read about it](docs/lite.md).
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph App["Your app"]
+        W["Widgets<br/>button, slider, chart..."]
+    end
+    subgraph Core["zerolag-ui core"]
+        L["Layout<br/>row / column / grow"]
+        D["Dirty areas<br/>only what changed"]
+        R["Draw<br/>antialiased, into a small buffer"]
+        I["Input<br/>touch, keys, encoder"]
+        T["Timers and animations"]
+    end
+    subgraph Port["Port (small, per board)"]
+        F["flush(): send pixels to the screen"]
+        P["read touch / buttons"]
+        C["tick(ms) from a clock"]
+    end
+    W --> L --> D --> R --> F
+    P --> I --> W
+    C --> T --> W
+    F --> S["Screen: ILI9341, ST7789,<br/>Linux /dev/fb0, ZeroLag compositor"]
+```
+
+A touch is drawn **right away** inside `zl_ui_pointer()`, not at the next timer tick. Only the changed part of the screen is drawn, in strips that fit a small buffer, so a 240x320 screen works with a 7.5 KB buffer (16 rows). See [docs/design.md](docs/design.md).
+
+## Quick start (on your PC, no board needed)
+
+```sh
+git clone https://github.com/Araham7/zerolag-ui
+cd zerolag-ui
+make test          # builds the library, runs the tests (core + lite edition)
+make screens       # draws every gallery page into screenshots/*.png
+./build/hello      # the first app of tutorials/00: makes hello.png
+```
+
+The smallest program:
+
+```c
+#include "zl_ui.h"
+
+static uint16_t buf[240 * 16];                 /* draw buffer: 16 rows of the screen */
+static uint8_t pool[24 * 1024];                /* widgets and texts live here */
+
+static void flush(zl_ui_display *d, const zl_ui_area *a, const void *px)
+{
+	/* send the pixels of area a to your screen (SPI, parallel, framebuffer...) */
+}
+
+int main(void)
+{
+	zl_ui_display disp = { .w = 240, .h = 320, .fmt = ZL_UI_FMT_RGB565_SWAP,
+	                       .buf = buf, .buf_px = 240 * 16, .flush = flush };
+	zl_ui_init(&disp, pool, sizeof pool);
+	zl_ui_label_create(NULL, "Hello");          /* NULL parent = the screen */
+	zl_ui_button_create(NULL, "Press me");
+	for (;;) {
+		/* zl_ui_pointer(x, y, down) when the touch changes */
+		zl_ui_tick(millis());                   /* timers, animations, then draws */
+	}
+}
+```
+
+Step by step guides for each board are in [**tutorials/**](tutorials/README.md).
+
+## Where it runs
+
+"Tested" below means what was really run. **No real board has been tested yet**: everything is checked on a PC (simulator, stand-in headers or cross compilers). Please report what you see on your board.
+
+| Target | Port / example | Status |
+|---|---|---|
+| PC simulator (Linux, macOS) | `ports/sim` | Runs, makes PNG screenshots, tests pass |
+| ZeroLag OS (zl-compositor) | `ports/zerolag` | Runs against a stand-in compositor on PC (touch to commit about 0.3 ms) |
+| Raspberry Pi / any Linux with `/dev/fb0` | `ports/linux-fb` | Runs on PC with a file as framebuffer |
+| ESP32 (ESP-IDF 5) | `ports/esp-idf/example` | Written, not built (no ESP-IDF here) |
+| Arduino 32-bit (ESP32, RP2040, SAMD, Due, Teensy, STM32duino) | `examples/*.ino` | Compiled and run on PC with stand-in Arduino headers |
+| STM32 (HAL, CubeIDE) | `ports/stm32-hal` | Compiled with arm-none-eabi-gcc (Cortex-M4 and M0+) |
+| Arduino Uno / Nano / Mega (lite) | `lite/examples` | Built with avr-gcc for ATmega328P: 10.4 KB flash, 0.7 KB RAM |
+
+Drivers in `src/drivers/` (written from the datasheets): displays **ILI9341, ST7789** (with offsets, rotation, inversion); touch **XPT2046, FT6206/FT6336, GT911, CST816**. They need only 2 or 3 bus functions from your board.
+
+## Size on a microcontroller (Cortex-M4, -Os)
+
+| Part | Flash |
+|---|---|
+| Core + all 60 widgets + drivers | about 49 KB |
+| Each font: 12 / 14 / 16 / 20 / 28 / 40 px | 12 / 15 / 17 / 25 / 25 / 49 KB |
+| Whole STM32 firmware (`ports/stm32-hal`) with the 14 and 16 px fonts | 52 KB flash, 45 KB RAM (24 KB pool + two 9.6 KB buffers) |
+
+Turn off fonts you do not use in `src/zl_ui_conf.h` (`ZL_UI_FONT_40 0`, ...).
+
+## Benchmark summary
+
+Same screen in both toolkits (label, slider, switch, checkbox, button, bar, arc and a scrolling list), same 1/10 screen draw buffer, same compiler flags, on a PC (x86, -O2), best of 3 runs. **Lower is better** except scroll FPS.
+
+| Test | 240x320 16-bit<br/>LVGL / zerolag-ui | 480x800 32-bit<br/>LVGL / zerolag-ui | 1080x2340 32-bit<br/>LVGL / zerolag-ui |
+|---|---|---|---|
+| Touch to pixels sent | 28.0 / **11.7** µs | 34.5 / **11.6** µs | 58.8 / **14.3** µs |
+| Slider value change | 22.6 / **8.3** µs | 28.3 / **8.3** µs | 47.9 / **11.8** µs |
+| Full screen redraw | 152.5 / **100.5** µs | 382.9 / **188.5** µs | 900.7 / **602.6** µs |
+| Scroll (frames per second) | 6449 / **8347** | 3073 / **4846** | 1187 / **1514** |
+| UI memory | 22.6 / **6.6** KB | 33.0 / **14.3** KB | 69.5 / **39.1** KB |
+
+On a microcontroller the times are longer (slower CPU, SPI bus), but the ratio should be close. Run it yourself: `bench/run.sh` (downloads LVGL only to build it for the comparison; LVGL code is never copied into this repo). Full method: [docs/benchmark.md](docs/benchmark.md).
+
+## Folder map
+
+```
+src/            the toolkit (zl_ui.h is the only header you need)
+src/drivers/    ILI9341, ST7789, XPT2046, FT6206, GT911, CST816
+src/fonts/      DejaVu Sans fonts as C arrays (+ their license)
+ports/          sim, zerolag, linux-fb, esp-idf, stm32-hal
+examples/       Arduino sketches (32-bit boards)
+lite/           zerolag-ui-lite for Uno / Nano / Mega (own Arduino library)
+demos/          gallery.c, draws every widget page
+tests/          core tests, Arduino compile check
+bench/          speed comparison with LVGL
+docs/           design, widgets, porting, benchmark, lite
+tutorials/      step by step guides with full code for each board
+tools/          font maker
+```
+
+## Documents
+
+- [docs/design.md](docs/design.md): how the core works (objects, layout, redraw, memory, input)
+- [docs/widgets.md](docs/widgets.md): every widget with its functions
+- [docs/porting.md](docs/porting.md): put zerolag-ui on a new board
+- [docs/benchmark.md](docs/benchmark.md): the LVGL comparison, method and raw numbers
+- [docs/lite.md](docs/lite.md): **zerolag-ui-lite for small RAM boards**
+- [tutorials/](tutorials/README.md): ESP32, Arduino, STM32, Raspberry Pi, ZeroLag OS, Uno, wiring
+
+## Names
+
+C functions and types start with `zl_ui_` (lite: `zll_`). Files start with `zl_ui_` or `w_` (widget files). Settings are `ZL_UI_*` macros in `src/zl_ui_conf.h`.
+
+## License
+
+The license will be chosen by the author, Araham Abeddin. Until a LICENSE file is added, all rights are reserved.
+
+The fonts in `src/fonts/` are made from DejaVu Sans and keep their own free license ([src/fonts/LICENSE-DejaVu.txt](src/fonts/LICENSE-DejaVu.txt), Bitstream Vera license). The lite edition's 5x7 font is drawn by hand for this project.

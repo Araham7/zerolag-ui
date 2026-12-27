@@ -1,0 +1,10 @@
+build/
+*.o
+*.a
+*.elf
+*.hex
+ports/linux-fb/zerolag-ui-fb
+ports/zerolag/zerolag-ui-example
+ports/zerolag/host-test
+ports/zerolag/*.png
+/hello.png

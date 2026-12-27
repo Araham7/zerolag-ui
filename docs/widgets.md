@@ -1,0 +1,178 @@
+# Widgets
+
+zerolag-ui has **60 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
+
+Every create function takes the parent first. `NULL` as parent means the active screen.
+
+## Things all widgets share
+
+```c
+zl_ui_set_size(o, ZL_UI_FILL, ZL_UI_CONTENT);     /* px, ZL_UI_PCT(n), ZL_UI_FILL, ZL_UI_CONTENT */
+zl_ui_set_at(o, ZL_UI_AT_BOTTOM_RIGHT, -8, -8);   /* place on its own inside the parent */
+zl_ui_set_cb(o, my_cb, my_data);                  /* events: CLICKED, VALUE_CHANGED, LONG_PRESSED... */
+zl_ui_set_hidden(o, true);
+zl_ui_set_flag(o, ZL_UI_DISABLED, true);
+zl_ui_set_bg(o, ZL_UI_RGB(30, 90, 200), 255);     /* style setters: bg, gradient, border, radius, */
+zl_ui_set_text_color(o, 0xffffff);                /* pad, text color, font, align, accent, opa, shadow */
+zl_ui_obj_del(o);
+```
+
+Value widgets (slider, range, bar, arc, knob, progress ring, spinbox, rating, stepper, level, gauge, thermometer, scale...) share `zl_ui_get_value`, `zl_ui_set_value(o, v, anim)` and `zl_ui_set_range`. Choice widgets (dropdown, roller, segmented, tab view) share `zl_ui_get_selected`, `zl_ui_set_selected` and `zl_ui_get_selected_text`.
+
+A callback looks like this:
+
+```c
+static void on_change(zl_ui_obj *o, zl_ui_event *e)
+{
+	if (e->code == ZL_UI_EV_VALUE_CHANGED)
+		printf("new value %d\n", (int)zl_ui_get_value(o));
+}
+```
+
+## 1. Basic (15)
+
+![Basic widgets](../screenshots/phone-01-basic.png)
+
+| Widget | Create | Notes |
+|---|---|---|
+| Container | `zl_ui_obj_create(parent)` | plain box; give it a layout, background, border, scrolling |
+| Label | `zl_ui_label_create(p, "text")` | `set_text`, `set_textf` (printf style), modes WRAP / CLIP / DOTS / SCROLL |
+| Button | `zl_ui_button_create(p, "OK")` | kinds FILLED, OUTLINE, TEXT, DANGER, ROUND; `zl_ui_button_label()` |
+| Checkbox | `zl_ui_checkbox_create(p, "Wi-Fi")` | `zl_ui_is_checked`, `zl_ui_set_checked` |
+| Radio button | `zl_ui_radio_create(p, "Low")` | one per parent is on |
+| Switch | `zl_ui_switch_create(p)` | animated knob |
+| LED | `zl_ui_led_create(p, color)` | `zl_ui_led_set(led, brightness)` with glow |
+| Divider | `zl_ui_divider_create(p, vertical)` | thin line |
+| Badge | `zl_ui_badge_create(p, 3)` | number bubble, `zl_ui_badge_set` |
+| Chip | `zl_ui_chip_create(p, "Tag", closable)` | small pill, optional close mark |
+| Card | `zl_ui_card_create(p)` | raised box with shadow |
+| Image | `zl_ui_image_create(p, &img)` | ARGB8888, RGB565 or A8 mask; `zl_ui_image_set_tint` |
+| Icon | `zl_ui_icon_create(p, ZL_UI_SYM_HOME, font)` | any symbol of the fonts |
+| Avatar | `zl_ui_avatar_create(p, "AA", color)` | round, with initials |
+| Line | `zl_ui_line_create(p, xy, n, width)` | polyline from x,y pairs |
+
+## 2. Values (14)
+
+![Value widgets](../screenshots/phone-02-values.png)
+
+| Widget | Create | Notes |
+|---|---|---|
+| Slider | `zl_ui_slider_create(p, min, max, val)` | drag or keys |
+| Range slider | `zl_ui_range_create(p, min, max, lo, hi)` | two knobs, `zl_ui_range_get` |
+| Bar | `zl_ui_bar_create(p, min, max, val)` | progress bar, animated `set_value(.., true)` |
+| Arc | `zl_ui_arc_create(p, min, max, val)` | draggable ring |
+| Knob | `zl_ui_knob_create(p, min, max, val)` | rotary knob with marks |
+| Progress ring | `zl_ui_progress_ring_create(p, pct)` | ring with the percent inside |
+| Spin box | `zl_ui_spinbox_create(p, min, max, val, step)` | − value + |
+| Rating | `zl_ui_rating_create(p, stars, val)` | tap a star |
+| Segmented | `zl_ui_segmented_create(p, "Day\nWeek\nMonth")` | one of a few |
+| Stepper | `zl_ui_stepper_create(p, steps, current)` | steps of a process |
+| Color picker | `zl_ui_colorpicker_create(p, hue)` | hue ring, `zl_ui_colorpicker_get` |
+| Joystick | `zl_ui_joystick_create(p)` | x, y from −100 to 100, `zl_ui_joystick_get` |
+| Spinner | `zl_ui_spinner_create(p)` | busy animation |
+| Level meter | `zl_ui_level_create(p, segments, val)` | VU meter, green / yellow / red |
+
+## 3. Text input (3)
+
+![Text widgets](../screenshots/phone-03-text.png)
+
+| Widget | Create | Notes |
+|---|---|---|
+| Text area | `zl_ui_textarea_create(p, "placeholder", one_line)` | cursor, UTF-8, password mode, max length |
+| Keyboard | `zl_ui_keyboard_create(p, textarea)` | abc / ABC / symbols / number pad |
+| Button grid | `zl_ui_buttons_create(p, "1\n2\n3\n\n4\n5\n6")` | `"\n\n"` = new row; a first byte `\x01`..`\x09` sets a button's width; checkable |
+
+## 4. Lists and choices (5)
+
+![Lists](../screenshots/phone-04-lists.png)
+
+| Widget | Create | Notes |
+|---|---|---|
+| List | `zl_ui_list_create(p)` | `zl_ui_list_add(l, icon, text, detail)`, `zl_ui_list_section` |
+| Dropdown | `zl_ui_dropdown_create(p, "A\nB\nC", sel)` | opens a list above everything |
+| Roller | `zl_ui_roller_create(p, "A\nB\nC", sel, rows)` | wheel that snaps to a row |
+| Accordion | `zl_ui_accordion_create(p, "Title", open)` | `zl_ui_accordion_content()` for the inside |
+| Tooltip | `zl_ui_tooltip_create(anchor, "Help")` | bubble with an arrow above (or below) the anchor; delete it to hide |
+
+## 5. Pages and navigation (5)
+
+![Tabs](../screenshots/phone-05-tabs.png)
+
+| Widget | Create | Notes |
+|---|---|---|
+| Tab view | `zl_ui_tabview_create(p)` | `zl_ui_tabview_add(tv, "Name")` returns the page; swipe or tap |
+| Tile view | `zl_ui_tileview_create(p)` | `zl_ui_tileview_add(tv)`; swipe between full screen tiles (no gallery picture yet) |
+| Page dots | `zl_ui_dots_create(p, count, current)` | |
+| Status bar | `zl_ui_statusbar_create(p)` | `zl_ui_statusbar_set(sb, "12:45", wifi_bars, battery)` |
+| Menu | `zl_ui_menu_create(p, "Settings")` | pages with back button: `zl_ui_menu_page`, `zl_ui_menu_link`, `zl_ui_menu_root` |
+
+![Menu and window](../screenshots/phone-06-menu-window.png)
+
+## 6. Windows and popups (3)
+
+![Popups](../screenshots/phone-07-popups.png)
+
+| Widget | Create | Notes |
+|---|---|---|
+| Window | `zl_ui_window_create(p, "Title", back_button)` | header + `zl_ui_window_content()` |
+| Message box | `zl_ui_msgbox_create("Title", "Text", "Cancel\nOK")` | modal, dims the screen; event param = button index |
+| Toast | `zl_ui_toast_show("Saved", 2000)` | goes away by itself |
+
+## 7. Charts and data (6)
+
+![Charts](../screenshots/phone-08-charts.png)
+
+| Widget | Create | Notes |
+|---|---|---|
+| Chart | `zl_ui_chart_create(p, ZL_UI_CHART_LINE, points)` | LINE, AREA, BAR; up to 4 series; `chart_push` shifts in a new point |
+| Sparkline | `zl_ui_sparkline_create(p, points)` | tiny line chart |
+| Pie / donut | `zl_ui_pie_create(p, donut)` | `zl_ui_pie_add(pie, value, color)` |
+| Heatmap | `zl_ui_heatmap_create(p, cols, rows, cells)` | cells 0..255, blue to red |
+| Table | `zl_ui_table_create(p, rows, cols)` | `zl_ui_table_set(t, r, c, "text")`, scrolls |
+| Calendar | `zl_ui_calendar_create(p, y, m, d)` | month grid, tap a day, `zl_ui_calendar_get` |
+
+![Table and calendar](../screenshots/phone-10-table-calendar.png)
+
+## 8. Gauges and indicators (9)
+
+![Gauges](../screenshots/phone-09-gauges.png)
+
+| Widget | Create | Notes |
+|---|---|---|
+| Gauge | `zl_ui_gauge_create(p, min, max, val, "km/h")` | needle and number |
+| Scale | `zl_ui_scale_create(p, min, max, major, minor, vertical)` | ruler with numbers |
+| Analog clock | `zl_ui_clock_create(p, h, m, s)` | `zl_ui_clock_set` |
+| 7-segment display | `zl_ui_segment_display_create(p, "12:45", digit_h)` | digits, colon, point, minus |
+| Battery | `zl_ui_battery_create(p, pct, charging)` | colour by level |
+| Signal bars | `zl_ui_signal_create(p, bars)` | 0 to 4 |
+| Thermometer | `zl_ui_thermometer_create(p, min, max, val)` | |
+| Compass | `zl_ui_compass_create(p, heading)` | |
+| Canvas | `zl_ui_canvas_create(p, w, h, px)` | your own XRGB8888 pixels (no gallery picture yet) |
+
+## Dark theme
+
+The same widgets in dark colors (`zl_ui_theme_auto(&t, w, h, true)`):
+
+![Dark theme](../screenshots/phone-11-dark-theme.png)
+
+## Small screens
+
+The same pages on a 240x320 ESP32 style screen, with the small size class picked by the theme: `screenshots/esp32-*.png`.
+
+![ESP32 screen basic](../screenshots/esp32-01-basic.png)
+
+## Count
+
+| Group | Widgets |
+|---|---|
+| Basic | 15 |
+| Values | 14 |
+| Text input | 3 |
+| Lists and choices | 5 |
+| Pages and navigation | 5 |
+| Windows and popups | 3 |
+| Charts and data | 6 |
+| Gauges and indicators | 9 |
+| **Total** | **60** |
+
+The lite edition for Uno / Nano / Mega has its own 19 widgets: see [lite.md](lite.md).

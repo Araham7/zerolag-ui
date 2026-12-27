@@ -1,0 +1,52 @@
+/* zl_ui_conf.h: compile-time settings of zerolag-ui. Override any of them with -D or by
+ * putting your own zl_ui_conf.h earlier in the include path. */
+#ifndef ZL_UI_CONF_H
+#define ZL_UI_CONF_H
+
+/* 1 = zl_ui_init(disp, NULL, 0) may take memory from malloc(). 0 = only the pool you give. */
+#ifndef ZL_UI_USE_MALLOC
+#define ZL_UI_USE_MALLOC 0
+#endif
+
+/* Max separate dirty areas collected before they are merged into one. */
+#ifndef ZL_UI_MAX_DIRTY
+#define ZL_UI_MAX_DIRTY 16
+#endif
+
+/* Running animations and timers at the same time (static arrays, no malloc). */
+#ifndef ZL_UI_MAX_ANIMS
+#define ZL_UI_MAX_ANIMS 24
+#endif
+#ifndef ZL_UI_MAX_TIMERS
+#define ZL_UI_MAX_TIMERS 12
+#endif
+
+/* Long press time and drag distance (px) that turns a press into a scroll. */
+#ifndef ZL_UI_LONG_PRESS_MS
+#define ZL_UI_LONG_PRESS_MS 500
+#endif
+#ifndef ZL_UI_SCROLL_THRESHOLD
+#define ZL_UI_SCROLL_THRESHOLD 8
+#endif
+
+/* Fonts that are compiled in (each costs flash). Set to 0 to drop one. */
+#ifndef ZL_UI_FONT_12
+#define ZL_UI_FONT_12 1
+#endif
+#ifndef ZL_UI_FONT_14
+#define ZL_UI_FONT_14 1
+#endif
+#ifndef ZL_UI_FONT_16
+#define ZL_UI_FONT_16 1
+#endif
+#ifndef ZL_UI_FONT_20
+#define ZL_UI_FONT_20 1
+#endif
+#ifndef ZL_UI_FONT_28
+#define ZL_UI_FONT_28 1
+#endif
+#ifndef ZL_UI_FONT_40
+#define ZL_UI_FONT_40 1
+#endif
+
+#endif
