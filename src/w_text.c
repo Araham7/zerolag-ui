@@ -55,9 +55,22 @@ static void cell_draw(btns_t *b, int i, const char *t, int n, const zl_ui_area *
 	const zl_ui_theme *th = &G.theme;
 	bool on = i == b->pressed, ck = i == b->checked;
 	zl_color bg = ck ? b->o.st.accent : on ? zl_ui_mix(th->surface2, th->primary, 90) : th->surface;
-	if (th->dark && !ck && !on) bg = th->surface2;
+	/* dark themes: a key a little lighter than surface2 (the keyboard's own background), so
+	 * every key, the space bar too, shows as a key and the labels don't run together */
+	if (th->dark && !ck && !on) bg = zl_ui_mix(th->surface2, th->text, 30);
 	zl_ui_draw_rect(d, a, bg, 255, b->o.st.radius);
-	if (!th->dark && !ck) zl_ui_draw_border(d, a, th->border, 255, b->o.st.radius, 1);
+	if (!ck) zl_ui_draw_border(d, a, th->dark ? zl_ui_mix(th->surface2, th->text, 55) : th->border, 255, b->o.st.radius, 1);
+	if (n == 1 && t[0] == ' ') {                       /* space: draw the open box sign under the middle */
+		int aw = a->x1 - a->x0, ah = a->y1 - a->y0;
+		int w = ZMAX(10, ZMIN(aw / 3, 48)), h = ZMAX(4, ah / 5), th2 = ah >= 30 ? 2 : 1;
+		int x0 = (a->x0 + a->x1 - w) / 2, y1 = a->y0 + ah * 2 / 3;
+		zl_color c = ck ? th->on_primary : th->muted;
+		zl_ui_area bar = { (zl_coord)x0, (zl_coord)(y1 - th2), (zl_coord)(x0 + w), (zl_coord)y1 };
+		zl_ui_area l = { (zl_coord)x0, (zl_coord)(y1 - h), (zl_coord)(x0 + th2), (zl_coord)y1 };
+		zl_ui_area r = { (zl_coord)(x0 + w - th2), (zl_coord)(y1 - h), (zl_coord)(x0 + w), (zl_coord)y1 };
+		zl_ui_draw_rect(d, &bar, c, 255, 0); zl_ui_draw_rect(d, &l, c, 255, 0); zl_ui_draw_rect(d, &r, c, 255, 0);
+		return;
+	}
 	char buf[40]; snprintf(buf, sizeof buf, "%.*s", n, t);
 	zl_ui_draw_text(d, a, buf, b->o.st.font, ck ? th->on_primary : th->text, 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
 }

@@ -198,6 +198,29 @@ static void deferred_delete(void)
 	CHECK(a.used == b.used, "memory back after deletes inside callbacks: %zu -> %zu", a.used, b.used);
 }
 
+
+/* Keyboard: in dark themes every key has its own visible shape (it used to be the same
+ * colour as the keyboard), and the space bar shows a space sign. */
+static void keyboard_look(const zl_ui_sim *sim)
+{
+	zl_ui_use_theme(ZL_UI_THEME_DARK);
+	zl_ui_obj *s = zl_ui_screen();
+	zl_ui_obj_clean(s);
+	zl_ui_obj *k = zl_ui_keyboard_create(s, NULL);
+	zl_ui_sim_wait(30);
+	zl_color panel = k->st.bg, muted = zl_ui_theme_get()->muted;
+	size_t same = 0, all = 0;
+	for (int y = k->a.y0; y < k->a.y1; y++)
+		for (int x = k->a.x0; x < k->a.x1; x++, all++) same += (sim->fb[y * sim->disp.w + x] & 0xffffff) == panel;
+	CHECK(same * 2 < all, "dark keyboard: keys stand out (%zu of %zu pixels are panel colour)", same, all);
+	int cx0 = (k->a.x0 + k->a.x1) / 2, found = 0;
+	for (int y = k->a.y1 - (k->a.y1 - k->a.y0) / 4; y < k->a.y1; y++)
+		found |= (sim->fb[y * sim->disp.w + cx0] & 0xffffff) == muted;
+	CHECK(found, "space bar shows its sign");
+	zl_ui_obj_del(k);
+	zl_ui_use_theme(ZL_UI_THEME_LIGHT);
+}
+
 /* Partial redraw must give exactly the same picture as drawing everything again. */
 static void partial(int fmt, int rows)
 {
@@ -265,6 +288,7 @@ int main(void)
 	scroll();
 	memory();
 	deferred_delete();
+	keyboard_look(&sim);
 	themes();
 	zl_ui_sim_close(&sim);
 	partial(ZL_UI_FMT_XRGB8888, 40);

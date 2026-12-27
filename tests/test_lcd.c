@@ -118,10 +118,10 @@ static void build_ui(int w, int h, bool round)
 	/* an L mark in the top-left corner: shows any turn or mirror */
 	zl_ui_obj *m = zl_ui_obj_create(s);
 	zl_ui_set_flag(m, ZL_UI_FLOATING, true);
-	zl_ui_set_pos(m, (zl_coord)(round ? 70 : w - 34), (zl_coord)(round ? 70 : h - 26)); zl_ui_set_size(m, 24, 6); zl_ui_set_bg(m, 0xff3030, 255);
+	zl_ui_set_pos(m, (zl_coord)(round ? 70 : w - 50), (zl_coord)(round ? 70 : h - 40)); zl_ui_set_size(m, 24, 6); zl_ui_set_bg(m, 0xff3030, 255);
 	zl_ui_obj *m2 = zl_ui_obj_create(s);
 	zl_ui_set_flag(m2, ZL_UI_FLOATING, true);
-	zl_ui_set_pos(m2, (zl_coord)(round ? 70 : w - 34), (zl_coord)(round ? 70 : h - 26)); zl_ui_set_size(m2, 6, 16); zl_ui_set_bg(m2, 0xff3030, 255);
+	zl_ui_set_pos(m2, (zl_coord)(round ? 70 : w - 50), (zl_coord)(round ? 70 : h - 40)); zl_ui_set_size(m2, 6, 16); zl_ui_set_bg(m2, 0xff3030, 255);
 }
 
 /* which turn k (0..3) of the logical picture the glass shows; mirrored: mirror first. -1: none */

@@ -84,7 +84,7 @@ static void on_change(zl_ui_obj *o, zl_ui_event *e)
 | Widget | Create | Notes |
 |---|---|---|
 | Text area | `zl_ui_textarea_create(p, "placeholder", one_line)` | cursor, UTF-8, password mode, max length |
-| Keyboard | `zl_ui_keyboard_create(p, textarea)` | abc / ABC / symbols / number pad |
+| Keyboard | `zl_ui_keyboard_create(p, textarea)` | abc / ABC / symbols / number pad; every key has its own shape (dark themes too) and the space bar shows a space sign ([picture](../screenshots/keyboard-dark.png)) |
 | Button grid | `zl_ui_buttons_create(p, "1\n2\n3\n\n4\n5\n6")` | `"\n\n"` = new row; a first byte `\x01`..`\x09` sets a button's width; checkable |
 
 ## 4. Lists and choices (5)
