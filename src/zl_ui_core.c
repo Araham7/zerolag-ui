@@ -41,6 +41,7 @@ zl_ui_obj *zl_ui_obj_make(const zl_ui_class *c, zl_ui_obj *parent)
 	zl_ui_apply_style(o);
 	if (c->init) c->init(o);
 	G.layout_dirty = true;
+	G.ownc_dirty = true;                             /* it may be inside a widget with its own colors */
 	return o;
 }
 
@@ -66,6 +67,7 @@ static void del_rec(zl_ui_obj *o)
 	zl_ui_anim_stop(o, NULL);
 	zl_ui_send(o, ZL_UI_EV_DELETE, 0);
 	if (G.obj_gone) G.obj_gone(o);
+	if (o->colored) G.ownc_fn(o, ZL_UI_OWNC_GONE);
 	if (o->cls->destroy) o->cls->destroy(o);
 	zl_ui_free(o);
 }
@@ -261,6 +263,7 @@ void zl_ui_set_theme(const zl_ui_theme *t)
 	G.theme = *t;
 	if (G.scr) { restyle(G.scr); G.scr->st.bg = t->bg; G.scr->st.bg_opa = 255; }
 	if (G.top) restyle(G.top);
+	if (G.ownc) G.ownc_fn(NULL, ZL_UI_OWNC_THEME);
 	G.layout_dirty = true;
 	zl_ui_area all = { 0, 0, G.disp->w, G.disp->h };
 	zl_ui_invalidate_area(&all);
@@ -287,6 +290,7 @@ int zl_ui_init(zl_ui_display *disp, void *pool, size_t n)
 	anims_timers_reset();
 	G.disp = disp;
 	G.render_on_input = true;
+	G.knob = 0xffffff;
 	if (pool) zl_ui_mem_init(pool, n);
 	zl_ui_theme_auto(&G.theme, disp->w, disp->h, false);
 	G.scr = make_screen();
@@ -589,9 +593,25 @@ void zl_ui_layout_all(void)
 
 /* ================================================================== drawing the tree */
 
+static void draw_tree(zl_ui_obj *o, zl_ui_draw *d, const zl_ui_area *clip);
+/* a widget with colors of its own: they take the place of the theme's while it is drawn */
+static void draw_colored(zl_ui_obj *o, zl_ui_draw *d, const zl_ui_area *clip)
+{
+	zl_color k = G.knob, keep[12];
+	zl_ui_theme *t = &G.theme;
+	memcpy(keep, &t->bg, sizeof keep);               /* the 12 colors are the first fields */
+	G.ownc_fn(o, ZL_UI_OWNC_PATCH);
+	o->colored = 0;
+	draw_tree(o, d, clip);
+	o->colored = 1;
+	memcpy(&t->bg, keep, sizeof keep);
+	G.knob = k;
+}
+
 static void draw_tree(zl_ui_obj *o, zl_ui_draw *d, const zl_ui_area *clip)
 {
 	if (o->flags & ZL_UI_HIDDEN) return;
+	if (o->colored) { draw_colored(o, d, clip); return; }
 	zl_ui_area ext = o->a, cl;
 	int s = o->st.shadow;
 	if (s) { ext.x0 -= s; ext.y0 -= s; ext.x1 += s; ext.y1 += s + s / 3; }
@@ -662,6 +682,8 @@ void zl_ui_refresh(void)
 	flush_deletes();
 	if (G.layout_dirty) zl_ui_layout_all();
 	if (!G.ndirty) return;
+	if (G.ownc && G.ownc_dirty) G.ownc_fn(NULL, ZL_UI_OWNC_AGAIN);
+	G.ownc_dirty = false;
 	uint32_t t0 = G.clock_us ? G.clock_us() : 0;
 	G.in_refresh = true;
 	zl_ui_display *ds = G.disp;
@@ -703,6 +725,7 @@ void zl_ui_send(zl_ui_obj *o, uint8_t code, int32_t param)
 	if (!o) return;
 	zl_ui_event e = { code, o, G.px, G.py, 0, param };
 	event_depth++;
+	G.ownc_dirty = true;                             /* a widget may take colors from the theme here */
 	for (zl_ui_obj *p = o; p; p = p->parent) {
 		if (p->cls->event) p->cls->event(p, &e);
 		if (p->cb) p->cb(p, &e);

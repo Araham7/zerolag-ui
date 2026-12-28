@@ -87,7 +87,7 @@ static void knob(zl_ui_obj *o, zl_ui_draw *d, int p, bool pressed)
 	int r = knob_r(o) + (pressed ? 2 : 0);
 	int cx = vertical(o) ? (o->a.x0 + o->a.x1) / 2 : p, cy = vertical(o) ? p : (o->a.y0 + o->a.y1) / 2;
 	zl_ui_draw_circle(d, cx, cy + 1, r, 0x000000, 45);
-	zl_ui_draw_circle(d, cx, cy, r, 0xffffff, 255);
+	zl_ui_draw_circle(d, cx, cy, r, G.knob, 255);
 	zl_ui_draw_circle(d, cx, cy, r * 4 / 10, o->st.accent, 255);
 }
 
@@ -168,13 +168,14 @@ static void arc_draw(zl_ui_obj *o, zl_ui_draw *d)
 	char txt[24];
 	if (a->kind == 0) {                                    /* knob dot at the end */
 		int kx = cx + (int)((r - w / 2) * cosf(ang)), ky = cy + (int)((r - w / 2) * sinf(ang));
-		zl_ui_draw_circle(d, kx, ky, w, 0xffffff, 255);
+		zl_ui_draw_circle(d, kx, ky, w, G.knob, 255);
 		zl_ui_draw_circle(d, kx, ky, w / 2, o->st.accent, 255);
 	} else if (a->kind == 1) {                             /* knob body with a pointer */
 		int kr = r - w * 2;
 		zl_ui_draw_circle(d, cx, cy + 2, kr, 0x000000, 40);
 		zl_ui_draw_rect_grad(d, &(zl_ui_area){ (zl_coord)(cx - kr), (zl_coord)(cy - kr), (zl_coord)(cx + kr), (zl_coord)(cy + kr) },
-		                     t->dark ? 0x3a4458 : 0xffffff, t->dark ? 0x262d3d : 0xdfe4ec, 255, kr);
+		                     G.knob != 0xffffff ? zl_ui_lighten(G.knob, 30) : t->dark ? 0x3a4458 : 0xffffff,
+		                     G.knob != 0xffffff ? G.knob : t->dark ? 0x262d3d : 0xdfe4ec, 255, kr);
 		zl_ui_draw_line(d, cx + (int)(kr * .45f * cosf(ang)), cy + (int)(kr * .45f * sinf(ang)),
 		                cx + (int)(kr * .8f * cosf(ang)), cy + (int)(kr * .8f * sinf(ang)), ZMAX(3, w / 2), o->st.accent, 255);
 		snprintf(txt, sizeof txt, "%ld", (long)a->v.val);
@@ -282,7 +283,7 @@ static void rate_draw(zl_ui_obj *o, zl_ui_draw *d)
 	int s = o->st.font->line_h + 2;
 	for (int i = 0; i < V(o)->max; i++) {
 		bool on = i < V(o)->val;
-		zl_ui_draw_glyph(d, o->a.x0 + i * s, o->a.y0, o->st.font, on ? 0x2605 : 0x2606, on ? 0xf5b301 : G.theme.muted, 255);
+		zl_ui_draw_glyph(d, o->a.x0 + i * s, o->a.y0, o->st.font, on ? 0x2605 : 0x2606, on ? (G.knob != 0xffffff ? G.knob : 0xf5b301) : G.theme.muted, 255);
 	}
 }
 static void rate_event(zl_ui_obj *o, zl_ui_event *e)
@@ -407,7 +408,7 @@ static void cp_draw(zl_ui_obj *o, zl_ui_draw *d)
 	zl_ui_draw_circle(d, cx, cy, ri - w / 2, c, 255);
 	float ang = (V(o)->val - 90) * PI / 180.f;
 	int kx = cx + (int)((ro - w / 2) * cosf(ang)), ky = cy + (int)((ro - w / 2) * sinf(ang));
-	zl_ui_draw_circle(d, kx, ky, w / 2 + 3, 0xffffff, 255);
+	zl_ui_draw_circle(d, kx, ky, w / 2 + 3, G.knob, 255);
 	zl_ui_draw_circle(d, kx, ky, w / 2, c, 255);
 }
 static void cp_event(zl_ui_obj *o, zl_ui_event *e)
@@ -447,7 +448,7 @@ static void joy_draw(zl_ui_obj *o, zl_ui_draw *d)
 	int kr = R * 4 / 10, kx = cx + j->jx * (R - kr) / 100, ky = cy + j->jy * (R - kr) / 100;
 	zl_ui_draw_circle(d, kx, ky + 2, kr, 0x000000, 50);
 	zl_ui_draw_rect_grad(d, &(zl_ui_area){ (zl_coord)(kx - kr), (zl_coord)(ky - kr), (zl_coord)(kx + kr), (zl_coord)(ky + kr) },
-	                     zl_ui_lighten(o->st.accent, 60), o->st.accent, 255, kr);
+	                     zl_ui_lighten(G.knob != 0xffffff ? G.knob : o->st.accent, 60), G.knob != 0xffffff ? G.knob : o->st.accent, 255, kr);
 }
 
 static void joy_anim(zl_ui_obj *o, int32_t v) { joy_t *j = (joy_t *)o; j->jx = (int16_t)(j->jx * v / 100); j->jy = (int16_t)(j->jy * v / 100); zl_ui_invalidate(o); }

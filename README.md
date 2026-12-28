@@ -32,6 +32,7 @@ All screens: [**gallery**](docs/gallery.md). Languages: [**docs/languages.md**](
 - **Any Google Font by its name**: `tools/google-font.py Poppins 16 20` downloads the font and writes the C files, Hindi, Bangla, Urdu and other scripts included ([Google Fonts](docs/google-fonts.md)).
 - **No malloc**: you give one memory pool. A 240x320 screen with a few widgets needs about 7 KB of it.
 - **Adaptive, 20 themes**: the theme picks sizes for the screen (small MCU screen, tablet, phone), and 20 ready color themes (light, dark, AMOLED black, high contrast, ZeroLag, ocean, forest, sunset, retro terminal...) switch while the app runs with one call ([themes](docs/themes.md)).
+- **A color for every part of every widget**: `zl_ui_set_color(slider, ZL_UI_C_KNOB, 0xffe0b0)`. Costs RAM only where you use it and stays after a theme switch.
 - **194 own icons** at 16 and 24 px, drawn for zerolag-ui on its own grid: home, media, devices, weather, farm, machines, transport... One name works in every text and widget (`ZL_UI_ICON_PUMP`), and a tool makes a small font with only the icons you use ([icons](docs/icons.md)).
 - **Round and shaped screens**: give a table of the visible part of each row (`zl_ui_display.visible`, made by zerolag-ui Studio) and nothing outside the glass is drawn or sent ([porting.md](docs/porting.md#round-and-shaped-screens)).
 - **Touch, buttons, rotary encoder and keyboard**, scrolling with momentum and snap, long press, animations, timers.

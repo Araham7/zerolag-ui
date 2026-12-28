@@ -318,6 +318,49 @@ static void text_color(zl_ui_sim *sim)
 	zl_ui_use_theme(ZL_UI_THEME_LIGHT);
 }
 
+/* colors of single parts (zl_ui_set_color) */
+static void part_colors(zl_ui_sim *sim)
+{
+	const uint32_t C = 0xff00ff, K = 0x00ffff;
+	zl_ui_mem_info m0, m1;
+	zl_ui_use_theme(ZL_UI_THEME_DARK);
+	zl_ui_obj_clean(zl_ui_screen()); zl_ui_sim_wait(50);
+	zl_ui_mem_get(&m0);
+	zl_ui_set_layout(zl_ui_screen(), ZL_UI_LAYOUT_COLUMN, ZL_UI_PLACE_START, ZL_UI_PLACE_START, false);
+	zl_ui_obj *a = zl_ui_slider_create(zl_ui_screen(), 0, 100, 50), *b = zl_ui_slider_create(zl_ui_screen(), 0, 100, 50);
+	zl_ui_set_size(a, 200, 30); zl_ui_set_size(b, 200, 30);
+	CHECK(zl_ui_set_color(a, ZL_UI_C_PRIMARY, C) && zl_ui_set_color(a, ZL_UI_C_KNOB, K), "set");
+	zl_ui_sim_wait(50);
+	int n = count_px(sim, C);
+	CHECK(n > 100 && count_px(sim, K) > 50, "filled part %d, knob %d", n, count_px(sim, K));
+	CHECK(b->st.accent == zl_ui_theme_get()->primary && zl_ui_theme_get()->primary != C, "the other slider and the theme keep theirs");
+	zl_ui_use_theme(ZL_UI_THEME_LIGHT); zl_ui_sim_wait(50);
+	CHECK(count_px(sim, C) > 100 && b->st.accent == zl_ui_theme_get()->primary, "stays after a theme switch");
+	zl_ui_set_color(a, ZL_UI_C_PRIMARY, 0x123456); zl_ui_sim_wait(50);
+	CHECK(!count_px(sim, C) && count_px(sim, 0x123456) > 100, "changed again");
+	zl_ui_clear_colors(a); zl_ui_sim_wait(50);
+	CHECK(!count_px(sim, 0x123456) && !count_px(sim, K) && a->st.accent == b->st.accent, "back to the theme");
+	zl_ui_obj *r[4]; for (int i = 0; i < 4; i++) { r[i] = zl_ui_button_create(zl_ui_screen(), "x"); zl_ui_set_color(r[i], ZL_UI_C_BACK, C); }
+	zl_ui_sim_wait(50); CHECK(count_px(sim, C) > 400, "button faces");
+	/* a container colors what is inside, a widget's own color wins, and one made later follows */
+	zl_ui_obj_clean(zl_ui_screen());
+	zl_ui_obj *box = zl_ui_obj_create(zl_ui_screen()); zl_ui_set_size(box, 300, 200);
+	zl_ui_obj *x = zl_ui_button_create(box, "in"), *y = zl_ui_button_create(box, "own"); zl_ui_set_pos(y, 0, 60);
+	zl_ui_set_color(y, ZL_UI_C_PRIMARY, K); zl_ui_set_color(box, ZL_UI_C_PRIMARY, C);
+	zl_ui_obj *z = zl_ui_button_create(box, "later"); zl_ui_set_pos(z, 0, 120); zl_ui_sim_wait(50);
+	CHECK(x->st.bg == C && y->st.bg == K && z->st.bg == C, "%06x %06x %06x", (unsigned)x->st.bg, (unsigned)y->st.bg, (unsigned)z->st.bg);
+	zl_ui_use_theme(ZL_UI_THEME_DARK); zl_ui_sim_wait(50);
+	CHECK(x->st.bg == C && y->st.bg == K && z->st.bg == C, "the same after a theme switch: %06x %06x %06x", (unsigned)x->st.bg, (unsigned)y->st.bg, (unsigned)z->st.bg);
+	/* a chip that is on shows the chosen color, and its own face again when it is off */
+	zl_ui_obj *ch = zl_ui_chip_create(zl_ui_screen(), "chip", false); zl_ui_set_pos(ch, 0, 300); zl_ui_set_color(ch, ZL_UI_C_BACK, C); zl_ui_sim_wait(50);
+	zl_ui_sim_tap(cx(ch), cy(ch)); zl_ui_sim_wait(50); CHECK(ch->st.bg == zl_ui_theme_get()->primary, "chip on");
+	zl_ui_sim_tap(cx(ch), cy(ch)); zl_ui_sim_wait(50); CHECK(ch->st.bg == C, "chip off again");
+	zl_ui_obj_clean(zl_ui_screen()); zl_ui_sim_wait(50);
+	zl_ui_mem_get(&m1);
+	CHECK(m1.used == m0.used, "nothing left in the pool: %u, %u", (unsigned)m0.used, (unsigned)m1.used);
+	zl_ui_use_theme(ZL_UI_THEME_LIGHT);
+}
+
 int main(void)
 {
 	zl_ui_sim sim;
@@ -330,6 +373,7 @@ int main(void)
 	keyboard_look(&sim);
 	themes();
 	text_color(&sim);
+	part_colors(&sim);
 	zl_ui_sim_close(&sim);
 	partial(ZL_UI_FMT_XRGB8888, 40);
 	partial(ZL_UI_FMT_RGB565, 7);

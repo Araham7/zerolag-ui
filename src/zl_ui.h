@@ -278,6 +278,7 @@ struct zl_ui_obj {
 	uint8_t wrap : 1;                          /* layout wraps to more lines */
 	uint8_t own_bar : 1;                       /* internal: a scroll bar widget follows it */
 	uint8_t dying : 1;                         /* internal: deleted, waiting to be freed */
+	uint8_t colored : 1;                       /* internal: has colors of its own (zl_ui_set_color) */
 	uint8_t grow;
 	zl_ui_style st;
 	zl_ui_cb cb;
@@ -387,6 +388,28 @@ void zl_ui_set_text_align(zl_ui_obj *o, uint8_t align);
 void zl_ui_set_accent(zl_ui_obj *o, zl_color c);
 void zl_ui_set_opa(zl_ui_obj *o, uint8_t opa);
 void zl_ui_set_shadow(zl_ui_obj *o, uint8_t size);
+
+/* A color of one part of one widget (docs/widgets.md, "Colors of the parts"). The widget and
+ * everything inside it use c in place of that theme color; the rest of the app keeps the theme.
+ * It costs 16 bytes of the pool per color you set (32-bit chips) and nothing for other widgets, stays
+ * after a theme switch, and goes away with the widget.
+ *   zl_ui_set_color(slider, ZL_UI_C_PRIMARY, 0xff8800);     the filled part
+ *   zl_ui_set_color(slider, ZL_UI_C_TRACK, 0x333333);       the empty part
+ *   zl_ui_set_color(slider, ZL_UI_C_KNOB, 0xffe0b0);        the knob */
+enum {
+	ZL_UI_C_BACK,          /* the widget's own box (a button's face, a card, behind a slider) */
+	ZL_UI_C_EDGE,          /* its frame */
+	ZL_UI_C_TEXT,          /* its text, like zl_ui_set_text_color */
+	ZL_UI_C_PRIMARY,       /* filled, chosen and switched-on parts */
+	ZL_UI_C_ON_PRIMARY,    /* text and signs on those */
+	ZL_UI_C_TRACK,         /* the empty part of a slider, switch, gauge... */
+	ZL_UI_C_KNOB,          /* knob of a slider or switch, star of a rating */
+	ZL_UI_C_SURFACE, ZL_UI_C_SURFACE2, ZL_UI_C_BORDER, ZL_UI_C_MUTED,      /* the theme colors of these names */
+	ZL_UI_C_SUCCESS, ZL_UI_C_WARNING, ZL_UI_C_DANGER,
+	ZL_UI_C_COUNT
+};
+bool zl_ui_set_color(zl_ui_obj *o, uint8_t part, zl_color c);   /* false = no memory */
+void zl_ui_clear_colors(zl_ui_obj *o);                     /* back to the theme (all parts of o) */
 
 /* Timers and animations (static arrays) */
 typedef void (*zl_ui_timer_cb)(void *user);

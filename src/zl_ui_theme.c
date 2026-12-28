@@ -144,3 +144,130 @@ void zl_ui_use_theme(uint8_t id)
 	zl_ui_theme_preset(&t, d->w, d->h, id);
 	zl_ui_set_theme(&t);
 }
+
+/* ================================================================== colors of single widgets
+ *
+ * Every color set is a small node in a list. Two things use it:
+ *  - while a widget is drawn, G.theme has its colors (core: draw_colored), so everything its draw
+ *    code takes from the theme follows, also in the widgets inside it;
+ *  - colors that were copied from the theme into a style (st) before are exchanged there. */
+
+typedef struct zl_ui_ownc { struct zl_ui_ownc *next; zl_ui_obj *o; zl_color c; uint8_t part; } ownc_t;
+
+static ownc_t *ownc_find(const zl_ui_obj *o, uint8_t part)
+{
+	for (ownc_t *n = G.ownc; n; n = n->next) if (n->o == o && n->part == part) return n;
+	return NULL;
+}
+
+/* the theme fields of a part: 0, 1 or 2 of them */
+static int theme_of(zl_ui_theme *t, uint8_t part, zl_color **f)
+{
+	switch (part) {
+	case ZL_UI_C_PRIMARY: f[0] = &t->primary; return 1;
+	case ZL_UI_C_ON_PRIMARY: f[0] = &t->on_primary; return 1;
+	case ZL_UI_C_TRACK: f[0] = &t->surface2; f[1] = &t->border; return 2;
+	case ZL_UI_C_SURFACE: f[0] = &t->surface; return 1;
+	case ZL_UI_C_SURFACE2: f[0] = &t->surface2; return 1;
+	case ZL_UI_C_BORDER: f[0] = &t->border; return 1;
+	case ZL_UI_C_MUTED: f[0] = &t->muted; return 1;
+	case ZL_UI_C_SUCCESS: f[0] = &t->success; return 1;
+	case ZL_UI_C_WARNING: f[0] = &t->warning; return 1;
+	case ZL_UI_C_DANGER: f[0] = &t->danger; return 1;
+	default: return 0;
+	}
+}
+
+/* from -> to in the styles of o and what is inside, only where that part can be */
+static void exchange(zl_ui_obj *o, uint8_t part, zl_color from, zl_color to, bool top)
+{
+	if (!top && o->colored && ownc_find(o, part)) return;       /* has its own */
+	zl_ui_style *s = &o->st;
+	bool face = part != ZL_UI_C_ON_PRIMARY && part != ZL_UI_C_MUTED, sign = part != ZL_UI_C_SURFACE && part != ZL_UI_C_SURFACE2 && part != ZL_UI_C_TRACK && part != ZL_UI_C_BORDER;
+	bool line = face && part != ZL_UI_C_SURFACE && part != ZL_UI_C_SURFACE2;
+	if (face && s->bg == from && !(top && ownc_find(o, ZL_UI_C_BACK))) s->bg = to;
+	if (face && s->bg2 == from) s->bg2 = to;
+	if (line && s->border == from && !(top && ownc_find(o, ZL_UI_C_EDGE))) s->border = to;
+	if (sign && s->text == from && !(top && ownc_find(o, ZL_UI_C_TEXT))) s->text = to;
+	if (sign && face && s->accent == from) s->accent = to;
+	for (zl_ui_obj *c = o->child; c; c = c->next) exchange(c, part, from, to, false);
+}
+
+/* put one color into the styles; was = the color it had until now (or the same) */
+static void ownc_apply(ownc_t *n, zl_color was, bool force)
+{
+	zl_ui_obj *o = n->o;
+	if (n->part <= ZL_UI_C_TEXT) {                              /* the widget's own box, frame, text */
+		if (!force && (o->flags & ZL_UI_CHECKED)) return;   /* switched on: it shows another color now */
+		if (n->part == ZL_UI_C_BACK) { o->st.bg = n->c; o->st.grad = 0; if (o->st.bg_opa != 255) o->st.bg_opa = 255; }
+		else if (n->part == ZL_UI_C_EDGE) { o->st.border = n->c; if (!o->st.border_w) o->st.border_w = (uint8_t)ZMAX(1, G.theme.border_w); }
+		else o->st.text = n->c;
+		return;
+	}
+	zl_color *f[2];
+	int k = theme_of(&G.theme, n->part, f);
+	if (was != n->c) exchange(o, n->part, was, n->c, true);
+	for (int i = 0; i < k; i++) {
+		exchange(o, n->part, *f[i], n->c, true);
+		for (const zl_ui_obj *p = o->parent; p; p = p->parent) {     /* a color of a widget around it came first */
+			ownc_t *q = p->colored ? ownc_find(p, n->part) : NULL;
+			if (q) { exchange(o, n->part, q->c, n->c, true); break; }
+		}
+	}
+}
+
+static void ownc_hook(zl_ui_obj *o, int what)
+{
+	if (what == ZL_UI_OWNC_AGAIN || what == ZL_UI_OWNC_THEME) {
+		for (ownc_t *n = G.ownc; n; n = n->next) ownc_apply(n, n->c, what == ZL_UI_OWNC_THEME);
+		return;
+	}
+	for (ownc_t **p = &G.ownc; *p; ) {
+		ownc_t *n = *p;
+		if (n->o != o) { p = &n->next; continue; }
+		if (what == ZL_UI_OWNC_GONE) { *p = n->next; zl_ui_free(n); continue; }
+		zl_color *f[2];
+		for (int i = theme_of(&G.theme, n->part, f); i--; ) *f[i] = n->c;
+		if (n->part == ZL_UI_C_KNOB) G.knob = n->c;
+		p = &n->next;
+	}
+}
+
+bool zl_ui_set_color(zl_ui_obj *o, uint8_t part, zl_color c)
+{
+	if (!o || part >= ZL_UI_C_COUNT) return false;
+	ownc_t *n = o->colored ? ownc_find(o, part) : NULL;
+	zl_color was = n ? n->c : c;
+	if (!n) {
+		n = zl_ui_alloc(sizeof *n);
+		if (!n) return false;
+		n->o = o; n->part = part;
+		n->next = G.ownc; G.ownc = n;
+		G.ownc_fn = ownc_hook;
+		o->colored = 1;
+	}
+	n->c = c;
+	ownc_apply(n, was, true);
+	zl_ui_invalidate(o);
+	return true;
+}
+
+static void style_again(zl_ui_obj *o)
+{
+	zl_ui_style was = o->st;
+	zl_ui_apply_style(o);                                       /* only the colors come from the theme again */
+	was.bg = o->st.bg; was.bg2 = o->st.bg2; was.border = o->st.border; was.text = o->st.text; was.accent = o->st.accent;
+	was.bg_opa = o->st.bg_opa; was.border_w = o->st.border_w; was.grad = o->st.grad;
+	o->st = was;
+	for (zl_ui_obj *c = o->child; c; c = c->next) style_again(c);
+}
+
+void zl_ui_clear_colors(zl_ui_obj *o)
+{
+	if (!o || !o->colored) return;
+	ownc_hook(o, ZL_UI_OWNC_GONE);
+	o->colored = 0;
+	style_again(o);
+	G.ownc_dirty = true;
+	zl_ui_invalidate(o);
+}

@@ -22,12 +22,35 @@ zl_ui_obj_clean(o);                               /* delete all children, e.g. t
 
 Text in every widget (labels, buttons, lists, dropdown, tabs, menus, tables...) can be in any language once its script font is added with `zl_ui_font_add()`: Hindi, Bangla, Urdu (right to left), Tamil, Thai, Russian and more, also mixed in one string. See [languages.md](languages.md). For another look, use [any Google Font](google-fonts.md). The text area and keyboard take such text too, but the cursor moves by characters, not by syllables.
 
-**Text color.** `zl_ui_set_text_color()` works on every widget that has text: labels, buttons, lists, menus, tables, calendar, clock, app bar, machine panels... The widgets inside it use the color too, unless they have their own, so one call on a list colors all its rows, and one on a container all its labels. Small gray texts (`muted`), warnings and selected parts keep the theme's colors. A theme switch puts the theme's color back.
+**Text color.** `zl_ui_set_text_color()` works on every widget that has text: labels, buttons, lists, menus, tables, calendar, clock, app bar, machine panels... The widgets inside it use the color too, unless they have their own, so one call on a list colors all its rows, and one on a container all its labels. Small gray texts (`muted`), warnings and selected parts keep the theme's colors. A theme switch puts the theme's color back; `zl_ui_set_color(o, ZL_UI_C_TEXT, c)` stays.
 
 ```c
 zl_ui_set_text_color(title, 0xff8800);            /* one label */
 zl_ui_set_text_color(list, 0x38bdf8);             /* every row of a list */
 ```
+
+**Colors of the parts.** `zl_ui_set_color()` gives one part of one widget its own color. The widget and everything inside it use it; all other widgets keep the theme.
+
+```c
+zl_ui_set_color(slider, ZL_UI_C_PRIMARY, 0xff8800);   /* filled part */
+zl_ui_set_color(slider, ZL_UI_C_TRACK,   0x333333);   /* empty part  */
+zl_ui_set_color(slider, ZL_UI_C_KNOB,    0xffe0b0);   /* knob        */
+zl_ui_set_color(btn,    ZL_UI_C_BACK,    0x8b5cf6);   /* a button's face */
+zl_ui_clear_colors(slider);                           /* back to the theme */
+```
+
+| Part | What it colors |
+|---|---|
+| `ZL_UI_C_BACK`, `ZL_UI_C_EDGE`, `ZL_UI_C_TEXT` | the widget's own box, its frame, its text |
+| `ZL_UI_C_PRIMARY`, `ZL_UI_C_ON_PRIMARY` | filled, chosen and switched-on parts; text and signs on them |
+| `ZL_UI_C_TRACK` | the empty part of a slider, switch, bar, arc, ring |
+| `ZL_UI_C_KNOB` | knob of a slider, switch, arc; stick of a joystick; stars of a rating |
+| `ZL_UI_C_SURFACE`, `_SURFACE2`, `_BORDER`, `_MUTED`, `_SUCCESS`, `_WARNING`, `_DANGER` | whatever the widget draws in that theme color: header of a table, lines of a list, range of a gauge... |
+
+- It costs 16 bytes of the pool for each color you set (32-bit chips), nothing for other widgets.
+- The colors stay when the theme is switched, and go away with the widget. On a container they reach all widgets inside, unless one has its own.
+- A few things keep fixed colors: shadows, the color wheel, the LED (its own color), the heat map.
+- In [zerolag-ui Studio](https://araham7.github.io/zerolag-ui-studio/) every widget lists its parts by name under **Colours**.
 
 Value widgets (slider, range, bar, arc, knob, progress ring, spinbox, rating, stepper, level, gauge, thermometer, scale...) share `zl_ui_get_value`, `zl_ui_set_value(o, v, anim)` and `zl_ui_set_range`. Choice widgets (dropdown, roller, segmented, tab view) share `zl_ui_get_selected`, `zl_ui_set_selected` and `zl_ui_get_selected_text`.
 

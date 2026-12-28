@@ -30,7 +30,14 @@ typedef struct {
 	zl_ui_stats stats;
 	uint32_t (*clock_us)(void);
 	void (*obj_gone)(zl_ui_obj *o);            /* set while scroll bars follow objects */
+	zl_color knob;                             /* knobs of sliders, switches... (0xffffff) */
+	/* colors of single widgets, set by the first zl_ui_set_color (zl_ui_theme.c) */
+	struct zl_ui_ownc *ownc;
+	void (*ownc_fn)(zl_ui_obj *o, int what);   /* ZL_UI_OWNC_* */
+	bool ownc_dirty;
 } zl_ui_state;
+
+enum { ZL_UI_OWNC_GONE, ZL_UI_OWNC_PATCH, ZL_UI_OWNC_AGAIN, ZL_UI_OWNC_THEME };
 
 extern zl_ui_state zl_ui_g;
 #define G zl_ui_g

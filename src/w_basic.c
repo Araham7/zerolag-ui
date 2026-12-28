@@ -245,7 +245,7 @@ static void sw_draw(zl_ui_obj *o, zl_ui_draw *d)
 	int r = h / 2 - 3, cx = o->a.x0 + h / 2 + (w - h) * s->pos / 256, cy = o->a.y0 + h / 2;
 	if (o->flags & ZL_UI_PRESSED) r += 1;
 	zl_ui_draw_circle(d, cx, cy + 1, r, 0x000000, 40);
-	zl_ui_draw_circle(d, cx, cy, r, 0xffffff, 255);
+	zl_ui_draw_circle(d, cx, cy, r, G.knob, 255);
 }
 
 static void sw_event(zl_ui_obj *o, zl_ui_event *e)
