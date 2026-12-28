@@ -180,6 +180,31 @@ void screen(zl_ui_obj *parent)
 
 The last argument `true` deletes the old screen when it is gone. Until the movement is over nothing reacts to touch. Every step draws the whole screen: over a slow SPI bus use a short time (150 ms) or none.
 
+## Several animations as one
+
+```c
+#include "zl_ui.h"
+
+static zl_ui_timeline intro;
+
+void screen(zl_ui_obj *parent)
+{
+	static zl_ui_step s[2];
+	zl_ui_obj *a = zl_ui_arctext_create(parent, "ZEROLAG", 180, false);
+	uint8_t soft = zl_ui_ease_curve(0, 0.42f, 0, 0.2f, 1);                 /* as cubic-bezier() in CSS */
+	s[0] = (zl_ui_step){ a, zl_ui_arctext_set_angle, 180, 270, 0, 600, soft };          /* from, to, at ms, for ms */
+	s[1] = (zl_ui_step){ a, zl_ui_arctext_set_angle, 270, 260, 900, 200, ZL_UI_EASE_BACK };
+	intro.steps = s; intro.n = 2;
+	zl_ui_timeline_play(&intro, false, false);                             /* backwards, again and again */
+}
+```
+
+`zl_ui_timeline_seek(&t, ms)` shows one moment (bind it to a slider), `zl_ui_timeline_stop` ends it; stop it before you delete its widgets.
+
+## How fast is it
+
+`zl_ui_monitor(true)` shows pictures a second, pixels, the time of the last picture (after `zl_ui_set_clock_us`) and the memory in use, over everything in the corner. `zl_ui_snapshot(widget, ZL_UI_FMT_RGB565, buffer, bytes)` gives you a picture of a widget with everything in it.
+
 ## Variables
 
 Bind widgets to a variable of yours. Change it from your code and every widget shows it; when the user moves a bound widget, the variable gets the value and the others follow.

@@ -33,7 +33,7 @@ NAV = [
                 ("tutorials/01-generic-mcu.md", "Any microcontroller"), ("tutorials/07-wiring.md", "Wiring"),
                 ("tutorials/09-measure-on-your-board.md", "Measure your board")]),
     ("Widgets and looks", [("docs/widgets.md", "All widgets"), ("docs/gallery.md", "Gallery"), ("docs/themes.md", "Themes"),
-                           ("docs/icons.md", "Icons"), ("docs/images.md", "Images"), ("docs/react-icons.md", "React icons and SVG")]),
+                           ("docs/icons.md", "Icons"), ("docs/images.md", "Images"), ("docs/files.md", "Files on the board"), ("docs/react-icons.md", "React icons and SVG")]),
     ("Languages and fonts", [("docs/languages.md", "Hindi, Urdu, Bangla, 20+"), ("docs/google-fonts.md", "Google Fonts")]),
     ("Going deeper", [("docs/design.md", "How it works"), ("docs/porting.md", "Port to a new board"), ("docs/gpu.md", "GPU and 2D engines"),
                       ("docs/benchmark.md", "Benchmark"), ("sim-boards/README.md", "Simulated boards")]),

@@ -39,6 +39,8 @@ All screens: [**gallery**](docs/gallery.md). Languages: [**docs/languages.md**](
 - **Variables and languages**: bind a slider, a gauge and a text to one variable and they stay the same; show or enable a widget by a value; texts in several languages from one table ([how](docs/layout-and-events.md#variables)).
 - **Layout**: rows, columns, wrapping, and a **grid** (px, percent, content, parts of what is left; cells over several columns and rows), margins, right to left for Urdu and Arabic ([how](docs/layout-and-events.md#a-grid)).
 - **Two fingers and a mouse**: pinch and turn, hover.
+- **Files on the board**: PNG, JPEG, BMP and moving GIFs from an SD card or flash, and TrueType fonts (.ttf), read by zerolag-ui's own code ([how](docs/files.md)).
+- **More than one display**, a speed monitor, snapshots, timelines of animations and curves of your own.
 - **Touch, buttons, rotary encoder and keyboard**, moving screen changes, scrolling with momentum and snap, long press, double click, swipe, animations, timers.
 - **Design screens by drag and drop**: [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio) is the visual designer for zerolag-ui: all 80 widgets, 194 icons, 20 themes, 20+ languages, Google Fonts and the lite widgets, drag and drop, move, resize, several screens, undo, saved as JSON. It runs in the browser on phone, tablet and PC ([open it](https://araham7.github.io/zerolag-ui-studio/)).
 - **Two editions**:
@@ -144,7 +146,7 @@ Drivers in `src/drivers/` (written from the datasheets): displays **ILI9341, ST7
 
 | Part | Flash |
 |---|---|
-| Core + all 80 widgets + drivers | about 87 KB (the linker leaves out what you do not use; readings and notices: 4.9 KB, app shell: 6.1 KB, panel widgets: 6.7 KB, scope: 2.6 KB, drive panel: 2.9 KB, QR code and barcodes: 9.7 KB) |
+| Core + all 80 widgets + drivers | about 87 KB (the linker leaves out what you do not use; readings and notices: 4.9 KB, app shell: 6.1 KB, panel widgets: 6.7 KB, scope: 2.6 KB, drive panel: 2.9 KB, QR code and barcodes: 6.2 KB, looks: 2.9 KB, variables and languages: 1.2 KB, grid: 1.8 KB, picture files: 9.3 KB, TrueType: 5.2 KB; the core itself: 12.9 KB) |
 | Each font: 12 / 14 / 16 / 20 / 28 / 40 px | 12 / 15 / 17 / 25 / 25 / 49 KB |
 | Letters of one width (DejaVu Sans Mono) for the log, 12 or 14 px, linked only if used | 5 KB each |
 | Icons made from React icons or SVG files: each 16 / 24 / 32 px | about 100 / 200 / 300 B |
@@ -204,6 +206,7 @@ Easier to read on the [website](https://araham7.github.io/zerolag-ui/).
 - [docs/widgets.md](docs/widgets.md): every widget with its functions
 - [docs/icons.md](docs/icons.md): the 194 icons, how to use them, a small font with only yours
 - [docs/porting.md](docs/porting.md): put zerolag-ui on a new board
+- [docs/files.md](docs/files.md): pictures and fonts from an SD card
 - [docs/images.md](docs/images.md): images in 11 formats (RGB565 to 1-bit, palettes) and animation
 - [docs/react-icons.md](docs/react-icons.md): **React icons and your own SVG files** as icons, by name, with one command
 - [docs/languages.md](docs/languages.md): **Hindi, Urdu, Bangla and other languages** (fonts, how shaping works, test results, limits)

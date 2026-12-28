@@ -247,6 +247,7 @@ typedef struct zl_ui_class {
 	uint8_t keep_size;                         /* 1 = not stretched by ZL_UI_PLACE_STRETCH */
 	uint8_t own_press;                         /* 1 = redraws itself on PRESSED / RELEASED, only the part it needs */
 	uint8_t touch_only;                        /* 1 = keys and encoder don't stop on it */
+	uint8_t ghost;                             /* touches go through it */
 	void (*changed)(zl_ui_obj *o);             /* value set by code: redraw only what changed (NULL = all) */
 } zl_ui_class;
 
@@ -368,6 +369,17 @@ void zl_ui_set_render_on_input(bool on);       /* default on: draw right after e
 
 typedef struct { uint32_t frames, flushes, px_drawn, last_render_us; } zl_ui_stats;
 const zl_ui_stats *zl_ui_stats_get(void);
+/* Pictures a second, pixels, time of the last one (with zl_ui_set_clock_us) and memory in the
+ * corner of the screen, over everything; touches go through it. */
+void zl_ui_monitor(bool on);
+/* A picture of an object as it looks now, with everything inside. px: width x height pixels in
+ * RGB565 or XRGB8888. false = not laid out yet, or px is too small. */
+bool zl_ui_snapshot(zl_ui_obj *o, uint8_t fmt, void *px, size_t bytes);
+/* More than one display: zerolag-ui works for one at a time. Keep zl_ui_context_size() bytes for
+ * each, then: zl_ui_context(a, NULL) keeps the first and starts empty (zl_ui_init with another
+ * display and another pool), zl_ui_context(b, a) keeps the second and goes back to the first. */
+size_t zl_ui_context_size(void);
+void zl_ui_context(void *save, const void *load);
 void zl_ui_set_clock_us(uint32_t (*us)(void)); /* optional, for render time in stats */
 
 /* Memory */
@@ -459,7 +471,12 @@ void zl_ui_clear_colors(zl_ui_obj *o);                     /* back to the theme 
 typedef void (*zl_ui_timer_cb)(void *user);
 int  zl_ui_timer_add(uint32_t period_ms, zl_ui_timer_cb cb, void *user);   /* id or -1 */
 void zl_ui_timer_del(int id);
-enum { ZL_UI_EASE_LINEAR, ZL_UI_EASE_OUT, ZL_UI_EASE_IN_OUT, ZL_UI_EASE_BOUNCE };
+enum { ZL_UI_EASE_LINEAR, ZL_UI_EASE_OUT, ZL_UI_EASE_IN_OUT, ZL_UI_EASE_BOUNCE,
+       ZL_UI_EASE_IN, ZL_UI_EASE_BACK,         /* slowly off; a little too far and back */
+       ZL_UI_EASE_CURVE = 16 };                /* and after it: zl_ui_ease_curve */
+/* A curve of your own, as cubic-bezier(x1, y1, x2, y2) in CSS. slot 0 to 3; returns the ease. */
+#define ZL_UI_CURVES 4
+uint8_t zl_ui_ease_curve(int slot, float x1, float y1, float x2, float y2);
 typedef void (*zl_ui_anim_cb)(zl_ui_obj *o, int32_t v);
 int  zl_ui_anim(zl_ui_obj *o, zl_ui_anim_cb cb, int32_t from, int32_t to, uint32_t ms,
                 uint8_t ease, bool repeat);
@@ -867,6 +884,46 @@ void zl_ui_drive_set_timeout(zl_ui_obj *dr, uint32_t ms);            /* no updat
  * then Target, Start, Stop, Reset, Quick stop, Remote, Warn(ing), Target (reached), Limit. */
 enum { ZL_UI_DRIVE_TEXTS = 18 };
 void zl_ui_drive_set_texts(zl_ui_obj *dr, const char *const *texts);
+
+/* ------------------------------------------------------------------ pictures and fonts from files */
+
+/* How files are read. zl_ui_files_stdio (fopen: Linux, ESP-IDF with a mounted SD card or
+ * SPIFFS) is used until you give your own functions, for example over the Arduino SD library. */
+typedef struct { void *(*open)(const char *path); size_t (*read)(void *file, void *buf, size_t n); void (*close)(void *file); } zl_ui_files;
+extern const zl_ui_files zl_ui_files_stdio;
+void zl_ui_files_use(const zl_ui_files *f);
+/* Memory for the pictures, for example heap_caps_malloc in PSRAM. Without it they go into the pool. */
+void zl_ui_pic_memory(void *(*alloc)(size_t n), void (*free)(void *p));
+/* PNG (all kinds), JPEG (not progressive), BMP, the first picture of a GIF. fmt: ZL_UI_IMG_RGB565,
+ * ZL_UI_IMG_ARGB8888, or ZL_UI_PIC_AUTO (ARGB8888 only when it can be see-through). false = no
+ * such file, another format, broken, or not enough memory. */
+enum { ZL_UI_PIC_AUTO = 255 };
+bool zl_ui_pic_load(const char *path, uint8_t fmt, zl_ui_image_dsc *img);
+bool zl_ui_pic_decode(const void *data, size_t n, uint8_t fmt, zl_ui_image_dsc *img);     /* a file that is in flash */
+void zl_ui_pic_free(zl_ui_image_dsc *img);
+/* A widget that shows a file; a GIF plays. */
+zl_ui_obj *zl_ui_picture_create(zl_ui_obj *parent, const char *path);
+zl_ui_obj *zl_ui_picture_create_data(zl_ui_obj *parent, const void *data, size_t n);
+bool zl_ui_picture_ok(const zl_ui_obj *pic);
+void zl_ui_picture_pause(zl_ui_obj *pic, bool on);
+
+/* TrueType fonts (.ttf). The letters in chars (UTF-8; NULL = English and Western Europe) are drawn
+ * once in this size: about 3 KB for 95 letters at 16 px. The result is a normal font for
+ * zl_ui_set_font or the theme. While it is made the whole file is in memory (zl_ui_pic_memory);
+ * from flash: zl_ui_ttf_make. NULL = not possible (an .otf with CFF outlines, too little memory). */
+const zl_ui_font *zl_ui_ttf_load(const char *path, int px, const char *chars);
+const zl_ui_font *zl_ui_ttf_make(const void *data, size_t n, int px, const char *chars);
+void zl_ui_ttf_free(const zl_ui_font *f);
+
+/* ------------------------------------------------------------------ several animations as one */
+
+/* A film: each step starts at its time. The steps are yours (a const array). */
+typedef struct { zl_ui_obj *o; zl_ui_anim_cb cb; int32_t from, to; int32_t at, ms; uint8_t ease; } zl_ui_step;
+typedef struct { const zl_ui_step *steps; int n; int32_t pos; } zl_ui_timeline;
+void zl_ui_timeline_play(zl_ui_timeline *t, bool backwards, bool repeat);   /* on from where it is */
+void zl_ui_timeline_stop(zl_ui_timeline *t);         /* also before you delete its widgets */
+void zl_ui_timeline_seek(zl_ui_timeline *t, int32_t ms);
+int32_t zl_ui_timeline_length(const zl_ui_timeline *t);
 
 /* ------------------------------------------------------------------ variables and languages */
 

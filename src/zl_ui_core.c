@@ -339,10 +339,9 @@ static void screen_done(void)                          /* the movement is over: 
 void zl_ui_screen_load(zl_ui_obj *s) { zl_ui_screen_load_anim(s, ZL_UI_SCR_NONE, 0, false); }
 bool zl_ui_screen_moving(void) { return G.old != NULL; }
 
-static int32_t ease(uint8_t e, int32_t t);
 static void screen_place(uint32_t el)
 {
-	int t = el >= G.sc_ms ? 1024 : ease(ZL_UI_EASE_OUT, (int32_t)(el * 1024 / G.sc_ms));
+	int t = el >= G.sc_ms ? 1024 : zl_ui_ease(ZL_UI_EASE_OUT, (int32_t)(el * 1024 / G.sc_ms));
 	int k = G.sc_anim - ZL_UI_SCR_MOVE_LEFT, dir = k & 3, kind = k >> 2, W = G.disp->w, H = G.disp->h;
 	zl_ui_area all = full_area();
 	if (G.sc_anim == ZL_UI_SCR_FADE) G.scr->st.opa = (uint8_t)ZMIN(255, t / 4);
@@ -847,7 +846,7 @@ static void send_key(zl_ui_obj *o, uint32_t key)
 
 static zl_ui_obj *hit(zl_ui_obj *o, int x, int y)
 {
-	if (o->flags & ZL_UI_HIDDEN) return NULL;
+	if ((o->flags & ZL_UI_HIDDEN) || o->cls->ghost) return NULL;
 	bool inside = zl_ui_area_in(&o->a, x, y);
 	if (!inside && !(o->flags & ZL_UI_NO_CLIP)) return NULL;
 	zl_ui_obj *best = NULL;
@@ -1201,7 +1200,7 @@ void zl_ui_anim_stop(zl_ui_obj *o, zl_ui_anim_cb cb)
 		if (anims[i].on && anims[i].o == o && (!cb || anims[i].cb == cb)) anims[i].on = 0;
 }
 
-static int32_t ease(uint8_t e, int32_t t)               /* t, result 0..1024 */
+int32_t zl_ui_ease(uint8_t e, int32_t t)               /* t, result 0..1024 */
 {
 	switch (e) {
 	case ZL_UI_EASE_OUT: { int32_t u = 1024 - t; return 1024 - u * u / 1024 * u / 1024; }
@@ -1212,7 +1211,9 @@ static int32_t ease(uint8_t e, int32_t t)               /* t, result 0..1024 */
 		int32_t u = 1024 - t, v = 1024 - u * u / 1024 * u / 1024;
 		return t > 700 ? v + (int32_t)((1024 - t) * (t - 700) / 1200) : v;
 	}
-	default: return t;
+	case ZL_UI_EASE_IN: return t * t / 1024 * t / 1024;
+	case ZL_UI_EASE_BACK: { int64_t u = t - 1024; return (int32_t)(1024 + 2766 * u * u * u / 1024 / 1024 / 1024 + 1742 * u * u / 1024 / 1024); }
+	default: return e >= ZL_UI_EASE_CURVE && G.curve_fn ? G.curve_fn(e, t) : t;
 	}
 }
 
@@ -1222,7 +1223,7 @@ void zl_ui_anim_tick(uint32_t now)
 		if (!anims[i].on) continue;
 		uint32_t el = now - anims[i].t0;
 		int32_t t = el >= anims[i].ms ? 1024 : (int32_t)(el * 1024 / anims[i].ms);
-		int32_t v = anims[i].from + (int32_t)((int64_t)(anims[i].to - anims[i].from) * ease(anims[i].ease, t) / 1024);
+		int32_t v = anims[i].from + (int32_t)((int64_t)(anims[i].to - anims[i].from) * zl_ui_ease(anims[i].ease, t) / 1024);
 		zl_ui_obj *o = anims[i].o; zl_ui_anim_cb cb = anims[i].cb;
 		if (t >= 1024) { if (anims[i].repeat) anims[i].t0 = now; else anims[i].on = 0; }
 		cb(o, v);
@@ -1249,4 +1250,40 @@ void zl_ui_tick(uint32_t now)
 	event_depth--;
 	flush_deletes();
 	zl_ui_refresh();
+}
+
+/* ================================================================== picture of an object, contexts */
+
+bool zl_ui_snapshot(zl_ui_obj *o, uint8_t fmt, void *px, size_t bytes)
+{
+	if (G.layout_dirty) zl_ui_layout_all();
+	int w = zl_ui_aw(&o->a), h = zl_ui_ah(&o->a);
+	size_t n = (size_t)w * (size_t)h * (fmt == ZL_UI_FMT_XRGB8888 ? 4 : 2);
+	if (w < 1 || h < 1 || n > bytes || G.in_refresh) return false;
+	memset(px, 0, n);
+	if (G.ownc && G.ownc_dirty) G.ownc_fn(NULL, ZL_UI_OWNC_AGAIN);
+	zl_ui_draw d = { px, fmt, o->a, o->a, 255, NULL, NULL };
+	G.in_refresh = true;
+	draw_tree(o, &d, &d.buf_a);
+	G.in_refresh = false;
+	return true;
+}
+
+typedef struct { zl_ui_state g; int event_depth, ndel; zl_ui_obj *del[ZL_UI_MAX_DEFERRED]; char timers[sizeof timers], anims[sizeof anims]; } ctx_t;
+size_t zl_ui_context_size(void) { return sizeof(ctx_t) + zl_ui_mem_state(NULL, NULL); }
+void zl_ui_context(void *save, const void *load)
+{
+	static zl_ui_state empty;
+	if (save) {
+		ctx_t *c = save;
+		c->g = G; c->event_depth = event_depth; c->ndel = ndel;
+		memcpy(c->del, del_later, sizeof del_later); memcpy(c->timers, timers, sizeof timers); memcpy(c->anims, anims, sizeof anims);
+		zl_ui_mem_state(c + 1, NULL);
+	}
+	if (load) {
+		const ctx_t *c = load;
+		G = c->g; event_depth = c->event_depth; ndel = c->ndel;
+		memcpy(del_later, c->del, sizeof del_later); memcpy(timers, c->timers, sizeof timers); memcpy(anims, c->anims, sizeof anims);
+		zl_ui_mem_state(NULL, c + 1);
+	} else { G = empty; event_depth = ndel = 0; memset(timers, 0, sizeof timers); memset(anims, 0, sizeof anims); }
 }

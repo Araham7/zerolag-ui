@@ -275,7 +275,7 @@ typedef struct sbar {
 	uint8_t vert;
 } sbar_t;
 
-static sbar_t *followers;
+#define followers G.followers         /* in G: each display has its own */
 
 /* Work out the thumb; redraw only where it was and where it is now. */
 static void sb_place(zl_ui_obj *o)

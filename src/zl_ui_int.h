@@ -48,6 +48,8 @@ typedef struct {
 	uint8_t touches; float pinch_d, pinch_a; zl_ui_obj *pinch;
 	struct zl_ui_bind *binds;                  /* widgets that follow a variable (w_bind.c) */
 	void (*bind_fn)(zl_ui_obj *o, bool gone);
+	int32_t (*curve_fn)(uint8_t e, int32_t x);   /* zl_ui_ease_curve */
+	struct sbar *followers;                         /* scroll bars that follow an object (w_notice.c) */
 	char *clip;                                /* what the text areas copied */
 	/* looks of single widgets (w_look.c) */
 	struct zl_ui_looks *looks;
@@ -89,6 +91,12 @@ typedef struct zl_ui_ext {
 static inline zl_ui_ext *zl_ui_ext_of(const zl_ui_obj *o) { if (!o->extra) return NULL; zl_ui_ext *e = G.ext; while (e && e->o != o) e = e->next; return e; }
 void zl_ui_outer_size(zl_ui_obj *o, int pw, int ph, int *w, int *h);     /* with its margins */
 void zl_ui_place_outer(zl_ui_obj *o, int x, int y, int w, int h);
+
+void *zl_ui_big_get(size_t n);                 /* memory for pictures and fonts (zl_ui_pic_memory) */
+void zl_ui_big_put(void *p);
+uint8_t *zl_ui_file_all(const char *path, size_t *n);
+int32_t zl_ui_ease(uint8_t e, int32_t t);      /* 0..1024 -> about 0..1024 */
+size_t zl_ui_mem_state(void *save, const void *load);
 
 /* Text helpers. fx: spacing, lines and coloured pieces of the text that is measured or drawn now
  * (set by the label for a moment). */

@@ -11,6 +11,35 @@ flowchart TD
     E --> F["6. Main loop:<br/>zl_ui_pointer / zl_ui_key on input<br/>zl_ui_tick(ms) often"]
 ```
 
+## Two displays
+
+zerolag-ui works for one display at a time. Keep a context for each and change between them:
+
+```c
+#include "zl_ui.h"
+#include <stdlib.h>
+
+static zl_ui_display lcd, oled;                    /* filled in as for one display */
+static uint8_t pool1[24 * 1024], pool2[8 * 1024];
+static void *one, *two;
+
+void start(void)
+{
+	one = malloc(zl_ui_context_size()); two = malloc(zl_ui_context_size());
+	zl_ui_init(&lcd, pool1, sizeof pool1);          /* then make the widgets of the first */
+	zl_ui_context(one, NULL);                       /* keep it, start empty */
+	zl_ui_init(&oled, pool2, sizeof pool2);         /* the widgets of the second */
+	zl_ui_context(two, one);                        /* keep it, back to the first */
+}
+void loop_ui(uint32_t now)
+{
+	zl_ui_tick(now);
+	zl_ui_context(one, two); zl_ui_tick(now); zl_ui_context(two, one);
+}
+```
+
+Fonts that you add, languages and curves are shared by both.
+
 ## 1. Build
 
 Compile every `.c` file in `src/`, `src/fonts/` and `src/drivers/` with a C99 compiler and add `src/` to the include path. Link with the math library (`-lm`) where your system needs it. There are no other dependencies.

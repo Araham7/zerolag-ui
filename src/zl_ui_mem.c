@@ -95,3 +95,12 @@ void zl_ui_mem_get(zl_ui_mem_info *m)
 		p += b->size;
 	}
 }
+
+/* what a context keeps: where the pool is and how full */
+typedef struct { uint8_t *pool; size_t pool_n, used_n, max_used; } mem_state;
+size_t zl_ui_mem_state(void *save, const void *load)
+{
+	if (save) *(mem_state *)save = (mem_state){ pool, pool_n, used_n, max_used };
+	if (load) { const mem_state *m = load; pool = m->pool; pool_n = m->pool_n; used_n = m->used_n; max_used = m->max_used; }
+	return sizeof(mem_state);
+}
