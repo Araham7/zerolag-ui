@@ -80,7 +80,7 @@ static bool image(const zl_ui_gpu *g, zl_ui_draw *d, int x, int y, const zl_ui_i
 {
 	(void)g;
 	if (d->fmt == ZL_UI_FMT_RGB565_SWAP) return false;
-	if (img->fmt == ZL_UI_IMG_ARGB8888 && tint) return false;      /* tinted color images: CPU */
+	if (img->fmt > ZL_UI_IMG_A8 || (img->fmt == ZL_UI_IMG_ARGB8888 && tint)) return false;      /* tinted color images and the small formats: CPU */
 	zl_ui_area a = { (zl_coord)x, (zl_coord)y, (zl_coord)(x + img->w), (zl_coord)(y + img->h) }, cl;
 	if (!zl_ui_area_clip(&cl, &a, &d->clip)) return true;
 	int w = cl.x1 - cl.x0, h = cl.y1 - cl.y0, bw = d->buf_a.x1 - d->buf_a.x0;

@@ -368,11 +368,49 @@ void zl_ui_draw_line(zl_ui_draw *d, int x0, int y0, int x1, int y1, int width, z
 
 /* ---------------------------------------------------------------- images */
 
+uint32_t zl_ui_image_pixel(const zl_ui_image_dsc *img, int x, int y)
+{
+	const uint8_t *b = (const uint8_t *)img->data;
+	size_t k = (size_t)y * img->w + x;
+	switch (img->fmt) {
+	case ZL_UI_IMG_ARGB8888: return ((const uint32_t *)img->data)[k];
+	case ZL_UI_IMG_RGB565: return 0xff000000u | from565(((const uint16_t *)img->data)[k]);
+	case ZL_UI_IMG_RGB888: b += k * 3; return 0xff000000u | (uint32_t)b[0] << 16 | (uint32_t)b[1] << 8 | b[2];
+	case ZL_UI_IMG_RGB332: {
+		unsigned p = b[k], r = p >> 5, g = p >> 2 & 7, u = p & 3;
+		return 0xff000000u | (r << 5 | r << 2 | r >> 1) << 16 | (g << 5 | g << 2 | g >> 1) << 8 | u * 85;
+	}
+	case ZL_UI_IMG_L8: return 0xff000000u | b[k] * 0x10101u;
+	case ZL_UI_IMG_I1: case ZL_UI_IMG_I2: case ZL_UI_IMG_I4: case ZL_UI_IMG_I8: {
+		int bits = 1 << (img->fmt - ZL_UI_IMG_I1), n = 1 << bits;
+		const uint8_t *row = b + n * 4 + (size_t)y * (((size_t)img->w * bits + 7) >> 3);
+		unsigned i = row[x * bits >> 3] >> (8 - bits - (x * bits & 7)) & (n - 1);
+		b += i * 4;
+		return (uint32_t)b[3] << 24 | (uint32_t)b[2] << 16 | (uint32_t)b[1] << 8 | b[0];
+	}
+	case ZL_UI_IMG_A1: return b[(size_t)y * ((img->w + 7u) >> 3) + (x >> 3)] >> (7 - (x & 7)) & 1 ? 0xff000000u : 0;
+	default: return (uint32_t)b[k] << 24;
+	}
+}
+
 void zl_ui_draw_image(zl_ui_draw *d, int x, int y, const zl_ui_image_dsc *img, zl_color tint, uint8_t opa)
 {
 	zl_ui_area a = { (zl_coord)x, (zl_coord)y, (zl_coord)(x + img->w), (zl_coord)(y + img->h) }, cl;
 	if (!img->data || !zl_ui_area_clip(&cl, &a, &d->clip)) return;
 	if (GPU(d, image) && d->gpu->image(d->gpu, d, x, y, img, tint, eff(d, opa))) return;
+	if (img->fmt > ZL_UI_IMG_A8) {           /* the small formats, runs of one color in one go */
+		bool mask = img->fmt == ZL_UI_IMG_A1;
+		for (int j = cl.y0; j < cl.y1; j++)
+			for (int i = cl.x0, e; i < cl.x1; i = e) {
+				uint32_t p = zl_ui_image_pixel(img, i - x, j - y);
+				for (e = i + 1; e < cl.x1 && zl_ui_image_pixel(img, e - x, j - y) == p; e++) {}
+				unsigned al = (p >> 24) * opa / 255;
+				zl_color c = mask ? tint : p & 0xffffff;
+				if (tint && !mask) c = zl_ui_mix(c, tint, 128);
+				if (al) span(d, j, i, e, c, al);
+			}
+		return;
+	}
 	for (int j = cl.y0; j < cl.y1; j++)
 		for (int i = cl.x0; i < cl.x1; i++) {
 			size_t k = (size_t)(j - y) * img->w + (i - x);

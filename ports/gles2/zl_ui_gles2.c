@@ -445,19 +445,21 @@ static islot *image_tex(zl_ui_gles2 *g, const zl_ui_image_dsc *img)
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 	size_t n = (size_t)img->w * img->h;
-	if (img->fmt == ZL_UI_IMG_A8) {
+	if (img->fmt == ZL_UI_IMG_A8 || img->fmt == ZL_UI_IMG_A1) {
+		if (img->fmt == ZL_UI_IMG_A1) {
+			uint8_t *a = malloc(n);
+			if (!a) return NULL;
+			for (size_t i = 0; i < n; i++) a[i] = zl_ui_image_pixel(img, (int)(i % img->w), (int)(i / img->w)) >> 24;
+			glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+			glTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA, img->w, img->h, 0, GL_ALPHA, GL_UNSIGNED_BYTE, a);
+			free(a);
+		} else
 		glTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA, img->w, img->h, 0, GL_ALPHA, GL_UNSIGNED_BYTE, img->data);
 	} else {
 		uint8_t *rgba = malloc(n * 4);
 		if (!rgba) return NULL;
 		for (size_t i = 0; i < n; i++) {
-			uint32_t p;
-			if (img->fmt == ZL_UI_IMG_ARGB8888) p = ((const uint32_t *)img->data)[i];
-			else {
-				uint16_t c = ((const uint16_t *)img->data)[i];
-				unsigned r = (c >> 11) & 31, gg = (c >> 5) & 63, b = c & 31;
-				p = 0xff000000u | (r << 3 | r >> 2) << 16 | (gg << 2 | gg >> 4) << 8 | (b << 3 | b >> 2);
-			}
+			uint32_t p = zl_ui_image_pixel(img, (int)(i % img->w), (int)(i / img->w));
 			rgba[i * 4] = p >> 16 & 255; rgba[i * 4 + 1] = p >> 8 & 255; rgba[i * 4 + 2] = p & 255; rgba[i * 4 + 3] = p >> 24;
 		}
 		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, img->w, img->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
@@ -481,9 +483,9 @@ static bool op_image(const zl_ui_gpu *gp, zl_ui_draw *d, int x, int y, const zl_
 		glBindTexture(GL_TEXTURE_2D, s->tex);
 	}
 	float sx = 1.f / img->w, sy = 1.f / img->h;
-	bool a8 = img->fmt == ZL_UI_IMG_A8;
+	bool a8 = img->fmt == ZL_UI_IMG_A8 || img->fmt == ZL_UI_IMG_A1;
 	vtx *v = quad(g, &q, a8 ? tint : 0, opa, K_IMAGE, (q.x0 - x) * sx, (q.y0 - y) * sy, (q.x1 - x) * sx, (q.y1 - y) * sy);
-	float p1[4] = { 0, (!a8 && img->fmt == ZL_UI_IMG_ARGB8888 && tint) ? 1.f : 0.f, a8 ? 1.f : 0.f, 0 };
+	float p1[4] = { 0, (!a8 && img->fmt != ZL_UI_IMG_RGB565 && tint) ? 1.f : 0.f, a8 ? 1.f : 0.f, 0 };
 	uint8_t cc[4]; col(cc, tint, 255);
 	params(v, NULL, p1, NULL, cc);
 	return true;

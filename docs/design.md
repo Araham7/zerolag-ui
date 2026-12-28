@@ -88,7 +88,7 @@ Shapes are antialiased with a distance function: for each pixel near an edge the
 
 **GPU.** If the display has a `gpu` (OpenGL ES 2, STM32 DMA2D, ESP32-P4 PPA), each drawing call first asks it; when it says no, the CPU code below draws. A 2D engine gets the straight inside rows of a box as one block, while the CPU draws the rounded corners around it. See [gpu.md](gpu.md).
 
-Supported: rectangles with rounded corners, vertical gradients, borders, soft shadows, circles, arcs with round ends, lines of any width, images (ARGB8888, RGB565, A8 alpha mask with a tint) and text.
+Supported: rectangles with rounded corners, vertical gradients, borders, soft shadows, circles, arcs with round ends, lines of any width, images (11 formats, see [images.md](images.md)) and text.
 
 ## Text
 

@@ -400,8 +400,17 @@ void zl_ui_anim_stop(zl_ui_obj *o, zl_ui_anim_cb cb);       /* cb NULL = all of 
 
 /* ------------------------------------------------------------------ drawing (for custom widgets) */
 
-/* Images: ARGB8888 (alpha used), RGB565, or A8 (one color, alpha mask). */
-enum { ZL_UI_IMG_ARGB8888, ZL_UI_IMG_RGB565, ZL_UI_IMG_A8 };
+/* Images, row after row from the top left.
+ *   ARGB8888  uint32_t per pixel, alpha used        RGB565  uint16_t per pixel
+ *   A8        one byte alpha per pixel, one color (the tint, else the text color)
+ * and to save flash (bytes; a row always starts on a new byte):
+ *   RGB888    3 bytes R, G, B                       RGB332  1 byte, 256 fixed colors
+ *   L8        1 byte gray
+ *   I1 I2 I4 I8  palette: 2, 4, 16 or 256 colors of 4 bytes (B, G, R, A) first, then
+ *             1, 2, 4 or 8 bits per pixel, the left pixel in the highest bits
+ *   A1        1 bit per pixel, one color like A8, the left pixel in the highest bit */
+enum { ZL_UI_IMG_ARGB8888, ZL_UI_IMG_RGB565, ZL_UI_IMG_A8, ZL_UI_IMG_RGB888, ZL_UI_IMG_RGB332, ZL_UI_IMG_L8,
+	ZL_UI_IMG_I1, ZL_UI_IMG_I2, ZL_UI_IMG_I4, ZL_UI_IMG_I8, ZL_UI_IMG_A1 };
 typedef struct { uint16_t w, h; uint8_t fmt; const void *data; } zl_ui_image_dsc;
 
 struct zl_ui_draw {
@@ -463,6 +472,8 @@ void zl_ui_draw_text(zl_ui_draw *d, const zl_ui_area *a, const char *s, const zl
 void zl_ui_text_size(const char *s, const zl_ui_font *f, zl_coord max_w, bool wrap, zl_coord *w, zl_coord *h);
 int  zl_ui_text_width(const char *s, const zl_ui_font *f, int n_bytes);
 
+/* one pixel as 0xAARRGGBB; for A8 and A1 only the alpha is set */
+uint32_t zl_ui_image_pixel(const zl_ui_image_dsc *img, int x, int y);
 void zl_ui_draw_image(zl_ui_draw *d, int x, int y, const zl_ui_image_dsc *img, zl_color tint, uint8_t opa);
 
 zl_color zl_ui_mix(zl_color a, zl_color b, uint8_t t);     /* t 0 = a, 255 = b */
@@ -500,6 +511,10 @@ zl_ui_obj *zl_ui_chip_create(zl_ui_obj *parent, const char *text, bool closable)
 zl_ui_obj *zl_ui_card_create(zl_ui_obj *parent);
 zl_ui_obj *zl_ui_image_create(zl_ui_obj *parent, const zl_ui_image_dsc *img);
 void zl_ui_image_set_tint(zl_ui_obj *im, zl_color c);
+void zl_ui_image_set_src(zl_ui_obj *im, const zl_ui_image_dsc *img);   /* another picture; stops an animation */
+/* Animation (a GIF, for example): n pictures of the same size, each shown ms[i] milliseconds
+ * (ms NULL: 100 each). frames and ms stay yours and must stay there. */
+void zl_ui_image_set_frames(zl_ui_obj *im, const zl_ui_image_dsc *frames, const uint16_t *ms, int n, bool repeat);
 zl_ui_obj *zl_ui_icon_create(zl_ui_obj *parent, const char *symbol, const zl_ui_font *f);
 zl_ui_obj *zl_ui_line_create(zl_ui_obj *parent, const zl_coord *xy, int n_points, int width);   /* xy pairs, local */
 zl_ui_obj *zl_ui_avatar_create(zl_ui_obj *parent, const char *initials, zl_color c);

@@ -390,7 +390,7 @@ zl_ui_obj *zl_ui_card_create(zl_ui_obj *parent) { return zl_ui_obj_make(&card_cl
 
 /* ================================================================== image, icon, avatar */
 
-typedef struct { zl_ui_obj o; const zl_ui_image_dsc *img; zl_color tint; } image_t;
+typedef struct { zl_ui_obj o; const zl_ui_image_dsc *img, *fr; const uint16_t *ms; zl_color tint; uint16_t n; } image_t;
 static void img_content(zl_ui_obj *o, zl_coord *w, zl_coord *h)
 {
 	image_t *i = (image_t *)o;
@@ -401,7 +401,7 @@ static void img_draw(zl_ui_obj *o, zl_ui_draw *d)
 	image_t *i = (image_t *)o;
 	if (!i->img) return;
 	zl_ui_draw_image(d, (o->a.x0 + o->a.x1 - i->img->w) / 2, (o->a.y0 + o->a.y1 - i->img->h) / 2, i->img,
-	                 i->img->fmt == ZL_UI_IMG_A8 ? (i->tint ? i->tint : o->st.text) : i->tint, 255);
+	                 i->img->fmt == ZL_UI_IMG_A8 || i->img->fmt == ZL_UI_IMG_A1 ? (i->tint ? i->tint : o->st.text) : i->tint, 255);
 }
 static const zl_ui_class image_class = { .name = "image", .keep_size = 1, .size = sizeof(image_t), .draw = img_draw, .content = img_content };
 zl_ui_obj *zl_ui_image_create(zl_ui_obj *parent, const zl_ui_image_dsc *img)
@@ -409,6 +409,33 @@ zl_ui_obj *zl_ui_image_create(zl_ui_obj *parent, const zl_ui_image_dsc *img)
 	zl_ui_obj *o = zl_ui_obj_make(&image_class, zl_ui_or_screen(parent));
 	if (o) ((image_t *)o)->img = img;
 	return o;
+}
+static void img_frame(zl_ui_obj *o, int32_t t)
+{
+	image_t *i = (image_t *)o;
+	int k = 0;
+	for (; k < i->n - 1; k++) { int ms = i->ms ? i->ms[k] : 100; if (t < ms) break; t -= ms; }
+	if (i->img == i->fr + k) return;
+	i->img = i->fr + k;
+	zl_ui_invalidate(o);
+}
+void zl_ui_image_set_src(zl_ui_obj *o, const zl_ui_image_dsc *img)
+{
+	image_t *i = (image_t *)o;
+	zl_ui_anim_stop(o, img_frame);
+	bool same = i->img && img && i->img->w == img->w && i->img->h == img->h;
+	i->img = img;
+	zl_ui_invalidate(o);
+	if (!same) zl_ui_relayout();
+}
+void zl_ui_image_set_frames(zl_ui_obj *o, const zl_ui_image_dsc *fr, const uint16_t *ms, int n, bool repeat)
+{
+	image_t *i = (image_t *)o;
+	uint32_t all = 0;
+	zl_ui_image_set_src(o, n > 0 ? fr : NULL);
+	i->fr = fr; i->ms = ms; i->n = (uint16_t)(n > 0 ? n : 0);
+	for (int k = 0; k < n; k++) all += ms ? ms[k] : 100;
+	if (n > 1) zl_ui_anim(o, img_frame, 0, (int32_t)all, all, ZL_UI_EASE_LINEAR, repeat);
 }
 void zl_ui_image_set_tint(zl_ui_obj *o, zl_color c) { ((image_t *)o)->tint = c; zl_ui_invalidate(o); }
 

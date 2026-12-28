@@ -199,6 +199,7 @@ Easier to read on the [website](https://araham7.github.io/zerolag-ui/).
 - [docs/widgets.md](docs/widgets.md): every widget with its functions
 - [docs/icons.md](docs/icons.md): the 194 icons, how to use them, a small font with only yours
 - [docs/porting.md](docs/porting.md): put zerolag-ui on a new board
+- [docs/images.md](docs/images.md): images in 11 formats (RGB565 to 1-bit, palettes) and animation
 - [docs/react-icons.md](docs/react-icons.md): **React icons and your own SVG files** as icons, by name, with one command
 - [docs/languages.md](docs/languages.md): **Hindi, Urdu, Bangla and other languages** (fonts, how shaping works, test results, limits)
 - [docs/google-fonts.md](docs/google-fonts.md): **any Google Font by its name** (use, flash, limits, licenses)

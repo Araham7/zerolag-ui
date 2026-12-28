@@ -99,6 +99,7 @@ disp.gpu = zl_ui_dma2d_gpu();
 
 - Plain fills: register to memory mode. See-through fills: blend mode with a fixed color.
 - Images: memory to memory (RGB565 onto RGB565), with format change (RGB565 onto 32-bit), or blend (ARGB8888, A8 with a tint, see-through RGB565).
+- The small image formats (RGB888, RGB332, L8, I1 to I8, A1) are drawn by the CPU; OpenGL ES 2 turns every format into a texture.
 - Blocks smaller than 64 pixels stay on the CPU (`ZL_UI_DMA2D_MIN_PX`).
 - F7 / H7 with data cache: define `ZL_UI_DMA2D_CACHE_CLEAN(addr, bytes)`.
 - `ZL_UI_FMT_RGB565_SWAP` buffers stay on the CPU, because most DMA2D blocks cannot swap bytes.

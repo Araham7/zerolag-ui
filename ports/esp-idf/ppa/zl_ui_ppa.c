@@ -28,7 +28,7 @@ static bool fill(const zl_ui_gpu *g, zl_ui_draw *d, const zl_ui_area *a, zl_colo
 static bool image(const zl_ui_gpu *g, zl_ui_draw *d, int x, int y, const zl_ui_image_dsc *img, zl_color tint, uint8_t opa)
 {
 	(void)g;
-	if (d->fmt == ZL_UI_FMT_RGB565_SWAP || (img->fmt == ZL_UI_IMG_ARGB8888 && tint)) return false;
+	if (img->fmt > ZL_UI_IMG_A8 || d->fmt == ZL_UI_FMT_RGB565_SWAP || (img->fmt == ZL_UI_IMG_ARGB8888 && tint)) return false;
 	zl_ui_area a = { (zl_coord)x, (zl_coord)y, (zl_coord)(x + img->w), (zl_coord)(y + img->h) }, cl;
 	if (!zl_ui_area_clip(&cl, &a, &d->clip)) return true;
 	uint32_t pw = (uint32_t)(d->buf_a.x1 - d->buf_a.x0), ph = (uint32_t)(d->buf_a.y1 - d->buf_a.y0);
