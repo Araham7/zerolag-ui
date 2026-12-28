@@ -72,7 +72,7 @@ static void cell_draw(btns_t *b, int i, const char *t, int n, const zl_ui_area *
 		return;
 	}
 	char buf[40]; snprintf(buf, sizeof buf, "%.*s", n, t);
-	zl_ui_draw_text(d, a, buf, b->o.st.font, ck ? th->on_primary : th->text, 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
+	zl_ui_draw_text(d, a, buf, b->o.st.font, ck ? th->on_primary : zl_ui_own_text(&b->o), 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
 }
 
 static void btns_draw(zl_ui_obj *o, zl_ui_draw *d) { cells((btns_t *)o, cell_draw, d); }

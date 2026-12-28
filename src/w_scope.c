@@ -78,7 +78,7 @@ static void sc_draw(zl_ui_obj *o, zl_ui_draw *d)
 		snprintf(b, sizeof b, "%s %d", s->name[i] ? s->name[i] : "", s->shown[i]);
 		zl_ui_area a = { (zl_coord)(x + 11), in.y0, in.x1, (zl_coord)(in.y0 + h) };
 		zl_ui_draw_circle(d, x + 4, in.y0 + h / 2, 4, sc_color(s, i), 255);
-		zl_ui_draw_text(d, &a, b, t->small, t->text, 255, ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_DOTS);
+		zl_ui_draw_text(d, &a, b, t->small, zl_ui_own_text(o), 255, ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_DOTS);
 		x += ZMAX(zl_ui_text_width(b, t->small, -1) + 21, zl_ui_aw(&in) / 4);
 	}
 	if (s->hold)

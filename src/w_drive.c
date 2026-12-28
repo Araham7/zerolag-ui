@@ -94,7 +94,7 @@ static void fc_draw(zl_ui_obj *f, zl_ui_draw *d)
 	const char *s = r->t[r->state];
 	int h = fc_title() - 2, w = zl_ui_text_width(s, t->small, -1) + h;
 	zl_ui_area a = { f->a.x0, f->a.y0, (zl_coord)(f->a.x1 - w - 6), (zl_coord)(f->a.y0 + h) }, p = { (zl_coord)(f->a.x1 - w), a.y0, f->a.x1, a.y1 };
-	zl_ui_draw_text(d, &a, r->name ? r->name : "", t->normal, t->text, 255, ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_VCENTER | ZL_UI_TEXT_DOTS);
+	zl_ui_draw_text(d, &a, r->name ? r->name : "", t->normal, zl_ui_own_text(f), 255, ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_VCENTER | ZL_UI_TEXT_DOTS);
 	zl_ui_draw_rect(d, &p, c, 255, 1000);
 	zl_ui_draw_text(d, &p, s, t->small, zl_ui_on_color(c), 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
 	/* the way up in 4 steps: switched off, ready, switched on, running */
@@ -112,7 +112,7 @@ static void fc_draw(zl_ui_obj *f, zl_ui_draw *d)
 	const zl_ui_font *big = fc_font();
 	if (data) snprintf(b, sizeof b, "%ld", (long)r->actual); else strcpy(b, "- - -");
 	int nw = zl_ui_text_width(b, big, -1);
-	zl_ui_draw_text(d, &n, b, big, data ? t->text : t->muted, 255, ZL_UI_ALIGN_LEFT, 0);
+	zl_ui_draw_text(d, &n, b, big, data ? zl_ui_own_text(f) : t->muted, 255, ZL_UI_ALIGN_LEFT, 0);
 	int asc, alh, sasc, slh;
 	zl_ui_text_metrics("0", big, &asc, &alh); zl_ui_text_metrics("0", t->small, &sasc, &slh);
 	g.y0 = (zl_coord)(n.y0 + asc - sasc);                  /* the same baseline */
@@ -129,7 +129,7 @@ static void fc_draw(zl_ui_obj *f, zl_ui_draw *d)
 		int w4 = room < 0 ? fw / 4 : tw[i] + room / 3;         /* free room between them; too long: equal parts */
 		zl_ui_area l = { (zl_coord)(x + 11), (zl_coord)y, (zl_coord)(x + w4 - (room < 0 ? 2 : -1)), (zl_coord)(y + sh) };
 		zl_ui_draw_circle(d, x + 4, y + sh / 2, 4, !on ? t->dark ? t->surface2 : t->border : i & 1 ? t->warning : t->success, 255);
-		zl_ui_draw_text(d, &l, r->t[T_REMOTE + i], t->small, on ? t->text : t->muted, 255, ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_DOTS);
+		zl_ui_draw_text(d, &l, r->t[T_REMOTE + i], t->small, on ? zl_ui_own_text(f) : t->muted, 255, ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_DOTS);
 		x += w4;
 	}
 }

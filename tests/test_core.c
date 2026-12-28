@@ -290,6 +290,34 @@ static void themes(void)
 	zl_ui_obj_del(b);
 }
 
+/* a text color reaches the texts inside; without one nothing changes */
+static int count_px(zl_ui_sim *s, uint32_t c) { int n = 0; for (int i = 0; i < 480 * 800; i++) n += (((const uint32_t *)s->fb)[i] & 0xFFFFFF) == c; return n; }
+static void text_color(zl_ui_sim *sim)
+{
+	const uint32_t C = 0xff00ff;
+	zl_ui_use_theme(ZL_UI_THEME_DARK);
+	zl_ui_obj_clean(zl_ui_screen());
+	zl_ui_obj *box = zl_ui_obj_create(zl_ui_screen()), *in = zl_ui_obj_create(box);
+	zl_ui_set_layout(box, ZL_UI_LAYOUT_COLUMN, ZL_UI_PLACE_START, ZL_UI_PLACE_START, false);
+	zl_ui_label_create(in, "Inner"); zl_ui_obj *own = zl_ui_label_create(box, "Own");
+	zl_ui_sim_wait(50);
+	CHECK(!count_px(sim, C), "no color yet");
+	zl_ui_set_text_color(box, C); zl_ui_invalidate(zl_ui_screen()); zl_ui_sim_wait(50);
+	int both = count_px(sim, C);
+	CHECK(both > 20, "the color reaches a label two levels down: %d", both);
+	zl_ui_set_text_color(own, 0x00ff00); zl_ui_sim_wait(50);
+	CHECK(count_px(sim, C) < both && count_px(sim, C) > 0 && count_px(sim, 0x00ff00) > 5, "a label's own color wins");
+	zl_ui_obj_clean(zl_ui_screen());
+	zl_ui_obj *w[] = { zl_ui_clock_create(zl_ui_screen(), 10, 10, 30), zl_ui_calendar_create(zl_ui_screen(), 2026, 12, 28), zl_ui_pin_create(zl_ui_screen(), 4), zl_ui_buttons_create(zl_ui_screen(), "1\n2\n3") };
+	for (int i = 0; i < 4; i++) {
+		for (int k = 0; k < 4; k++) zl_ui_set_hidden(w[k], k != i);
+		zl_ui_set_text_color(w[i], C); zl_ui_sim_wait(50);
+		CHECK(count_px(sim, C) > 5, "widget %d draws its text in the color", i);
+	}
+	zl_ui_obj_clean(zl_ui_screen());
+	zl_ui_use_theme(ZL_UI_THEME_LIGHT);
+}
+
 int main(void)
 {
 	zl_ui_sim sim;
@@ -301,6 +329,7 @@ int main(void)
 	deferred_delete();
 	keyboard_look(&sim);
 	themes();
+	text_color(&sim);
 	zl_ui_sim_close(&sim);
 	partial(ZL_UI_FMT_XRGB8888, 40);
 	partial(ZL_UI_FMT_RGB565, 7);

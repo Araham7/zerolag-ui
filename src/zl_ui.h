@@ -381,7 +381,7 @@ void zl_ui_set_border(zl_ui_obj *o, zl_color c, uint8_t width);
 void zl_ui_set_radius(zl_ui_obj *o, uint8_t r);
 void zl_ui_set_pad(zl_ui_obj *o, uint8_t pad, uint8_t gap);
 void zl_ui_set_pad_v(zl_ui_obj *o, uint8_t pad_v);
-void zl_ui_set_text_color(zl_ui_obj *o, zl_color c);
+void zl_ui_set_text_color(zl_ui_obj *o, zl_color c);       /* also for the texts inside it, unless they have their own */
 void zl_ui_set_font(zl_ui_obj *o, const zl_ui_font *f);
 void zl_ui_set_text_align(zl_ui_obj *o, uint8_t align);
 void zl_ui_set_accent(zl_ui_obj *o, zl_color c);

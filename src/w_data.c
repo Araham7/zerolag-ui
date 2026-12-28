@@ -172,7 +172,7 @@ static void table_draw(zl_ui_obj *o, zl_ui_draw *d)
 			const char *s = t->cell[r * t->cols + c];
 			if (!s) continue;
 			zl_ui_area a = { (zl_coord)(o->a.x0 + w * c / t->cols + th->pad / 2), (zl_coord)y, (zl_coord)(o->a.x0 + w * (c + 1) / t->cols - th->pad / 2), (zl_coord)(y + rh) };
-			zl_ui_draw_text(d, &a, s, o->st.font, r ? th->text : th->muted, 255, c ? ZL_UI_ALIGN_RIGHT : ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_VCENTER | ZL_UI_TEXT_DOTS);
+			zl_ui_draw_text(d, &a, s, o->st.font, r ? zl_ui_own_text(o) : zl_ui_text_or(o, th->muted), 255, c ? ZL_UI_ALIGN_RIGHT : ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_VCENTER | ZL_UI_TEXT_DOTS);
 		}
 	}
 	zl_ui_draw_border(d, &o->a, th->border, 255, o->st.radius, 1);
@@ -227,7 +227,7 @@ static void cal_draw(zl_ui_obj *o, zl_ui_draw *d)
 	cal_geom(o, &cw, &ch, &top);
 	char b[32]; snprintf(b, sizeof b, "%s %d", mn[c->m - 1], c->y);
 	zl_ui_area hd = { o->a.x0, (zl_coord)(o->a.y0 + t->pad / 2), o->a.x1, (zl_coord)(o->a.y0 + t->pad / 2 + o->st.font->line_h) };
-	zl_ui_draw_text(d, &hd, b, o->st.font, t->text, 255, ZL_UI_ALIGN_CENTER, 0);
+	zl_ui_draw_text(d, &hd, b, o->st.font, zl_ui_own_text(o), 255, ZL_UI_ALIGN_CENTER, 0);
 	zl_ui_draw_text(d, &(zl_ui_area){ (zl_coord)(o->a.x0 + t->pad), hd.y0, (zl_coord)(o->a.x0 + cw), hd.y1 }, ZL_UI_SYM_LEFT, o->st.font, o->st.accent, 255, ZL_UI_ALIGN_LEFT, 0);
 	zl_ui_draw_text(d, &(zl_ui_area){ (zl_coord)(o->a.x1 - cw), hd.y0, (zl_coord)(o->a.x1 - t->pad), hd.y1 }, ZL_UI_SYM_RIGHT, o->st.font, o->st.accent, 255, ZL_UI_ALIGN_RIGHT, 0);
 	for (int i = 0; i < 7; i++) {
@@ -241,7 +241,7 @@ static void cal_draw(zl_ui_obj *o, zl_ui_draw *d)
 		bool sel = day == c->d;
 		if (sel) zl_ui_draw_circle(d, (a.x0 + a.x1) / 2, (a.y0 + a.y1) / 2, ZMIN(cw, ch) / 2 - 2, o->st.accent, 255);
 		snprintf(b, sizeof b, "%d", day);
-		zl_ui_draw_text(d, &a, b, o->st.font, sel ? t->on_primary : col >= 5 ? t->danger : t->text, 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
+		zl_ui_draw_text(d, &a, b, o->st.font, sel ? t->on_primary : col >= 5 ? t->danger : zl_ui_own_text(o), 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
 	}
 }
 static void cal_event(zl_ui_obj *o, zl_ui_event *e)
@@ -334,12 +334,12 @@ static void scale_draw(zl_ui_obj *o, zl_ui_draw *d)
 		int p = len * k / ZMAX(1, n), tl = maj ? t->pad : t->pad / 2;
 		if (s->vert) {
 			int y = o->a.y1 - t->small->line_h / 2 - p;
-			zl_ui_draw_line(d, o->a.x0, y, o->a.x0 + tl, y, maj ? 2 : 1, maj ? t->text : t->muted, 255);
+			zl_ui_draw_line(d, o->a.x0, y, o->a.x0 + tl, y, maj ? 2 : 1, maj ? zl_ui_own_text(o) : t->muted, 255);
 			if (maj) { char b[24]; snprintf(b, sizeof b, "%ld", (long)(s->v.min + (long)span_of(o) * k / n));
 				zl_ui_draw_text(d, &(zl_ui_area){ (zl_coord)(o->a.x0 + t->pad + 4), (zl_coord)(y - t->small->line_h / 2), o->a.x1, (zl_coord)(y + t->small->line_h) }, b, t->small, t->muted, 255, ZL_UI_ALIGN_LEFT, 0); }
 		} else {
 			int x = o->a.x0 + 12 + p;
-			zl_ui_draw_line(d, x, o->a.y0, x, o->a.y0 + tl, maj ? 2 : 1, maj ? t->text : t->muted, 255);
+			zl_ui_draw_line(d, x, o->a.y0, x, o->a.y0 + tl, maj ? 2 : 1, maj ? zl_ui_own_text(o) : t->muted, 255);
 			if (maj) { char b[24]; snprintf(b, sizeof b, "%ld", (long)(s->v.min + (long)span_of(o) * k / n));
 				text_at(d, x, o->a.y0 + t->pad + 4 + t->small->line_h / 2, b, t->small, t->muted); }
 		}
@@ -366,16 +366,16 @@ static void clock_draw(zl_ui_obj *o, zl_ui_draw *d)
 	for (int k = 0; k < 60; k++) {
 		float a = k * 6 * PI / 180;
 		int r0 = r - 6, r1 = r0 - (k % 5 ? 3 : sz / 18);
-		zl_ui_draw_line(d, cx + (int)(r0 * cosf(a)), cy + (int)(r0 * sinf(a)), cx + (int)(r1 * cosf(a)), cy + (int)(r1 * sinf(a)), k % 5 ? 1 : 2, k % 5 ? t->muted : t->text, 255);
+		zl_ui_draw_line(d, cx + (int)(r0 * cosf(a)), cy + (int)(r0 * sinf(a)), cx + (int)(r1 * cosf(a)), cy + (int)(r1 * sinf(a)), k % 5 ? 1 : 2, k % 5 ? t->muted : zl_ui_own_text(o), 255);
 	}
 	if (sz > 100) {
 		static const char *nums[] = { "3", "6", "9", "12" };
 		for (int k = 0; k < 4; k++) { float a = k * 90 * PI / 180; int rl = r - sz / 18 - 6 - t->normal->line_h * 2 / 3;
-			text_at(d, cx + (int)(rl * cosf(a)), cy + (int)(rl * sinf(a)), nums[k], t->normal, t->text); }
+			text_at(d, cx + (int)(rl * cosf(a)), cy + (int)(rl * sinf(a)), nums[k], t->normal, zl_ui_own_text(o)); }
 	}
 	float ah = ((c->h % 12) * 30 + c->m * .5f - 90) * PI / 180, am = (c->m * 6 + c->s * .1f - 90) * PI / 180, as = (c->s * 6 - 90) * PI / 180;
-	zl_ui_draw_line(d, cx, cy, cx + (int)(r * .5f * cosf(ah)), cy + (int)(r * .5f * sinf(ah)), ZMAX(3, sz / 30), t->text, 255);
-	zl_ui_draw_line(d, cx, cy, cx + (int)(r * .75f * cosf(am)), cy + (int)(r * .75f * sinf(am)), ZMAX(2, sz / 45), t->text, 255);
+	zl_ui_draw_line(d, cx, cy, cx + (int)(r * .5f * cosf(ah)), cy + (int)(r * .5f * sinf(ah)), ZMAX(3, sz / 30), zl_ui_own_text(o), 255);
+	zl_ui_draw_line(d, cx, cy, cx + (int)(r * .75f * cosf(am)), cy + (int)(r * .75f * sinf(am)), ZMAX(2, sz / 45), zl_ui_own_text(o), 255);
 	zl_ui_draw_line(d, cx - (int)(r * .15f * cosf(as)), cy - (int)(r * .15f * sinf(as)), cx + (int)(r * .82f * cosf(as)), cy + (int)(r * .82f * sinf(as)), 1, t->danger, 255);
 	zl_ui_draw_circle(d, cx, cy, ZMAX(3, sz / 40), t->danger, 255);
 }
@@ -532,14 +532,14 @@ static void comp_draw(zl_ui_obj *o, zl_ui_draw *d)
 		float a = (k * 5 - hd - 90) * PI / 180;
 		int r0 = r - 5, r1 = r0 - (k % 18 == 0 ? s / 14 : k % 2 ? 2 : 5);
 		zl_ui_draw_line(d, cx + (int)(r0 * cosf(a)), cy + (int)(r0 * sinf(a)), cx + (int)(r1 * cosf(a)), cy + (int)(r1 * sinf(a)), 1, t->muted, 255);
-		if (k % 18 == 0) { int rl = r1 - t->normal->line_h * 2 / 3; text_at(d, cx + (int)(rl * cosf(a)), cy + (int)(rl * sinf(a)), dir[k / 18], t->normal, k ? t->text : t->danger); }
+		if (k % 18 == 0) { int rl = r1 - t->normal->line_h * 2 / 3; text_at(d, cx + (int)(rl * cosf(a)), cy + (int)(rl * sinf(a)), dir[k / 18], t->normal, k ? zl_ui_own_text(o) : t->danger); }
 	}
 	int nl = r * 55 / 100;
 	zl_ui_draw_line(d, cx, cy, cx, cy - nl, ZMAX(3, s / 30), t->danger, 255);
 	zl_ui_draw_line(d, cx, cy, cx, cy + nl, ZMAX(3, s / 30), t->muted, 255);
-	zl_ui_draw_circle(d, cx, cy, ZMAX(3, s / 25), t->text, 255);
+	zl_ui_draw_circle(d, cx, cy, ZMAX(3, s / 25), zl_ui_own_text(o), 255);
 	char b[24]; snprintf(b, sizeof b, "%d" ZL_UI_SYM_DEGREE, hd);
-	text_at(d, cx, cy + r * 6 / 10, b, t->small, t->text);
+	text_at(d, cx, cy + r * 6 / 10, b, t->small, zl_ui_own_text(o));
 }
 static const zl_ui_class comp_class = { .name = "compass", .keep_size = 1, .size = sizeof(zl_ui_valobj), .value = 1, .draw = comp_draw, .content = round_content };
 zl_ui_obj *zl_ui_compass_create(zl_ui_obj *parent, int hd) { return val_make(&comp_class, parent, 0, 359, ((hd % 360) + 360) % 360); }

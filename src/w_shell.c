@@ -104,7 +104,7 @@ static void ni_draw(zl_ui_obj *o, zl_ui_draw *d)
 	zl_ui_draw_sym(d, cx, y + ih / 2, ih, it->icon, t->large, c);
 	if (th) {
 		zl_ui_area a = { o->a.x0, (zl_coord)(y + ih + gap), o->a.x1, (zl_coord)(y + ih + gap + th) };
-		zl_ui_draw_text(d, &a, it->text, t->small, sel ? t->text : c, 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_DOTS);
+		zl_ui_draw_text(d, &a, it->text, t->small, sel ? zl_ui_own_text(o) : c, 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_DOTS);
 	}
 	if (it->badge) {
 		char b[8] = "";
@@ -281,7 +281,7 @@ static void ti_draw(zl_ui_obj *o, zl_ui_draw *d)
 	const tile_t *ti = (const tile_t *)o;
 	const zl_ui_theme *t = &G.theme;
 	bool on = o->flags & ZL_UI_CHECKED;
-	zl_color bg = on ? o->st.accent : t->surface2, c = on ? zl_ui_on_color(bg) : t->text;
+	zl_color bg = on ? o->st.accent : t->surface2, c = on ? zl_ui_text_or(o, zl_ui_on_color(bg)) : zl_ui_own_text(o);
 	if (o->flags & ZL_UI_PRESSED) bg = zl_ui_mix(bg, c, 40);
 	zl_ui_draw_rect(d, &o->a, bg, 255, o->st.radius);
 	zl_ui_area in;
@@ -369,7 +369,7 @@ static void no_draw(zl_ui_obj *o, zl_ui_draw *d)
 	if (n->icon) zl_ui_draw_sym(d, in.x0 + t->large->line_h / 2, in.y0 + h / 2, t->large->line_h, n->icon, t->large, o->st.accent);
 	in.x0 = (zl_coord)(in.x0 + no_left(n));
 	zl_ui_area a = { in.x0, in.y0, (zl_coord)(in.x1 - tw - t->gap / 2), (zl_coord)(in.y0 + h) };
-	zl_ui_draw_text(d, &a, n->title, t->normal, t->text, 255, ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_DOTS);
+	zl_ui_draw_text(d, &a, n->title, t->normal, zl_ui_own_text(o), 255, ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_DOTS);
 	a.x0 = (zl_coord)(in.x1 - tw); a.x1 = in.x1;
 	if (n->time) zl_ui_draw_text(d, &a, n->time, t->small, t->muted, 255, ZL_UI_ALIGN_RIGHT, ZL_UI_TEXT_VCENTER);
 	in.y0 = (zl_coord)(in.y0 + h);

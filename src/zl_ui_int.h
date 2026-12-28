@@ -76,11 +76,20 @@ void zl_ui_draw_glyph_idx(zl_ui_draw *d, int x, int y, const zl_ui_font *line_f,
 typedef struct { zl_ui_obj o; int32_t min, max, val; } zl_ui_valobj;
 bool zl_ui_is_value(const zl_ui_obj *o);
 
-/* A text widget with the theme's default colour / font takes its parent's (so text in a
- * button gets the button's colour). */
+/* A text widget with the theme's default colour takes the one of the widget around it (so text
+ * in a button gets the button's colour, and a list's colour reaches the texts of its rows).
+ * The default font comes from the parent. */
 static inline zl_color zl_ui_own_text(const zl_ui_obj *o)
 {
-	return (o->parent && o->st.text == G.theme.text) ? o->parent->st.text : o->st.text;
+	while (o->parent && o->st.text == G.theme.text) o = o->parent;
+	return o->st.text;
+}
+/* The colour the program gave the widget (or one around it), else def: for parts that
+ * normally have another colour than the theme's text. */
+static inline zl_color zl_ui_text_or(const zl_ui_obj *o, zl_color def)
+{
+	zl_color c = zl_ui_own_text(o);
+	return c == G.theme.text ? def : c;
 }
 static inline const zl_ui_font *zl_ui_own_font(const zl_ui_obj *o)
 {

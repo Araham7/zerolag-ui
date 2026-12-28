@@ -102,7 +102,7 @@ static void pin_draw(zl_ui_obj *o, zl_ui_draw *d)
 		char s[2] = { pad_keys[i], 0 };
 		zl_ui_draw_rect(d, &a, pr ? o->st.accent : i == 11 ? t->surface2 : t->surface, 255, t->radius);
 		if (t->dark && !pr) zl_ui_draw_border(d, &a, t->border, 255, t->radius, 1);
-		zl_ui_draw_text(d, &a, i == 11 ? ZL_UI_SYM_BACKSPACE : s, t->title, pr ? zl_ui_on_color(o->st.accent) : t->text, 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
+		zl_ui_draw_text(d, &a, i == 11 ? ZL_UI_SYM_BACKSPACE : s, t->title, pr ? zl_ui_on_color(o->st.accent) : zl_ui_own_text(o), 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
 	}
 }
 
@@ -186,7 +186,7 @@ static void sw_draw(zl_ui_obj *o, zl_ui_draw *d)
 	if (s->pos) zl_ui_draw_rect(d, &f, c, 110, 1000);
 	a.x0 = (zl_coord)(a.x0 + h); a.x1 = (zl_coord)(a.x1 - h / 3);
 	uint8_t opa = (uint8_t)(255 - ZMIN(255, s->pos * 400 / room));      /* fades as the knob comes */
-	if (opa > 8) zl_ui_draw_text(d, &a, s->text, t->normal, t->text, opa, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER | ZL_UI_TEXT_DOTS);
+	if (opa > 8) zl_ui_draw_text(d, &a, s->text, t->normal, zl_ui_own_text(o), opa, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER | ZL_UI_TEXT_DOTS);
 	zl_ui_draw_circle(d, cx, cy, r, c, 255);
 	zl_color w = zl_ui_on_color(c);
 	int k = r / 3;
@@ -283,7 +283,7 @@ static void tk_draw(zl_ui_obj *o, zl_ui_draw *d)
 	zl_ui_draw_border(d, &g, th->muted, 255, r, 2);
 	/* the value twice, each part in the color that reads well on what is behind it */
 	zl_ui_area tx = tk_text(o), up = { g.x0, g.y0, g.x1, t->y }, dn = { g.x0, t->y, g.x1, g.y1 };
-	if (zl_ui_area_clip(&d->clip, &save, &up)) zl_ui_draw_text(d, &tx, t->txt, th->large, th->text, 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
+	if (zl_ui_area_clip(&d->clip, &save, &up)) zl_ui_draw_text(d, &tx, t->txt, th->large, zl_ui_own_text(o), 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
 	if (zl_ui_area_clip(&d->clip, &save, &dn)) zl_ui_draw_text(d, &tx, t->txt, th->large, zl_ui_on_color(c), 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
 	d->clip = save;
 	for (int i = 0; i <= 4; i++) {
@@ -357,11 +357,11 @@ static void ar_draw(zl_ui_obj *o, zl_ui_draw *d)
 	if (!a->seen) { zl_ui_area bar = { (zl_coord)(o->a.x0 + 2), (zl_coord)(o->a.y0 + 6), (zl_coord)(o->a.x0 + 5), (zl_coord)(o->a.y1 - 6) }; zl_ui_draw_rect(d, &bar, c, 255, 1); }
 	zl_color sign = c;
 	if (a->gone) zl_ui_draw_arc(d, cx, cy, s / 2, 2, 0, 360, c, off ? 90 : 255, false);
-	else { zl_ui_draw_circle(d, cx, cy, s / 2, c, off ? 90 : 255); if (!off) sign = zl_ui_on_color(c); else sign = t->text; }
+	else { zl_ui_draw_circle(d, cx, cy, s / 2, c, off ? 90 : 255); if (!off) sign = zl_ui_on_color(c); else sign = zl_ui_own_text(o); }
 	zl_ui_draw_text(d, &m, a->level == ZL_UI_ALARM_INFO ? "i" : a->level == ZL_UI_ALARM_ERROR ? ZL_UI_SYM_CLOSE : "!", t->small, sign, 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
 	int tm = a->time ? zl_ui_text_width(a->time, t->small, -1) : 0;
 	zl_ui_area b = { (zl_coord)(m.x1 + t->gap), in.y0, (zl_coord)(in.x1 - (tm ? tm + t->gap : 0)), in.y1 };
-	zl_ui_draw_text(d, &b, a->text, t->normal, a->gone ? t->muted : t->text, 255, ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_WRAP | ZL_UI_TEXT_VCENTER);
+	zl_ui_draw_text(d, &b, a->text, t->normal, a->gone ? t->muted : zl_ui_own_text(o), 255, ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_WRAP | ZL_UI_TEXT_VCENTER);
 	b.x0 = (zl_coord)(in.x1 - tm); b.x1 = in.x1;
 	if (tm) zl_ui_draw_text(d, &b, a->time, t->small, t->muted, 255, ZL_UI_ALIGN_RIGHT, ZL_UI_TEXT_VCENTER);
 	if (o->next) { zl_ui_area l = { (zl_coord)(m.x1 + t->gap), (zl_coord)(o->a.y1 - 1), o->a.x1, o->a.y1 }; zl_ui_draw_rect(d, &l, t->border, 255, 0); }

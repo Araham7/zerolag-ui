@@ -335,7 +335,7 @@ static void seg_draw(zl_ui_obj *o, zl_ui_draw *d)
 		}
 		int l; const char *txt = seg_item(s->items, i, &l);
 		char b[48]; snprintf(b, sizeof b, "%.*s", l, txt);
-		zl_ui_draw_text(d, &c, b, o->st.font, sel ? (t->dark ? t->on_primary : t->text) : t->muted, 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
+		zl_ui_draw_text(d, &c, b, o->st.font, sel ? zl_ui_text_or(o, t->dark ? t->on_primary : t->text) : t->muted, 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
 	}
 }
 
