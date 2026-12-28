@@ -70,6 +70,7 @@ static void del_rec(zl_ui_obj *o)
 	zl_ui_send(o, ZL_UI_EV_DELETE, 0);
 	if (G.obj_gone) G.obj_gone(o);
 	if (o->colored) G.ownc_fn(o, ZL_UI_OWNC_GONE);
+	if (o->bound) G.bind_fn(o, true);
 	if (o->looked) G.look_fn(o, ZL_UI_LOOK_GONE, NULL, NULL);
 	if (o->cls->destroy) o->cls->destroy(o);
 	zl_ui_free(o);
@@ -786,6 +787,7 @@ void zl_ui_refresh(void)
 
 void zl_ui_send(zl_ui_obj *o, uint8_t code, int32_t param)
 {
+	if (o->bound && code == ZL_UI_EV_VALUE_CHANGED) G.bind_fn(o, false);
 	if (!o) return;
 	zl_ui_event e = { code, o, G.px, G.py, 0, param };
 	event_depth++;

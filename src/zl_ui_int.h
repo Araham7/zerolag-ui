@@ -41,6 +41,8 @@ typedef struct {
 	struct zl_ui_ownc *ownc;
 	void (*ownc_fn)(zl_ui_obj *o, int what);   /* ZL_UI_OWNC_* */
 	bool ownc_dirty;
+	struct zl_ui_bind *binds;                  /* widgets that follow a variable (w_bind.c) */
+	void (*bind_fn)(zl_ui_obj *o, bool gone);
 	char *clip;                                /* what the text areas copied */
 	/* looks of single widgets (w_look.c) */
 	struct zl_ui_looks *looks;
@@ -97,6 +99,7 @@ void zl_ui_draw_glyph_idx(zl_ui_draw *d, int x, int y, const zl_ui_font *line_f,
 /* Value widgets share this layout of fields after the base object. */
 typedef struct { zl_ui_obj o; int32_t min, max, val; } zl_ui_valobj;
 bool zl_ui_is_value(const zl_ui_obj *o);
+bool zl_ui_is_choice(const zl_ui_obj *o);      /* dropdown, roller, tabs...: a chosen item */
 
 /* A text widget with the theme's default colour takes the one of the widget around it (so text
  * in a button gets the button's colour, and a list's colour reaches the texts of its rows).

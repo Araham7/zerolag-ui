@@ -285,6 +285,7 @@ struct zl_ui_obj {
 	uint8_t own_bar : 1;                       /* internal: a scroll bar widget follows it */
 	uint8_t dying : 1;                         /* internal: deleted, waiting to be freed */
 	uint8_t colored : 1;                       /* internal: has colors of its own (zl_ui_set_color) */
+	uint8_t bound : 1;                         /* internal: follows a variable (zl_ui_bind_...) */
 	uint8_t looked : 1;                        /* internal: has a look of its own (zl_ui_look_...) */
 	uint8_t grow;
 	zl_ui_style st;
@@ -837,6 +838,41 @@ void zl_ui_drive_set_timeout(zl_ui_obj *dr, uint32_t ms);            /* no updat
  * then Target, Start, Stop, Reset, Quick stop, Remote, Warn(ing), Target (reached), Limit. */
 enum { ZL_UI_DRIVE_TEXTS = 18 };
 void zl_ui_drive_set_texts(zl_ui_obj *dr, const char *const *texts);
+
+/* ------------------------------------------------------------------ variables and languages */
+
+/* A value that widgets follow. Make it static: zl_ui_var speed = { 1450 }; (dec: decimals, 235
+ * with 1 is 23.5). Set it with zl_ui_var_set, and every widget that is bound to it changes; when
+ * the user moves a bound slider, switch, dropdown... the variable gets the value. changed is
+ * called after both. */
+typedef struct zl_ui_var {
+	int32_t value;
+	uint8_t dec;
+	const char *text;                          /* not NULL: it holds a text */
+	void (*changed)(struct zl_ui_var *v);
+	char *own;                                 /* internal */
+} zl_ui_var;
+void zl_ui_var_set(zl_ui_var *v, int32_t value);
+void zl_ui_var_set_text(zl_ui_var *v, const char *text);                     /* copied */
+int  zl_ui_var_print(const zl_ui_var *v, char *buf, size_t n);
+/* value, on / off or chosen item, whatever the widget has */
+void zl_ui_bind_value(zl_ui_obj *o, zl_ui_var *v);
+/* "Speed {0} of {1}" with the variables in the list; set: zl_ui_label_set_text or another
+ * function with (widget, text). fmt is not copied. */
+void zl_ui_bind_text(zl_ui_obj *o, void (*set)(zl_ui_obj *o, const char *text), const char *fmt, zl_ui_var *const *vars, int n);
+/* shown (or enabled) only while the variable is ... ref */
+enum { ZL_UI_IS, ZL_UI_IS_NOT, ZL_UI_LESS, ZL_UI_MORE, ZL_UI_AT_MOST, ZL_UI_AT_LEAST };
+void zl_ui_bind_show(zl_ui_obj *o, zl_ui_var *v, uint8_t op, int32_t ref);
+void zl_ui_bind_enable(zl_ui_obj *o, zl_ui_var *v, uint8_t op, int32_t ref);
+
+/* Texts in several languages. key: the text as it is in your code (language 0); text: language 1,
+ * 2... in order, NULL = not translated yet. Write zl_ui_label_create(p, zl_ui_tr("Speed")), and
+ * after zl_ui_tr_use(1) build the screen again. The fonts of a language: zl_ui_font_add. */
+typedef struct { const char *key; const char *const *text; } zl_ui_translation;
+void zl_ui_tr_table(const zl_ui_translation *table, int n);
+void zl_ui_tr_use(int language);
+int  zl_ui_tr_lang(void);
+const char *zl_ui_tr(const char *text);
 
 /* ------------------------------------------------------------------ the look of one widget */
 

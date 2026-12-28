@@ -151,6 +151,48 @@ void screen(zl_ui_obj *parent)
 
 The last argument `true` deletes the old screen when it is gone. Until the movement is over nothing reacts to touch. Every step draws the whole screen: over a slow SPI bus use a short time (150 ms) or none.
 
+## Variables
+
+Bind widgets to a variable of yours. Change it from your code and every widget shows it; when the user moves a bound widget, the variable gets the value and the others follow.
+
+```c
+#include "zl_ui.h"
+
+static zl_ui_var speed = { 40 }, temp = { 235, 1 };   /* 235 with 1 decimal is 23.5 */
+
+void screen(zl_ui_obj *parent)
+{
+	zl_ui_bind_value(zl_ui_slider_create(parent, 0, 100, 0), &speed);
+	zl_ui_bind_value(zl_ui_arc_create(parent, 0, 100, 0), &speed);
+	static zl_ui_var *const v[] = { &speed, &temp };
+	zl_ui_bind_text(zl_ui_label_create(parent, ""), zl_ui_label_set_text, "{0} rpm, {1} °C", v, 2);
+	zl_ui_bind_show(zl_ui_label_create(parent, "Too fast!"), &speed, ZL_UI_MORE, 80);
+}
+
+void new_reading(int t) { zl_ui_var_set(&temp, t); }  /* the text changes by itself */
+```
+
+`zl_ui_bind_value` works with value widgets, switches and checkboxes (0 / 1), dropdowns, rollers and tabs (the chosen item) and LEDs. `zl_ui_bind_enable` is like `zl_ui_bind_show` for enabled. A variable can hold a text: `zl_ui_var_set_text(&v, "Fan")`. `speed.changed` is a function that is called after every change. A binding goes away with its widget; the variable stays.
+
+## Several languages
+
+```c
+#include "zl_ui.h"
+
+static const char *const t_speed[] = { "गति", "Velocidad" }, *const t_stop[] = { "रोकें", "Alto" };
+static const zl_ui_translation texts[] = { { "Speed", t_speed }, { "Stop", t_stop } };
+
+void screen(zl_ui_obj *parent)
+{
+	zl_ui_tr_table(texts, 2);
+	zl_ui_tr_use(1);                                   /* 0 = as in the code, 1 = Hindi, 2 = Spanish */
+	zl_ui_label_create(parent, zl_ui_tr("Speed"));
+	zl_ui_button_create(parent, zl_ui_tr("Stop"));
+}
+```
+
+After `zl_ui_tr_use` build the screen again. A language with its own letters needs its fonts: see [languages.md](languages.md).
+
 ## Change widgets from your code
 
 Set the value; zerolag-ui redraws only what changed. There is no "update" call.

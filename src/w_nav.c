@@ -578,6 +578,7 @@ zl_ui_obj *zl_ui_accordion_content(zl_ui_obj *o) { return ((acc_t *)o)->content;
 
 /* ================================================================== selection API */
 
+bool zl_ui_is_choice(const zl_ui_obj *o) { return o->cls == &dd_class || o->cls == &roller_class || o->cls == &tabs_class || o->cls == &dots_class || !strcmp(o->cls->name, "buttons"); }
 int zl_ui_get_selected(const zl_ui_obj *o)
 {
 	if (o->cls == &dd_class) return ((const dd_t *)o)->sel;

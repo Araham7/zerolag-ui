@@ -49,6 +49,14 @@
 #define ZL_UI_SWIPE_MIN 50
 #endif
 
+/* Longest text (bytes) and number of variables of zl_ui_bind_text(). */
+#ifndef ZL_UI_BIND_TEXT
+#define ZL_UI_BIND_TEXT 160
+#endif
+#ifndef ZL_UI_TEXT_VARS
+#define ZL_UI_TEXT_VARS 4
+#endif
+
 /* Biggest QR code (1 to 40). 40 holds 2953 bytes and needs 12 KB of the pool while it is made. */
 #ifndef ZL_UI_QR_MAX_VERSION
 #define ZL_UI_QR_MAX_VERSION 40
