@@ -128,5 +128,5 @@ void print_memory(void)
 
 - [Layout and events](layout-and-events.md): place widgets and react to them
 - [Recipes](recipes.md): short, complete answers to common tasks
-- [All 78 widgets](widgets.md)
+- [All 80 widgets](widgets.md)
 - [Hindi, Urdu, Bangla and other languages](languages.md)

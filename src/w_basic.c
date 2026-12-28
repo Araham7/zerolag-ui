@@ -1,6 +1,7 @@
 /* w_basic.c: label, button, checkbox, radio, switch, led, divider, badge, chip, card,
  * image, icon, line, avatar. */
 #include "zl_ui_int.h"
+#include <math.h>
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -461,7 +462,7 @@ zl_ui_obj *zl_ui_card_create(zl_ui_obj *parent) { return zl_ui_obj_make(&card_cl
 
 /* ================================================================== image, icon, avatar */
 
-typedef struct { zl_ui_obj o; const zl_ui_image_dsc *img, *fr; const uint16_t *ms; zl_color tint; uint16_t n; } image_t;
+typedef struct { zl_ui_obj o; const zl_ui_image_dsc *img, *fr; const uint16_t *ms; zl_color tint; uint16_t n, zoom; int16_t angle; } image_t;
 static void img_content(zl_ui_obj *o, zl_coord *w, zl_coord *h)
 {
 	image_t *i = (image_t *)o;
@@ -471,6 +472,15 @@ static void img_draw(zl_ui_obj *o, zl_ui_draw *d)
 {
 	image_t *i = (image_t *)o;
 	if (!i->img) return;
+	if (i->angle || i->zoom != 256) {
+		int z = i->zoom ? i->zoom : ZMIN(zl_ui_aw(&o->a) * 256 / ZMAX(1, i->img->w), zl_ui_ah(&o->a) * 256 / ZMAX(1, i->img->h));
+		zl_ui_area save = d->clip;
+		if (zl_ui_area_clip(&d->clip, &d->clip, &o->a))
+			zl_ui_draw_image_turned(d, (o->a.x0 + o->a.x1 - i->img->w) / 2 + i->img->w / 2, (o->a.y0 + o->a.y1 - i->img->h) / 2 + i->img->h / 2, i->img, i->angle, z,
+			                        i->img->fmt == ZL_UI_IMG_A8 || i->img->fmt == ZL_UI_IMG_A1 ? (i->tint ? i->tint : o->st.text) : i->tint, 255);
+		d->clip = save;
+		return;
+	}
 	zl_ui_draw_image(d, (o->a.x0 + o->a.x1 - i->img->w) / 2, (o->a.y0 + o->a.y1 - i->img->h) / 2, i->img,
 	                 i->img->fmt == ZL_UI_IMG_A8 || i->img->fmt == ZL_UI_IMG_A1 ? (i->tint ? i->tint : o->st.text) : i->tint, 255);
 }
@@ -478,9 +488,53 @@ static const zl_ui_class image_class = { .name = "image", .keep_size = 1, .size 
 zl_ui_obj *zl_ui_image_create(zl_ui_obj *parent, const zl_ui_image_dsc *img)
 {
 	zl_ui_obj *o = zl_ui_obj_make(&image_class, zl_ui_or_screen(parent));
-	if (o) ((image_t *)o)->img = img;
+	if (o) { ((image_t *)o)->img = img; ((image_t *)o)->zoom = 256; }
 	return o;
 }
+void zl_ui_image_set_angle(zl_ui_obj *o, int32_t a) { ((image_t *)o)->angle = (int16_t)(a % 3600); zl_ui_invalidate(o); }
+void zl_ui_image_set_zoom(zl_ui_obj *o, int32_t z) { ((image_t *)o)->zoom = (uint16_t)ZCLAMP(z, 0, 65535); zl_ui_invalidate(o); }
+
+typedef struct { zl_ui_obj o; const zl_ui_image_dsc *img[3]; } imgb_t;
+static void imgb_content(zl_ui_obj *o, zl_coord *w, zl_coord *h) { const zl_ui_image_dsc *m = ((imgb_t *)o)->img[0]; *w = (zl_coord)(m ? m->w : 0); *h = (zl_coord)(m ? m->h : 0); }
+static void imgb_draw(zl_ui_obj *o, zl_ui_draw *d)
+{
+	imgb_t *b = (imgb_t *)o;
+	bool dn = o->flags & ZL_UI_PRESSED;
+	const zl_ui_image_dsc *m = dn && b->img[1] ? b->img[1] : (o->flags & ZL_UI_CHECKED) && b->img[2] ? b->img[2] : b->img[0];
+	if (m) zl_ui_draw_image(d, (o->a.x0 + o->a.x1 - m->w) / 2, (o->a.y0 + o->a.y1 - m->h) / 2, m, m->fmt == ZL_UI_IMG_A8 || m->fmt == ZL_UI_IMG_A1 ? zl_ui_own_text(o) : 0, dn && !b->img[1] ? 160 : 255);
+}
+static void imgb_init(zl_ui_obj *o) { o->flags |= ZL_UI_CLICKABLE | ZL_UI_FOCUSABLE | ZL_UI_NO_PRESS_STYLE; }
+static const zl_ui_class imgb_class = { .name = "imgbutton", .keep_size = 1, .size = sizeof(imgb_t), .init = imgb_init, .draw = imgb_draw, .content = imgb_content };
+zl_ui_obj *zl_ui_imgbutton_create(zl_ui_obj *parent, const zl_ui_image_dsc *img, const zl_ui_image_dsc *pressed, const zl_ui_image_dsc *checked)
+{
+	zl_ui_obj *o = zl_ui_obj_make(&imgb_class, zl_ui_or_screen(parent));
+	if (!o) return NULL;
+	imgb_t *b = (imgb_t *)o;
+	b->img[0] = img; b->img[1] = pressed; b->img[2] = checked;
+	if (checked) o->flags |= ZL_UI_CHECKABLE;
+	return o;
+}
+
+typedef struct { zl_ui_obj o; char *text; int16_t mid; bool inward; } arct_t;
+static void arct_draw(zl_ui_obj *o, zl_ui_draw *d)
+{
+	arct_t *a = (arct_t *)o;
+	const zl_ui_font *f = zl_ui_own_font(o);
+	int R = ZMIN(zl_ui_aw(&o->a), zl_ui_ah(&o->a)) / 2;
+	zl_ui_draw_text_arc(d, (o->a.x0 + o->a.x1) / 2, (o->a.y0 + o->a.y1) / 2, a->inward ? R - (f->line_h - f->base) : R - f->base, a->mid, a->inward, a->text, f, zl_ui_own_text(o), 255);
+}
+static void arct_content(zl_ui_obj *o, zl_coord *w, zl_coord *h) { (void)o; *w = *h = (zl_coord)(G.theme.touch * 3); }
+static void arct_destroy(zl_ui_obj *o) { zl_ui_free(((arct_t *)o)->text); }
+static void arct_style(zl_ui_obj *o) { (void)o; }
+static const zl_ui_class arct_class = { .name = "arctext", .keep_size = 1, .size = sizeof(arct_t), .style = arct_style, .draw = arct_draw, .content = arct_content, .destroy = arct_destroy };
+zl_ui_obj *zl_ui_arctext_create(zl_ui_obj *parent, const char *text, int mid, bool inward)
+{
+	zl_ui_obj *o = zl_ui_obj_make(&arct_class, zl_ui_or_screen(parent));
+	if (o) { arct_t *a = (arct_t *)o; a->text = zl_ui_strdup(text); a->mid = (int16_t)mid; a->inward = inward; }
+	return o;
+}
+void zl_ui_arctext_set_text(zl_ui_obj *o, const char *text) { arct_t *a = (arct_t *)o; char *n = zl_ui_strdup(text); if (n) { zl_ui_free(a->text); a->text = n; zl_ui_invalidate(o); } }
+void zl_ui_arctext_set_angle(zl_ui_obj *o, int32_t mid) { ((arct_t *)o)->mid = (int16_t)(mid % 360); zl_ui_invalidate(o); }
 static void img_frame(zl_ui_obj *o, int32_t t)
 {
 	image_t *i = (image_t *)o;
@@ -532,7 +586,7 @@ zl_ui_obj *zl_ui_avatar_create(zl_ui_obj *parent, const char *initials, zl_color
 
 /* ================================================================== line */
 
-typedef struct { zl_ui_obj o; zl_coord *xy; int n, width; } line_t;
+typedef struct { zl_ui_obj o; zl_coord *xy; int n, width; uint8_t dash, gap; } line_t;
 static void line_content(zl_ui_obj *o, zl_coord *w, zl_coord *h)
 {
 	line_t *l = (line_t *)o;
@@ -544,9 +598,23 @@ static void line_draw(zl_ui_obj *o, zl_ui_draw *d)
 {
 	line_t *l = (line_t *)o;
 	int ox = o->a.x0 + l->width / 2, oy = o->a.y0 + l->width / 2;
+	if (l->dash) {                                     /* the pattern goes on around the corners */
+		float at = 0, per = (float)(l->dash + l->gap);
+		for (int i = 1; i < l->n; i++) {
+			float x0 = (float)(ox + l->xy[2 * i - 2]), y0 = (float)(oy + l->xy[2 * i - 1]), dx = (float)(l->xy[2 * i] - l->xy[2 * i - 2]), dy = (float)(l->xy[2 * i + 1] - l->xy[2 * i - 1]), len = sqrtf(dx * dx + dy * dy);
+			if (len < 1) continue;
+			for (float s = -at; s < len; s += per) {
+				float a = ZMAX(s, 0), b = ZMIN(s + l->dash, len);
+				if (b > a) zl_ui_draw_line(d, (int)lroundf(x0 + dx * a / len), (int)lroundf(y0 + dy * a / len), (int)lroundf(x0 + dx * b / len), (int)lroundf(y0 + dy * b / len), l->width, o->st.accent, 255);
+			}
+			at = fmodf(at + len, per);
+		}
+		return;
+	}
 	for (int i = 1; i < l->n; i++)
 		zl_ui_draw_line(d, ox + l->xy[2 * i - 2], oy + l->xy[2 * i - 1], ox + l->xy[2 * i], oy + l->xy[2 * i + 1], l->width, o->st.accent, 255);
 }
+void zl_ui_line_set_dash(zl_ui_obj *o, uint8_t dash, uint8_t gap) { line_t *l = (line_t *)o; l->dash = dash; l->gap = gap; zl_ui_invalidate(o); }
 static void line_destroy(zl_ui_obj *o) { zl_ui_free(((line_t *)o)->xy); }
 static const zl_ui_class line_class = { .name = "line", .size = sizeof(line_t), .draw = line_draw, .content = line_content, .destroy = line_destroy };
 zl_ui_obj *zl_ui_line_create(zl_ui_obj *parent, const zl_coord *xy, int n, int width)

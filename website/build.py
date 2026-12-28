@@ -239,7 +239,7 @@ def main():
     home = (HERE / "home.html").read_text(encoding="utf-8").replace("{{studio}}", STUDIO).replace("{{repo}}", REPO)
     home = re.sub(r"<!--c\n(.*?)-->", lambda m: highlight(m[1], CLexer(), fmt), home, flags=re.S)
     home = re.sub(r'src="(screenshots/[^"]+)"', lambda m: f'src="{fix_image("README.md", m[1])}"', home)
-    (OUT / "index.html").write_text(frame("index.html", "zerolag-ui: a fast, small UI toolkit in plain C", "UI toolkit in plain C99 for ESP32, STM32, Raspberry Pi, Arduino and phones: 78 widgets, 20 themes, Hindi, Urdu, Bangla and 20+ languages, no malloc.", home, cls="home"), encoding="utf-8")
+    (OUT / "index.html").write_text(frame("index.html", "zerolag-ui: a fast, small UI toolkit in plain C", "UI toolkit in plain C99 for ESP32, STM32, Raspberry Pi, Arduino and phones: 80 widgets, 20 themes, Hindi, Urdu, Bangla and 20+ languages, no malloc.", home, cls="home"), encoding="utf-8")
     (OUT / "404.html").write_text(frame("404.html", "Page not found", "Page not found", '<article><h1>Page not found</h1><p>Search with <kbd>/</kbd>, or start at <a href="getting-started.html">Getting started</a>.</p></article>').replace("<head>", '<head><base href="/zerolag-ui/">'), encoding="utf-8")
     (OUT / "search.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(f"<url><loc>{SITE}{u}</loc></url>" for u in ["", *PAGES.values()]) + "</urlset>")

@@ -1,5 +1,6 @@
 /* zl_ui_text.c: UTF-8, glyph lookup, line breaking and text drawing. */
 #include "zl_ui_int.h"
+#include <math.h>
 
 uint32_t zl_ui_utf8_next(const char **ps)
 {
@@ -445,4 +446,61 @@ void zl_ui_draw_text(zl_ui_draw *d, const zl_ui_area *a, const char *s, const zl
 		if (*s == '\n' || *s == ' ') s++;
 	}
 	d->clip = save;
+}
+
+/* A glyph turned around (px, py), a point of the baseline that is mx right of the glyph's start. */
+static void draw_gl_turned(zl_ui_draw *d, float px, float py, float mx, float co, float si, const zl_ui_font *of, const zl_ui_glyph *g, zl_color c, uint8_t opa)
+{
+	uint8_t bits[2048];
+	int stride = (g->w + 1) / 2, w = g->w, h = g->h;
+	const uint8_t *b = of->bmp + g->ofs;
+	if (!w || w > 127 || stride * h > (int)sizeof bits) return;
+	if (of->bpp & ZL_UI_FONT_RLE) {
+		rle_rd rr = { b, 0, 0, 0, 1 };
+		for (int j = 0; j < h; j++) rle_row(&rr, bits + j * stride, w);
+		b = bits;
+	}
+	float gx = g->x - mx, gy = (float)(g->y - of->base), x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+	for (int k = 0; k < 4; k++) {
+		float u = gx + (k & 1 ? w : 0), v = gy + (k & 2 ? h : 0), X = px + u * co - v * si, Y = py + u * si + v * co;
+		x0 = ZMIN(x0, X); x1 = ZMAX(x1, X); y0 = ZMIN(y0, Y); y1 = ZMAX(y1, Y);
+	}
+	zl_ui_area box = { (zl_coord)(x0 - 2), (zl_coord)(y0 - 2), (zl_coord)(x1 + 2), (zl_coord)(y1 + 2) }, cl;
+	if (!zl_ui_area_clip(&cl, &box, &d->clip)) return;
+#define AT(i, j) ((i) < 0 || (j) < 0 || (i) >= w || (j) >= h ? 0 : b[(j) * stride + ((i) >> 1)] >> ((i) & 1 ? 0 : 4) & 15)
+	for (int y = cl.y0; y < cl.y1; y++)
+		for (int x = cl.x0; x < cl.x1; x++) {
+			float X = x + .5f - px, Y = y + .5f - py, u = X * co + Y * si - gx - .5f, v = -X * si + Y * co - gy - .5f;
+			int i = (int)floorf(u), j = (int)floorf(v);
+			if (i < -1 || j < -1 || i >= w || j >= h) continue;
+			float fu = u - i, fv = v - j;
+			float a = (AT(i, j) * (1 - fu) + AT(i + 1, j) * fu) * (1 - fv) + (AT(i, j + 1) * (1 - fu) + AT(i + 1, j + 1) * fu) * fv;
+			if (a > .3f) zl_ui_draw_px(d, x, y, c, (uint8_t)(a * 17 * opa / 255));
+		}
+#undef AT
+}
+
+void zl_ui_draw_text_arc(zl_ui_draw *d, int cx, int cy, int r, int mid, bool inward, const char *s, const zl_ui_font *f, zl_color c, uint8_t opa)
+{
+	if (!s || !*s || r < 1) return;
+	int n = 0, w = zl_ui_text_width(s, f, -1);
+	bool cplx = complex_text(s, -1);
+	if (cplx) { int32_t ww; bool rtl; n = lay(s, (int)strlen(s), f, &ww, &rtl); }
+	float x = -w * .5f, m0 = mid * 0.01745329252f, dir = inward ? -1.f : 1.f;
+	for (int i = 0; cplx ? i < n : *s != 0; i++) {
+		const zl_ui_font *of = f;
+		const zl_ui_glyph *g;
+		float gx, dy = 0;
+		if (cplx) { of = pg[i].f; g = &of->gl[pg[i].g]; gx = pg[i].x / 64.f - w * .5f; dy = pg[i].y / 64.f; }
+		else {
+			uint32_t cp = zl_ui_utf8_next(&s);
+			g = zl_ui_glyph_get(f, cp, &of);
+			if (!g) g = zl_ui_glyph_get(f, '?', &of);
+			if (!g) continue;
+			gx = x; x += adv(f, cp);
+		}
+		float half = (cplx ? g->x + g->w * .5f : g->adv * .5f), an = m0 + dir * (gx + half) / r, t = an + dir * 1.57079633f;
+		float R = r + dir * dy;                              /* baseline point, letters stand on the circle */
+		draw_gl_turned(d, cx + cosf(an) * R + .5f, cy + sinf(an) * R + .5f, half, cosf(t), sinf(t), of, g, c, opa);
+	}
 }

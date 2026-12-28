@@ -521,6 +521,11 @@ int  zl_ui_text_width(const char *s, const zl_ui_font *f, int n_bytes);
 /* one pixel as 0xAARRGGBB; for A8 and A1 only the alpha is set */
 uint32_t zl_ui_image_pixel(const zl_ui_image_dsc *img, int x, int y);
 void zl_ui_draw_image(zl_ui_draw *d, int x, int y, const zl_ui_image_dsc *img, zl_color tint, uint8_t opa);
+/* turned (tenths of a degree, clockwise) and zoomed (256 = 100 %) around its middle cx, cy; smooth */
+void zl_ui_draw_image_turned(zl_ui_draw *d, int cx, int cy, const zl_ui_image_dsc *img, int angle, int zoom, zl_color tint, uint8_t opa);
+/* Text on a circle. mid: where the middle of the text is, degrees, 0 = right, 90 = below.
+ * inward: the feet of the letters point away from the middle of the circle (for text at the bottom). */
+void zl_ui_draw_text_arc(zl_ui_draw *d, int cx, int cy, int r, int mid, bool inward, const char *s, const zl_ui_font *f, zl_color c, uint8_t opa);
 
 zl_color zl_ui_mix(zl_color a, zl_color b, uint8_t t);     /* t 0 = a, 255 = b */
 zl_color zl_ui_lighten(zl_color c, uint8_t t);
@@ -569,7 +574,19 @@ void zl_ui_image_set_src(zl_ui_obj *im, const zl_ui_image_dsc *img);   /* anothe
  * (ms NULL: 100 each). frames and ms stay yours and must stay there. */
 void zl_ui_image_set_frames(zl_ui_obj *im, const zl_ui_image_dsc *frames, const uint16_t *ms, int n, bool repeat);
 zl_ui_obj *zl_ui_icon_create(zl_ui_obj *parent, const char *symbol, const zl_ui_font *f);
+/* Turn and zoom: angle in tenths of a degree, zoom 256 = 100 %, 0 = as big as the widget allows.
+ * Both can be given to zl_ui_anim() as they are. The widget keeps its size and cuts what is outside. */
+void zl_ui_image_set_angle(zl_ui_obj *im, int32_t angle);
+void zl_ui_image_set_zoom(zl_ui_obj *im, int32_t zoom);
+/* A picture that is a button: CLICKED. pressed, checked: other pictures, or NULL. With a checked
+ * picture it stays on when it is clicked (zl_ui_is_checked, VALUE_CHANGED). */
+zl_ui_obj *zl_ui_imgbutton_create(zl_ui_obj *parent, const zl_ui_image_dsc *img, const zl_ui_image_dsc *pressed, const zl_ui_image_dsc *checked);
+/* Text on a circle as big as the widget (see zl_ui_draw_text_arc). */
+zl_ui_obj *zl_ui_arctext_create(zl_ui_obj *parent, const char *text, int mid, bool inward);
+void zl_ui_arctext_set_text(zl_ui_obj *at, const char *text);
+void zl_ui_arctext_set_angle(zl_ui_obj *at, int32_t mid);
 zl_ui_obj *zl_ui_line_create(zl_ui_obj *parent, const zl_coord *xy, int n_points, int width);   /* xy pairs, local */
+void zl_ui_line_set_dash(zl_ui_obj *line, uint8_t dash, uint8_t gap);     /* px; 0, 0 = solid */
 zl_ui_obj *zl_ui_avatar_create(zl_ui_obj *parent, const char *initials, zl_color c);
 
 /* ------------------------------------------------------------------ widgets: values */
@@ -605,6 +622,14 @@ void zl_ui_textarea_add(zl_ui_obj *ta, const char *utf8);
 void zl_ui_textarea_backspace(zl_ui_obj *ta);
 void zl_ui_textarea_set_password(zl_ui_obj *ta, bool on);
 void zl_ui_textarea_set_max(zl_ui_obj *ta, uint16_t max_bytes);
+/* Selection, in bytes of the text. The user: hold a word, then drag; a double click takes a word.
+ * What is typed takes the place of the selected text. */
+void zl_ui_textarea_select(zl_ui_obj *ta, int from, int to);
+bool zl_ui_textarea_selection(const zl_ui_obj *ta, int *from, int *to);      /* false = nothing selected */
+void zl_ui_textarea_set_cursor(zl_ui_obj *ta, int at);
+/* The clipboard is one text inside zerolag-ui. */
+void zl_ui_textarea_copy(zl_ui_obj *ta, bool cut);
+void zl_ui_textarea_paste(zl_ui_obj *ta);
 enum { ZL_UI_KB_LOWER, ZL_UI_KB_UPPER, ZL_UI_KB_SYMBOLS, ZL_UI_KB_NUMBER };
 zl_ui_obj *zl_ui_keyboard_create(zl_ui_obj *parent, zl_ui_obj *textarea);
 void zl_ui_keyboard_set_target(zl_ui_obj *kb, zl_ui_obj *textarea);
@@ -649,7 +674,12 @@ zl_ui_obj *zl_ui_accordion_content(zl_ui_obj *acc);
 /* ------------------------------------------------------------------ widgets: data and gauges */
 
 zl_ui_obj *zl_ui_chart_create(zl_ui_obj *parent, uint8_t kind, int points);   /* line / bar / area */
-enum { ZL_UI_CHART_LINE, ZL_UI_CHART_BAR, ZL_UI_CHART_AREA };
+enum { ZL_UI_CHART_LINE, ZL_UI_CHART_BAR, ZL_UI_CHART_AREA,
+       ZL_UI_CHART_CURVE,                      /* a smooth line through the points */
+       ZL_UI_CHART_STACKED,                    /* bars on top of each other */
+       ZL_UI_CHART_SCATTER };                  /* dots; give each its x with zl_ui_chart_set_xy */
+void zl_ui_chart_set_xy(zl_ui_obj *ch, int series, int idx, int16_t x, int16_t y);
+void zl_ui_chart_range_x(zl_ui_obj *ch, int16_t min, int16_t max);
 int  zl_ui_chart_series(zl_ui_obj *ch, zl_color c);       /* index or -1 (max 4); ZL_UI_COLOR_PRIMARY = theme color */
 void zl_ui_chart_push(zl_ui_obj *ch, int series, int16_t v);   /* shift in a new point */
 void zl_ui_chart_set(zl_ui_obj *ch, int series, int idx, int16_t v);
@@ -659,8 +689,18 @@ zl_ui_obj *zl_ui_pie_create(zl_ui_obj *parent, bool donut);
 void zl_ui_pie_add(zl_ui_obj *pie, int32_t value, zl_color c);
 zl_ui_obj *zl_ui_table_create(zl_ui_obj *parent, int rows, int cols);
 void zl_ui_table_set(zl_ui_obj *t, int row, int col, const char *text);
+void zl_ui_table_merge(zl_ui_obj *t, int row, int col, int cols);            /* one cell over some columns; 1 = back */
+void zl_ui_table_cell_color(zl_ui_obj *t, int row, int col, zl_color bg, zl_color text);   /* ZL_UI_COLOR_PRIMARY = the theme's own */
+void zl_ui_table_col_width(zl_ui_obj *t, int col, uint8_t share);            /* 1 = the same for all; 2 = twice as wide... */
+/* Cells can be tapped: the cell gets a frame, VALUE_CHANGED with param = row * columns + column. */
+void zl_ui_table_set_clickable(zl_ui_obj *t, bool on);
+int  zl_ui_table_selected(const zl_ui_obj *t);                               /* the same number, -1 = none */
 zl_ui_obj *zl_ui_calendar_create(zl_ui_obj *parent, int year, int month, int day);
 void zl_ui_calendar_get(const zl_ui_obj *c, int *year, int *month, int *day);
+void zl_ui_calendar_mark(zl_ui_obj *c, int year, int month, int day, zl_color color);      /* a dot below the day; year 0 = every year */
+void zl_ui_calendar_clear_marks(zl_ui_obj *c);
+/* Names in another language: 12 months, then Monday to Sunday (your array, not copied); NULL = English. */
+void zl_ui_calendar_set_names(zl_ui_obj *c, const char *const *names);
 zl_ui_obj *zl_ui_gauge_create(zl_ui_obj *parent, int32_t min, int32_t max, int32_t val, const char *unit);
 zl_ui_obj *zl_ui_scale_create(zl_ui_obj *parent, int32_t min, int32_t max, int major, int minor, bool vertical);
 zl_ui_obj *zl_ui_clock_create(zl_ui_obj *parent, int h, int m, int s);

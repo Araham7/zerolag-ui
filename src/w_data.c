@@ -27,7 +27,7 @@ static void text_at(zl_ui_draw *d, int cx, int cy, const char *s, const zl_ui_fo
 /* ================================================================== chart */
 
 #define CHART_SERIES 4
-typedef struct { zl_ui_obj o; uint8_t kind, ns, spark; int16_t points, min, max; int16_t *data[CHART_SERIES]; zl_color col[CHART_SERIES]; } chart_t;
+typedef struct { zl_ui_obj o; uint8_t kind, ns, spark; int16_t points, min, max; int16_t *data[CHART_SERIES], *xs[CHART_SERIES], xmin, xmax; zl_color col[CHART_SERIES]; } chart_t;
 
 static void chart_content(zl_ui_obj *o, zl_coord *w, zl_coord *h) { chart_t *c = (chart_t *)o; *w = (zl_coord)(*w > 0 ? *w : G.theme.touch * 6); *h = (zl_coord)(c->spark ? G.theme.touch : G.theme.touch * 4); }
 
@@ -56,6 +56,36 @@ static void chart_draw(zl_ui_obj *o, zl_ui_draw *d)
 			}
 			continue;
 		}
+		if (c->kind == ZL_UI_CHART_STACKED) {
+			int bw = ZMAX(2, w * 2 / 3 / ZMAX(1, c->points));
+			for (int i = 0; i < c->points; i++) {
+				long lo = 0;
+				for (int q = 0; q < s; q++) lo += c->data[q] ? ZMAX(0, c->data[q][i]) : 0;
+				long a = ZCLAMP(lo - c->min, 0, rng), z = ZCLAMP(lo + ZMAX(0, v[i]) - c->min, 0, rng);
+				int x = in.x0 + (int)((long)w * (2 * i + 1) / (2 * c->points)) - bw / 2;
+				zl_ui_area b = { (zl_coord)x, (zl_coord)(in.y1 - z * h / rng), (zl_coord)(x + bw), (zl_coord)(in.y1 - a * h / rng) };
+				if (b.y1 > b.y0) zl_ui_draw_rect(d, &b, sc, 255, 0);
+			}
+			continue;
+		}
+		if (c->kind == ZL_UI_CHART_SCATTER) {
+			int rx = ZMAX(1, c->xmax - c->xmin), rad = ZMAX(2, G.theme.border_w + 2);
+			for (int i = 0; i < c->points; i++) zl_ui_draw_circle(d, c->xs[s] ? in.x0 + (int)((long)w * (ZCLAMP(c->xs[s][i], c->xmin, c->xmax) - c->xmin) / rx) : PX(i), PY(i), rad, sc, 220);
+			continue;
+		}
+		if (c->kind == ZL_UI_CHART_CURVE) {                 /* Catmull-Rom, in short straight pieces */
+			int cw = ZMAX(2, G.theme.border_w + 1);
+			for (int i = 0; i + 1 < c->points; i++) {
+				int p0 = PY(i ? i - 1 : 0), p1 = PY(i), p2 = PY(i + 1), p3 = PY(i + 2 < c->points ? i + 2 : i + 1), xa = PX(i), xb = PX(i + 1), n = ZCLAMP((xb - xa) / 4, 1, 24), lx = xa, ly = p1;
+				for (int k = 1; k <= n; k++) {
+					float t = (float)k / n, y = .5f * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+					int x = xa + (xb - xa) * k / n, yy = ZCLAMP((int)(y + .5f), in.y0, in.y1 - 1);
+					zl_ui_draw_line(d, lx, ly, x, yy, cw, sc, 255);
+					lx = x; ly = yy;
+				}
+			}
+			continue;
+		}
 		if (c->kind == ZL_UI_CHART_AREA)                   /* fill under the line, column by column */
 			for (int i = 0; i + 1 < c->points; i++) {
 				int x0 = PX(i), x1 = PX(i + 1), y0 = PY(i), y1 = PY(i + 1);
@@ -71,7 +101,7 @@ static void chart_draw(zl_ui_obj *o, zl_ui_draw *d)
 #undef PY
 	}
 }
-static void chart_destroy(zl_ui_obj *o) { chart_t *c = (chart_t *)o; for (int i = 0; i < CHART_SERIES; i++) zl_ui_free(c->data[i]); }
+static void chart_destroy(zl_ui_obj *o) { chart_t *c = (chart_t *)o; for (int i = 0; i < CHART_SERIES; i++) { zl_ui_free(c->data[i]); zl_ui_free(c->xs[i]); } }
 static void chart_style(zl_ui_obj *o) { o->st.pad = 4; }
 static void chart_init(zl_ui_obj *o) { o->w = ZL_UI_FILL; }
 static const zl_ui_class chart_class = { .name = "chart", .size = sizeof(chart_t), .init = chart_init, .style = chart_style,
@@ -80,7 +110,7 @@ static const zl_ui_class chart_class = { .name = "chart", .size = sizeof(chart_t
 zl_ui_obj *zl_ui_chart_create(zl_ui_obj *parent, uint8_t kind, int points)
 {
 	zl_ui_obj *o = zl_ui_obj_make(&chart_class, zl_ui_or_screen(parent));
-	if (o) { chart_t *c = (chart_t *)o; c->kind = kind; c->points = (int16_t)points; c->min = 0; c->max = 100; }
+	if (o) { chart_t *c = (chart_t *)o; c->kind = kind; c->points = (int16_t)points; c->min = c->xmin = 0; c->max = c->xmax = 100; }
 	return o;
 }
 int zl_ui_chart_series(zl_ui_obj *o, zl_color col)
@@ -107,6 +137,18 @@ void zl_ui_chart_set(zl_ui_obj *o, int s, int i, int16_t v)
 	c->data[s][i] = v;
 	zl_ui_invalidate(o);
 }
+void zl_ui_chart_set_xy(zl_ui_obj *o, int s, int i, int16_t x, int16_t y)
+{
+	chart_t *c = (chart_t *)o;
+	if (s < 0 || s >= c->ns || i < 0 || i >= c->points) return;
+	if (!c->xs[s]) {
+		if (!(c->xs[s] = zl_ui_alloc(sizeof(int16_t) * (size_t)c->points))) return;
+		memset(c->xs[s], 0, sizeof(int16_t) * (size_t)c->points);
+	}
+	c->xs[s][i] = x;
+	zl_ui_chart_set(o, s, i, y);
+}
+void zl_ui_chart_range_x(zl_ui_obj *o, int16_t mn, int16_t mx) { chart_t *c = (chart_t *)o; c->xmin = mn; c->xmax = mx; zl_ui_invalidate(o); }
 void zl_ui_chart_range(zl_ui_obj *o, int16_t mn, int16_t mx) { chart_t *c = (chart_t *)o; c->min = mn; c->max = mx; zl_ui_invalidate(o); }
 zl_ui_obj *zl_ui_sparkline_create(zl_ui_obj *parent, int points)
 {
@@ -155,7 +197,23 @@ void zl_ui_pie_add(zl_ui_obj *o, int32_t v, zl_color c)
 
 /* ================================================================== table */
 
-typedef struct { zl_ui_obj o; int16_t rows, cols; char **cell; } table_t;
+typedef struct { zl_color bg, text; uint8_t span; } cell_t;
+typedef struct { zl_ui_obj o; int16_t rows, cols; char **cell; cell_t *more; uint8_t *share; int16_t sel; } table_t;
+static int col_x(const table_t *t, int c, int w)
+{
+	if (!t->share) return w * c / t->cols;
+	int a = 0, all = 0;
+	for (int i = 0; i < t->cols; i++) { all += t->share[i]; if (i < c) a += t->share[i]; }
+	return w * a / ZMAX(1, all);
+}
+/* the cell at a point: its first column when some are one */
+static int cell_at(const table_t *t, int r, int x, int w)
+{
+	int c = 0;
+	while (c < t->cols - 1 && x >= col_x(t, c + 1, w)) c++;
+	if (t->more) for (int k = 0; k < c; k++) if (t->more[r * t->cols + k].span > c - k) return k;
+	return c;
+}
 static int row_h(const zl_ui_obj *o) { return o->st.font->line_h + G.theme.pad; }
 static void table_content(zl_ui_obj *o, zl_coord *w, zl_coord *h) { table_t *t = (table_t *)o; *w = (zl_coord)(*w > 0 ? *w : G.theme.touch * 6); *h = (zl_coord)(t->rows * row_h(o)); }
 static void table_draw(zl_ui_obj *o, zl_ui_draw *d)
@@ -170,24 +228,41 @@ static void table_draw(zl_ui_obj *o, zl_ui_draw *d)
 		if (r) { zl_ui_area l = { o->a.x0, (zl_coord)y, o->a.x1, (zl_coord)(y + 1) }; zl_ui_draw_rect(d, &l, th->border, 255, 0); }
 		for (int c = 0; c < t->cols; c++) {
 			const char *s = t->cell[r * t->cols + c];
+			const cell_t *m = t->more ? &t->more[r * t->cols + c] : NULL;
+			int n = m && m->span > 1 ? ZMIN(m->span, t->cols - c) : 1;
+			zl_ui_area a = { (zl_coord)(o->a.x0 + col_x(t, c, w)), (zl_coord)y, (zl_coord)(o->a.x0 + col_x(t, c + n, w)), (zl_coord)(y + rh) };
+			if (m && m->bg != ZL_UI_COLOR_PRIMARY) { zl_ui_area b = a; if (r) b.y0++; zl_ui_draw_rect(d, &b, m->bg, 255, 0); }
+			if (t->sel == r * t->cols + c) zl_ui_draw_border(d, &a, o->st.accent, 255, 0, 2);
+			int first = c;
+			c += n - 1;
 			if (!s) continue;
-			zl_ui_area a = { (zl_coord)(o->a.x0 + w * c / t->cols + th->pad / 2), (zl_coord)y, (zl_coord)(o->a.x0 + w * (c + 1) / t->cols - th->pad / 2), (zl_coord)(y + rh) };
-			zl_ui_draw_text(d, &a, s, o->st.font, r ? zl_ui_own_text(o) : zl_ui_text_or(o, th->muted), 255, c ? ZL_UI_ALIGN_RIGHT : ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_VCENTER | ZL_UI_TEXT_DOTS);
+			a.x0 += th->pad / 2; a.x1 -= th->pad / 2;
+			zl_ui_draw_text(d, &a, s, o->st.font, m && m->text != ZL_UI_COLOR_PRIMARY ? m->text : r ? zl_ui_own_text(o) : zl_ui_text_or(o, th->muted), 255, n > 1 ? ZL_UI_ALIGN_CENTER : first ? ZL_UI_ALIGN_RIGHT : ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_VCENTER | ZL_UI_TEXT_DOTS);
 		}
 	}
 	zl_ui_draw_border(d, &o->a, th->border, 255, o->st.radius, 1);
 }
-static void table_destroy(zl_ui_obj *o) { table_t *t = (table_t *)o; if (t->cell) for (int i = 0; i < t->rows * t->cols; i++) zl_ui_free(t->cell[i]); zl_ui_free(t->cell); }
+static void table_destroy(zl_ui_obj *o) { table_t *t = (table_t *)o; if (t->cell) for (int i = 0; i < t->rows * t->cols; i++) zl_ui_free(t->cell[i]); zl_ui_free(t->cell); zl_ui_free(t->more); zl_ui_free(t->share); }
+static void table_event(zl_ui_obj *o, zl_ui_event *e)
+{
+	table_t *t = (table_t *)o;
+	if (e->target != o || e->code != ZL_UI_EV_CLICKED) return;
+	int r = (e->y - o->a.y0) / row_h(o);
+	if (r < 0 || r >= t->rows) return;
+	t->sel = (int16_t)(r * t->cols + cell_at(t, r, e->x - o->a.x0, zl_ui_aw(&o->a)));
+	zl_ui_invalidate(o);
+	zl_ui_send(o, ZL_UI_EV_VALUE_CHANGED, t->sel);
+}
 static void table_style(zl_ui_obj *o) { o->st.bg = G.theme.surface; o->st.bg_opa = 255; o->st.radius = (uint8_t)(G.theme.radius / 2); }
 static void table_init(zl_ui_obj *o) { o->w = ZL_UI_FILL; }
 static const zl_ui_class table_class = { .name = "table", .size = sizeof(table_t), .init = table_init, .style = table_style,
-	.draw = table_draw, .content = table_content, .destroy = table_destroy };
+	.draw = table_draw, .event = table_event, .content = table_content, .destroy = table_destroy };
 zl_ui_obj *zl_ui_table_create(zl_ui_obj *parent, int rows, int cols)
 {
 	zl_ui_obj *o = zl_ui_obj_make(&table_class, zl_ui_or_screen(parent));
 	if (!o) return NULL;
 	table_t *t = (table_t *)o;
-	t->rows = (int16_t)rows; t->cols = (int16_t)cols;
+	t->rows = (int16_t)rows; t->cols = (int16_t)cols; t->sel = -1;
 	t->cell = zl_ui_alloc(sizeof(char *) * (size_t)(rows * cols));
 	return o;
 }
@@ -201,9 +276,34 @@ void zl_ui_table_set(zl_ui_obj *o, int r, int c, const char *s)
 	zl_ui_invalidate(o);
 }
 
+static cell_t *cell_more(zl_ui_obj *o, int r, int c)
+{
+	table_t *t = (table_t *)o;
+	if (r < 0 || c < 0 || r >= t->rows || c >= t->cols) return NULL;
+	if (!t->more) {
+		if (!(t->more = zl_ui_alloc(sizeof(cell_t) * (size_t)(t->rows * t->cols)))) return NULL;
+		for (int i = 0; i < t->rows * t->cols; i++) t->more[i] = (cell_t){ ZL_UI_COLOR_PRIMARY, ZL_UI_COLOR_PRIMARY, 1 };
+	}
+	zl_ui_invalidate(o);
+	return &t->more[r * t->cols + c];
+}
+void zl_ui_table_merge(zl_ui_obj *o, int r, int c, int n) { cell_t *m = cell_more(o, r, c); if (m) m->span = (uint8_t)ZCLAMP(n, 1, 255); }
+void zl_ui_table_cell_color(zl_ui_obj *o, int r, int c, zl_color bg, zl_color text) { cell_t *m = cell_more(o, r, c); if (m) { m->bg = bg; m->text = text; } }
+void zl_ui_table_col_width(zl_ui_obj *o, int c, uint8_t share)
+{
+	table_t *t = (table_t *)o;
+	if (c < 0 || c >= t->cols) return;
+	if (!t->share) { if (!(t->share = zl_ui_alloc((size_t)t->cols))) return; memset(t->share, 1, (size_t)t->cols); }
+	t->share[c] = ZMAX(1, share);
+	zl_ui_invalidate(o);
+}
+void zl_ui_table_set_clickable(zl_ui_obj *o, bool on) { zl_ui_set_flag(o, ZL_UI_CLICKABLE | ZL_UI_NO_PRESS_STYLE, on); if (!on) ((table_t *)o)->sel = -1; }
+int zl_ui_table_selected(const zl_ui_obj *o) { return ((const table_t *)o)->sel; }
+
 /* ================================================================== calendar */
 
-typedef struct { zl_ui_obj o; int16_t y; int8_t m, d; } cal_t;
+typedef struct { int16_t y; int8_t m, d; zl_color c; } mark_t;
+typedef struct { zl_ui_obj o; int16_t y; int8_t m, d; mark_t *mark; uint16_t nmark, cap; const char *const *names; } cal_t;
 static int dim(int y, int m) { static const int n[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }; return m == 2 && ((y % 4 == 0 && y % 100) || y % 400 == 0) ? 29 : n[m - 1]; }
 static int dow(int y, int m, int d)   /* 0 = Monday */
 {
@@ -225,14 +325,14 @@ static void cal_draw(zl_ui_obj *o, zl_ui_draw *d)
 	static const char *wd[] = { "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su" };
 	int cw, ch, top;
 	cal_geom(o, &cw, &ch, &top);
-	char b[32]; snprintf(b, sizeof b, "%s %d", mn[c->m - 1], c->y);
+	char b[64]; snprintf(b, sizeof b, "%s %d", c->names ? c->names[c->m - 1] : mn[c->m - 1], c->y);
 	zl_ui_area hd = { o->a.x0, (zl_coord)(o->a.y0 + t->pad / 2), o->a.x1, (zl_coord)(o->a.y0 + t->pad / 2 + o->st.font->line_h) };
 	zl_ui_draw_text(d, &hd, b, o->st.font, zl_ui_own_text(o), 255, ZL_UI_ALIGN_CENTER, 0);
 	zl_ui_draw_text(d, &(zl_ui_area){ (zl_coord)(o->a.x0 + t->pad), hd.y0, (zl_coord)(o->a.x0 + cw), hd.y1 }, ZL_UI_SYM_LEFT, o->st.font, o->st.accent, 255, ZL_UI_ALIGN_LEFT, 0);
 	zl_ui_draw_text(d, &(zl_ui_area){ (zl_coord)(o->a.x1 - cw), hd.y0, (zl_coord)(o->a.x1 - t->pad), hd.y1 }, ZL_UI_SYM_RIGHT, o->st.font, o->st.accent, 255, ZL_UI_ALIGN_RIGHT, 0);
 	for (int i = 0; i < 7; i++) {
 		zl_ui_area a = { (zl_coord)(o->a.x0 + i * cw), (zl_coord)(o->a.y0 + top - o->st.font->line_h - t->pad / 2), (zl_coord)(o->a.x0 + (i + 1) * cw), (zl_coord)(o->a.y0 + top) };
-		zl_ui_draw_text(d, &a, wd[i], t->small, i >= 5 ? t->danger : t->muted, 255, ZL_UI_ALIGN_CENTER, 0);
+		zl_ui_draw_text(d, &a, c->names ? c->names[12 + i] : wd[i], t->small, i >= 5 ? t->danger : t->muted, 255, ZL_UI_ALIGN_CENTER, 0);
 	}
 	int first = dow(c->y, c->m, 1), n = dim(c->y, c->m);
 	for (int day = 1; day <= n; day++) {
@@ -242,8 +342,13 @@ static void cal_draw(zl_ui_obj *o, zl_ui_draw *d)
 		if (sel) zl_ui_draw_circle(d, (a.x0 + a.x1) / 2, (a.y0 + a.y1) / 2, ZMIN(cw, ch) / 2 - 2, o->st.accent, 255);
 		snprintf(b, sizeof b, "%d", day);
 		zl_ui_draw_text(d, &a, b, o->st.font, sel ? t->on_primary : col >= 5 ? t->danger : zl_ui_own_text(o), 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
+		int nm = 0, r = ZMAX(2, ZMIN(cw, ch) / 14), x;                /* up to three dots */
+		for (int q = 0; q < c->nmark; q++) nm += c->mark[q].d == day && c->mark[q].m == c->m && (!c->mark[q].y || c->mark[q].y == c->y);
+		nm = ZMIN(nm, 3); x = (a.x0 + a.x1) / 2 - (nm - 1) * (r * 3) / 2;
+		for (int q = 0; q < c->nmark && nm; q++) if (c->mark[q].d == day && c->mark[q].m == c->m && (!c->mark[q].y || c->mark[q].y == c->y)) { zl_ui_draw_circle(d, x, a.y1 - r - 1, r, c->mark[q].c, 255); x += r * 3; nm--; }
 	}
 }
+static void cal_destroy(zl_ui_obj *o) { zl_ui_free(((cal_t *)o)->mark); }
 static void cal_event(zl_ui_obj *o, zl_ui_event *e)
 {
 	cal_t *c = (cal_t *)o;
@@ -269,13 +374,27 @@ static void cal_event(zl_ui_obj *o, zl_ui_event *e)
 static void cal_style(zl_ui_obj *o) { o->st.bg = G.theme.surface; o->st.bg_opa = 255; o->st.radius = G.theme.radius; }
 static void cal_init(zl_ui_obj *o) { o->flags |= ZL_UI_CLICKABLE | ZL_UI_NO_PRESS_STYLE; o->w = ZL_UI_FILL; }
 static const zl_ui_class cal_class = { .name = "calendar", .size = sizeof(cal_t), .init = cal_init, .style = cal_style,
-	.draw = cal_draw, .event = cal_event, .content = cal_content };
+	.draw = cal_draw, .event = cal_event, .content = cal_content, .destroy = cal_destroy };
 zl_ui_obj *zl_ui_calendar_create(zl_ui_obj *parent, int y, int m, int d)
 {
 	zl_ui_obj *o = zl_ui_obj_make(&cal_class, zl_ui_or_screen(parent));
 	if (o) { cal_t *c = (cal_t *)o; c->y = (int16_t)y; c->m = (int8_t)ZCLAMP(m, 1, 12); c->d = (int8_t)d; }
 	return o;
 }
+void zl_ui_calendar_mark(zl_ui_obj *o, int y, int m, int d, zl_color col)
+{
+	cal_t *c = (cal_t *)o;
+	if (c->nmark == c->cap) {
+		mark_t *n = zl_ui_alloc(sizeof(mark_t) * (size_t)(c->cap + 8));
+		if (!n) return;
+		if (c->mark) memcpy(n, c->mark, sizeof(mark_t) * c->nmark);
+		zl_ui_free(c->mark); c->mark = n; c->cap = (uint16_t)(c->cap + 8);
+	}
+	c->mark[c->nmark++] = (mark_t){ (int16_t)y, (int8_t)m, (int8_t)d, col };
+	zl_ui_invalidate(o);
+}
+void zl_ui_calendar_clear_marks(zl_ui_obj *o) { ((cal_t *)o)->nmark = 0; zl_ui_invalidate(o); }
+void zl_ui_calendar_set_names(zl_ui_obj *o, const char *const *names) { ((cal_t *)o)->names = names; zl_ui_invalidate(o); }
 void zl_ui_calendar_get(const zl_ui_obj *o, int *y, int *m, int *d) { const cal_t *c = (const cal_t *)o; *y = c->y; *m = c->m; *d = c->d; }
 
 /* ================================================================== gauge */

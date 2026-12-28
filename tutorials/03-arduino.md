@@ -1,6 +1,6 @@
 # 03: Arduino IDE (and PlatformIO) on 32-bit boards
 
-zerolag-ui is an Arduino library. All 78 widgets work on 32-bit boards: ESP32, ESP32-S2/S3/C3, RP2040 (Pico), SAMD21/SAMD51 (Zero, MKR, Feather M4), Arduino Due, Giga, Teensy 3/4, STM32duino. For **Uno, Nano and Mega** use the lite edition: [08-uno-nano-mega-lite.md](08-uno-nano-mega-lite.md).
+zerolag-ui is an Arduino library. All 80 widgets work on 32-bit boards: ESP32, ESP32-S2/S3/C3, RP2040 (Pico), SAMD21/SAMD51 (Zero, MKR, Feather M4), Arduino Due, Giga, Teensy 3/4, STM32duino. For **Uno, Nano and Mega** use the lite edition: [08-uno-nano-mega-lite.md](08-uno-nano-mega-lite.md).
 
 **Status:** both examples were compiled and run on a PC against stand-in Arduino headers (`tests/check-arduino.sh`); **not yet run on a real board.**
 

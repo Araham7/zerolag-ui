@@ -189,7 +189,10 @@ void zl_ui_buttons_set_checkable(zl_ui_obj *o, bool one) { btns_t *b = (btns_t *
 
 /* ================================================================== text area */
 
-typedef struct { zl_ui_obj o; char *text, *ph; uint16_t len, cap, max, cur; uint8_t one_line, password; int16_t hs; } ta_t;
+typedef struct { zl_ui_obj o; char *text, *ph; uint16_t len, cap, max, cur, sel; uint8_t one_line, password; int16_t hs; } ta_t;
+/* selected: from sel to cur, sel = 0xffff none */
+#define NOSEL 0xffff
+static bool ta_sel(const ta_t *t, int *a, int *b) { if (t->sel == NOSEL || t->sel == t->cur) return false; *a = ZMIN(t->sel, t->cur); *b = ZMAX(t->sel, t->cur); return true; }
 
 static bool ta_reserve(ta_t *t, size_t need)
 {
@@ -236,14 +239,25 @@ static void ta_draw(zl_ui_obj *o, zl_ui_draw *d)
 	}
 	char pw[256]; int cur = 0;
 	const char *s = ta_shown(t, pw, sizeof pw, &cur);
+	int sa = 0, sb = 0;
+	bool sel = !t->password && ta_sel(t, &sa, &sb);
 	if (t->one_line) {
 		int cx = zl_ui_text_width(s, f, cur), w = zl_ui_aw(&in);
 		if (cx - t->hs > w - 4) t->hs = (int16_t)(cx - w + 4);       /* keep the cursor visible */
 		if (cx - t->hs < 0) t->hs = (int16_t)cx;
 		zl_ui_area ta = { (zl_coord)(in.x0 - t->hs), in.y0, (zl_coord)(in.x1 + 32000 > 32767 ? 32767 : in.x1 + 32000), in.y1 };
+		if (sel) { int y = in.y0 + (zl_ui_ah(&in) - f->line_h) / 2; zl_ui_draw_rect(d, &(zl_ui_area){ (zl_coord)(ta.x0 + zl_ui_text_width(s, f, sa)), (zl_coord)y, (zl_coord)(ta.x0 + zl_ui_text_width(s, f, sb)), (zl_coord)(y + f->line_h) }, o->st.accent, 90, 0); }
 		zl_ui_draw_text(d, &ta, s, f, o->st.text, 255, ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_VCENTER);
 		if (foc) { zl_ui_area c = { (zl_coord)(in.x0 + cx - t->hs), (zl_coord)(in.y0 + (zl_ui_ah(&in) - f->line_h) / 2), 0, 0 }; c.x1 = (zl_coord)(c.x0 + 2); c.y1 = (zl_coord)(c.y0 + f->line_h); zl_ui_draw_rect(d, &c, o->st.accent, 255, 0); }
 	} else {
+		if (sel) {
+			const char *p = s; int lw;
+			for (int y = in.y0; *p && y < in.y1; y += f->line_h) {
+				int n = zl_ui_text_line_end(p, f, zl_ui_aw(&in), true, &lw), st = (int)(p - s), a = ZMAX(sa, st), b = ZMIN(sb, st + n);
+				if (b > a) zl_ui_draw_rect(d, &(zl_ui_area){ (zl_coord)(in.x0 + zl_ui_text_width(p, f, a - st)), (zl_coord)y, (zl_coord)(in.x0 + zl_ui_text_width(p, f, b - st)), (zl_coord)(y + f->line_h) }, o->st.accent, 90, 0);
+				p += n; if (*p == '\n' || *p == ' ') p++;
+			}
+		}
 		zl_ui_draw_text(d, &in, s, f, o->st.text, 255, ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_WRAP);
 		if (foc) {                                         /* find the cursor's line */
 			const char *p = s; int y = in.y0, lw;
@@ -271,11 +285,60 @@ static void ta_content(zl_ui_obj *o, zl_coord *w, zl_coord *h)
 	*h = (zl_coord)(o->st.font->line_h * (t->one_line ? 1 : 3));
 }
 
+/* takes the selected text away; true if there was some */
+static bool ta_drop(ta_t *t)
+{
+	int a, b;
+	bool any = ta_sel(t, &a, &b);
+	t->sel = NOSEL;
+	if (!any) return false;
+	memmove(t->text + a, t->text + b, t->len - (size_t)b + 1u);
+	t->len = (uint16_t)(t->len - (b - a)); t->cur = (uint16_t)a;
+	return true;
+}
+/* the byte of the text at a point of the screen */
+static int ta_index(zl_ui_obj *o, int x, int y)
+{
+	ta_t *t = (ta_t *)o;
+	const zl_ui_font *f = o->st.font;
+	zl_ui_area in; zl_ui_inner(o, &in);
+	if (!t->len) return 0;
+	if (t->password) return t->len;
+	const char *s = t->text, *p = s;
+	int n = t->len, lw;
+	x -= in.x0;
+	if (t->one_line) x += t->hs;
+	else for (int ly = in.y0; ; ly += f->line_h) {
+		n = zl_ui_text_line_end(p, f, zl_ui_aw(&in), true, &lw);
+		if (y < ly + f->line_h || !p[n]) break;
+		p += n + 1;
+	}
+	int at = 0, was = 0;
+	while (at < n) {                                       /* the nearest gap between two letters */
+		int nx = at + 1;
+		while (nx < n && ((unsigned char)p[nx] & 0xC0) == 0x80) nx++;
+		int w = zl_ui_text_width(p, f, nx);
+		if (x < (was + w) / 2) break;
+		was = w; at = nx;
+	}
+	return (int)(p - s) + at;
+}
+static void ta_word(ta_t *t, int at)
+{
+	int a = ZMIN(at, t->len), b = a;
+#define SP(c) ((c) == ' ' || (c) == '\n')
+	if (a && (a == t->len || SP(t->text[a]))) a--;
+	while (a > 0 && !SP(t->text[a - 1])) a--;
+	while (b < t->len && !SP(t->text[b])) b++;
+#undef SP
+	t->sel = (uint16_t)a; t->cur = (uint16_t)b;
+}
 void zl_ui_textarea_add(zl_ui_obj *o, const char *u)
 {
 	ta_t *t = (ta_t *)o;
 	size_t n = strlen(u);
 	if (t->one_line && strchr(u, '\n')) return;
+	ta_drop(t);
 	if (t->max && t->len + n > t->max) return;
 	if (!ta_reserve(t, t->len + n)) return;
 	memmove(t->text + t->cur + n, t->text + t->cur, t->len - t->cur + 1u);
@@ -288,6 +351,7 @@ void zl_ui_textarea_add(zl_ui_obj *o, const char *u)
 void zl_ui_textarea_backspace(zl_ui_obj *o)
 {
 	ta_t *t = (ta_t *)o;
+	if (ta_drop(t)) { zl_ui_invalidate(o); zl_ui_send(o, ZL_UI_EV_VALUE_CHANGED, 0); return; }
 	if (!t->cur) return;
 	int s = t->cur - 1;
 	while (s > 0 && ((unsigned char)t->text[s] & 0xC0) == 0x80) s--;    /* whole UTF-8 char */
@@ -302,9 +366,12 @@ static void ta_event(zl_ui_obj *o, zl_ui_event *e)
 	ta_t *t = (ta_t *)o;
 	if (e->target != o) return;
 	if (e->code == ZL_UI_EV_FOCUSED || e->code == ZL_UI_EV_DEFOCUSED) zl_ui_invalidate(o);
-	if (e->code == ZL_UI_EV_CLICKED) { t->cur = t->len; zl_ui_invalidate(o); }
+	if (e->code == ZL_UI_EV_CLICKED) { t->cur = (uint16_t)ta_index(o, e->x, e->y); t->sel = NOSEL; zl_ui_invalidate(o); }
+	if ((e->code == ZL_UI_EV_DOUBLE_CLICKED || e->code == ZL_UI_EV_LONG_PRESSED) && t->len && !t->password) { ta_word(t, ta_index(o, e->x, e->y)); zl_ui_invalidate(o); }
+	if (e->code == ZL_UI_EV_PRESSING && G.long_sent && t->sel != NOSEL) { t->cur = (uint16_t)ta_index(o, e->x, e->y); zl_ui_invalidate(o); }
 	if (e->code != ZL_UI_EV_KEY) return;
 	uint32_t k = e->key;
+	if (k == ZL_UI_KEY_LEFT || k == ZL_UI_KEY_RIGHT || k == ZL_UI_KEY_HOME || k == ZL_UI_KEY_END) t->sel = NOSEL;
 	if (k == ZL_UI_KEY_BACKSPACE) zl_ui_textarea_backspace(o);
 	else if (k == ZL_UI_KEY_LEFT && t->cur) { do t->cur--; while (t->cur && ((unsigned char)t->text[t->cur] & 0xC0) == 0x80); zl_ui_invalidate(o); }
 	else if (k == ZL_UI_KEY_RIGHT && t->cur < t->len) { do t->cur++; while (t->cur < t->len && ((unsigned char)t->text[t->cur] & 0xC0) == 0x80); zl_ui_invalidate(o); }
@@ -337,6 +404,7 @@ zl_ui_obj *zl_ui_textarea_create(zl_ui_obj *parent, const char *ph, bool one_lin
 	zl_ui_obj *o = zl_ui_obj_make(&ta_class, zl_ui_or_screen(parent));
 	if (!o) return NULL;
 	ta_t *t = (ta_t *)o;
+	t->sel = NOSEL;
 	t->one_line = one_line;
 	t->ph = ph ? zl_ui_strdup(ph) : NULL;
 	ta_reserve(t, 15);
@@ -346,11 +414,26 @@ zl_ui_obj *zl_ui_textarea_create(zl_ui_obj *parent, const char *ph, bool one_lin
 void zl_ui_textarea_set_text(zl_ui_obj *o, const char *s)
 {
 	ta_t *t = (ta_t *)o;
-	t->len = t->cur = 0;
+	t->len = t->cur = 0; t->sel = NOSEL;
 	if (t->text) t->text[0] = 0;
 	zl_ui_textarea_add(o, s);
 }
 const char *zl_ui_textarea_get_text(const zl_ui_obj *o) { const ta_t *t = (const ta_t *)o; return t->text ? t->text : ""; }
+void zl_ui_textarea_select(zl_ui_obj *o, int a, int b) { ta_t *t = (ta_t *)o; t->sel = (uint16_t)ZCLAMP(a, 0, t->len); t->cur = (uint16_t)ZCLAMP(b, 0, t->len); if (t->sel == t->cur) t->sel = NOSEL; zl_ui_invalidate(o); }
+bool zl_ui_textarea_selection(const zl_ui_obj *o, int *a, int *b) { return ta_sel((const ta_t *)o, a, b); }
+void zl_ui_textarea_set_cursor(zl_ui_obj *o, int at) { zl_ui_textarea_select(o, at, at); }
+void zl_ui_textarea_copy(zl_ui_obj *o, bool cut)
+{
+	ta_t *t = (ta_t *)o;
+	int a, b;
+	if (t->password || !ta_sel(t, &a, &b)) return;
+	char *n = zl_ui_alloc((size_t)(b - a) + 1);
+	if (!n) return;
+	memcpy(n, t->text + a, (size_t)(b - a)); n[b - a] = 0;
+	zl_ui_free(G.clip); G.clip = n;
+	if (cut) zl_ui_textarea_backspace(o);
+}
+void zl_ui_textarea_paste(zl_ui_obj *o) { if (G.clip) zl_ui_textarea_add(o, G.clip); }
 void zl_ui_textarea_set_password(zl_ui_obj *o, bool on) { ((ta_t *)o)->password = on; zl_ui_invalidate(o); }
 void zl_ui_textarea_set_max(zl_ui_obj *o, uint16_t m) { ((ta_t *)o)->max = m; }
 

@@ -1,6 +1,6 @@
 # Widgets
 
-zerolag-ui has **78 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
+zerolag-ui has **80 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
 
 Want to try a screen layout with the mouse first? Use [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio), the drag and drop designer for these widgets, in the browser.
 
@@ -93,7 +93,7 @@ States: `NORMAL`, then `CHECKED`, `FOCUSED`, `PRESSED`, `DISABLED`, each over th
 
 A label can also have `zl_ui_label_set_spacing(l, letter, line)`, `zl_ui_label_set_decor(l, ZL_UI_UNDERLINE | ZL_UI_STRIKE)`, and colored pieces: `zl_ui_label_set_markup(l, true)` with the text `"Speed [#ff8800]1450[/] rpm"`. Scripts whose letters join (Hindi, Urdu, Bangla) keep one color and their own spacing.
 
-## 1. Basic (15)
+## 1. Basic (17)
 
 ![Basic widgets](../screenshots/phone-01-basic.png)
 
@@ -111,9 +111,20 @@ A label can also have `zl_ui_label_set_spacing(l, letter, line)`, `zl_ui_label_s
 | Chip | `zl_ui_chip_create(p, "Tag", closable)` | small pill, optional close mark |
 | Card | `zl_ui_card_create(p)` | raised box with shadow |
 | Image | `zl_ui_image_create(p, &img)` | ARGB8888, RGB565, RGB888, RGB332, gray (L8), palette with 2 to 256 colours (I1, I2, I4, I8), one-colour masks (A8, A1); `zl_ui_image_set_tint`, `zl_ui_image_set_src`, animation with `zl_ui_image_set_frames`. See [images.md](images.md) |
+| Picture button | `zl_ui_imgbutton_create(p, &img, &pressed, &checked)` | a picture that is tapped; pressed and checked may be NULL; with a checked picture it stays on |
+| Text on a circle | `zl_ui_arctext_create(p, "ZEROLAG", 270, false)` | 270 = the middle of the text is at the top; `true` for text at the bottom; `zl_ui_arctext_set_text`, `zl_ui_arctext_set_angle` (can be animated) |
 | Icon | `zl_ui_icon_create(p, ZL_UI_SYM_HOME, font)` | any symbol of the fonts, or one of the [194 icons](icons.md) (`ZL_UI_ICON_*`), or [React icons and SVG files](react-icons.md) made into an icon font |
 | Avatar | `zl_ui_avatar_create(p, "AA", color)` | round, with initials |
 | Line | `zl_ui_line_create(p, xy, n, width)` | polyline from x,y pairs |
+
+An image can be turned and zoomed, also in an animation: `zl_ui_image_set_angle(im, 450)` (tenths of a degree), `zl_ui_image_set_zoom(im, 384)` (256 = 100 %, 0 = as big as the widget allows).
+
+```c
+zl_ui_obj *fan = zl_ui_image_create(NULL, &fan_picture);
+zl_ui_anim(fan, zl_ui_image_set_angle, 0, 3600, 1000, ZL_UI_EASE_LINEAR, true);       /* one turn a second */
+```
+
+A line can be dashed: `zl_ui_line_set_dash(line, 10, 6)`.
 
 ## 2. Values (14)
 
@@ -145,6 +156,8 @@ A label can also have `zl_ui_label_set_spacing(l, letter, line)`, `zl_ui_label_s
 | Text area | `zl_ui_textarea_create(p, "placeholder", one_line)` | cursor, UTF-8, password mode, max length |
 | Keyboard | `zl_ui_keyboard_create(p, textarea)` | abc / ABC / symbols / number pad; every key has its own shape (dark themes too) and the space bar shows a space sign ([picture](../screenshots/keyboard-dark.png)) |
 | Button grid | `zl_ui_buttons_create(p, "1\n2\n3\n\n4\n5\n6")` | `"\n\n"` = new row; a first byte `\x01`..`\x09` sets a button's width; checkable |
+
+In a text area a tap puts the cursor there; hold a word or double-tap it to select it, then drag to select more. What is typed takes the place of the selection. From code: `zl_ui_textarea_select(ta, from, to)`, `zl_ui_textarea_selection(ta, &from, &to)`, `zl_ui_textarea_copy(ta, cut)`, `zl_ui_textarea_paste(ta)`.
 
 ## 4. Lists and choices (5)
 
@@ -196,6 +209,12 @@ A label can also have `zl_ui_label_set_spacing(l, letter, line)`, `zl_ui_label_s
 | Calendar | `zl_ui_calendar_create(p, y, m, d)` | month grid, tap a day, `zl_ui_calendar_get` |
 
 ![Table and calendar](../screenshots/phone-10-table-calendar.png)
+
+![Curve, stacked bars, table cells, calendar marks](../screenshots/phone-21-more.png)
+
+- **Chart kinds**: `ZL_UI_CHART_LINE`, `BAR`, `AREA`, `CURVE` (smooth), `STACKED` (bars on top of each other), `SCATTER` (dots: `zl_ui_chart_set_xy(ch, series, i, x, y)`, `zl_ui_chart_range_x`).
+- **Table**: `zl_ui_table_merge(t, row, col, 3)` makes one cell over three columns, `zl_ui_table_cell_color(t, row, col, bg, text)`, `zl_ui_table_col_width(t, 0, 2)` (twice as wide as the others). `zl_ui_table_set_clickable(t, true)`: a tap marks a cell and sends `VALUE_CHANGED`, `zl_ui_table_selected(t)` = row * columns + column.
+- **Calendar**: `zl_ui_calendar_mark(c, 2026, 12, 25, 0xdd3b3b)` puts a dot below a day (year 0 = every year, up to three dots on a day); `zl_ui_calendar_set_names(c, names)` takes 12 months and 7 days in your language.
 
 ## 8. Gauges and indicators (9)
 
@@ -404,7 +423,7 @@ The same pages on a 240x320 ESP32 style screen, with the small size class picked
 
 | Group | Widgets |
 |---|---|
-| Basic | 15 |
+| Basic | 17 |
 | Values | 14 |
 | Text input | 3 |
 | Lists and choices | 5 |
@@ -417,6 +436,6 @@ The same pages on a 240x320 ESP32 style screen, with the small size class picked
 | Machine and door panels | 5 |
 | Live signals and motor drives | 2 |
 | Codes to scan | 2 |
-| **Total** | **78** |
+| **Total** | **80** |
 
 The lite edition for Uno / Nano / Mega has its own 51 widgets and 259 icons: see [lite.md](lite.md).

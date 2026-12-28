@@ -26,7 +26,7 @@ Fonts made by `tools/google-font.py` from their name ([google-fonts.md](google-f
 |---|---|---|
 | ![Latin fonts](../screenshots/google-fonts-1-latin.png) | ![Other scripts](../screenshots/google-fonts-2-scripts.png) | ![Widgets in Poppins](../screenshots/google-fonts-3-widgets.png) |
 
-## Full edition: 78 widgets
+## Full edition: 80 widgets
 
 ### Basic widgets: label, buttons, checkbox, radio, switch, LED, badge, chip, card, icon, avatar, divider, line
 
@@ -129,6 +129,8 @@ Moving (`demos/notices.c`): the marquee in English, Hindi and Urdu, and only the
 | ![19-codes phone dark](../screenshots/phone-19-codes-dark.png) | ![19-codes esp32 dark](../screenshots/esp32-19-codes-dark.png) |
 | ![20-looks phone](../screenshots/phone-20-looks.png) | ![20-looks esp32](../screenshots/esp32-20-looks.png) |
 | ![20-looks phone dark](../screenshots/phone-20-looks-dark.png) | ![20-looks esp32 dark](../screenshots/esp32-20-looks-dark.png) |
+| ![21-more phone](../screenshots/phone-21-more.png) | ![21-more esp32](../screenshots/esp32-21-more.png) |
+| ![21-more phone dark](../screenshots/phone-21-more-dark.png) | ![21-more esp32 dark](../screenshots/esp32-21-more-dark.png) |
 
 Screens that move, halfway:
 

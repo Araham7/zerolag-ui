@@ -485,3 +485,42 @@ void zl_ui_draw_obj_box(zl_ui_obj *o, zl_ui_draw *d)
 	}
 	if (s->border_w) zl_ui_draw_border(d, &o->a, s->border, 255, r, s->border_w);
 }
+
+/* one pixel of the picture as ARGB, 0 outside */
+static uint32_t img_at(const zl_ui_image_dsc *m, int x, int y, zl_color tint)
+{
+	if (x < 0 || y < 0 || x >= m->w || y >= m->h) return 0;
+	uint32_t p = zl_ui_image_pixel(m, x, y);
+	if (m->fmt == ZL_UI_IMG_A8 || m->fmt == ZL_UI_IMG_A1) return (p & 0xFF000000u) | tint;
+	return tint ? (p & 0xFF000000u) | zl_ui_mix(p & 0xffffff, tint, 128) : p;
+}
+void zl_ui_draw_image_turned(zl_ui_draw *d, int cx, int cy, const zl_ui_image_dsc *m, int angle, int zoom, zl_color tint, uint8_t opa)
+{
+	if (!m->data || zoom < 1) return;
+	float a = angle * 0.001745329252f, z = zoom / 256.f, co = cosf(a), si = sinf(a);
+	float ew = (fabsf(co) * m->w + fabsf(si) * m->h) * z * .5f + 1, eh = (fabsf(si) * m->w + fabsf(co) * m->h) * z * .5f + 1;
+	zl_ui_area box = { (zl_coord)(cx - ew - 1), (zl_coord)(cy - eh - 1), (zl_coord)(cx + ew + 1), (zl_coord)(cy + eh + 1) }, cl;
+	if (!zl_ui_area_clip(&cl, &box, &d->clip)) return;
+	/* fixed point, 1/256 pixel of the picture; an odd size has its middle on a pixel, like the straight picture */
+	int ux = (int)(co / z * 65536), uy = (int)(-si / z * 65536);
+	float ox = cx + (m->w & 1 ? .5f : 0), oy = cy + (m->h & 1 ? .5f : 0);
+	for (int y = cl.y0; y < cl.y1; y++) {
+		float px = cl.x0 + .5f - ox, py = y + .5f - oy;
+		int32_t u = (int32_t)(((px * co + py * si) / z + m->w * .5f - .5f) * 65536), v = (int32_t)(((-px * si + py * co) / z + m->h * .5f - .5f) * 65536);
+		for (int x = cl.x0; x < cl.x1; x++, u += ux, v += uy) {
+			int iu = u >> 16, iv = v >> 16;
+			if (iu < -1 || iv < -1 || iu >= m->w || iv >= m->h) continue;
+			unsigned fu = u >> 8 & 255, fv = v >> 8 & 255, w[4] = { (256 - fu) * (256 - fv), fu * (256 - fv), (256 - fu) * fv, fu * fv }, al = 0, r = 0, g = 0, b = 0;
+			for (int k = 0; k < 4; k++) {
+				if (!w[k]) continue;
+				uint32_t p = img_at(m, iu + (k & 1), iv + (k >> 1), tint);
+				unsigned pa = (p >> 24) * (w[k] >> 4) >> 4;                /* 0..65280 */
+				al += pa; r += (p >> 16 & 255) * (pa >> 4) >> 4; g += (p >> 8 & 255) * (pa >> 4) >> 4; b += (p & 255) * (pa >> 4) >> 4;
+			}
+			unsigned q = al >> 8;
+			if (!q) continue;
+			r = ZMIN(255, r / q); g = ZMIN(255, g / q); b = ZMIN(255, b / q);
+			span(d, y, x, x + 1, r << 16 | g << 8 | b, ZMIN(255, q + (q >= 254)) * opa / 255);
+		}
+	}
+}

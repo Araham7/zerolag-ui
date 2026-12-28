@@ -41,6 +41,7 @@ typedef struct {
 	struct zl_ui_ownc *ownc;
 	void (*ownc_fn)(zl_ui_obj *o, int what);   /* ZL_UI_OWNC_* */
 	bool ownc_dirty;
+	char *clip;                                /* what the text areas copied */
 	/* looks of single widgets (w_look.c) */
 	struct zl_ui_looks *looks;
 	int (*look_fn)(zl_ui_obj *o, int what, zl_ui_draw *d, zl_color *text);   /* ZL_UI_LOOK_* */
