@@ -181,6 +181,7 @@ sim-boards/     the toolkit on simulated boards: Uno on simavr, Cortex-M4 and ES
 docs/           design, widgets, porting, benchmark, lite
 website/        the website: build.py makes it from the Markdown files; live.c is the demo you can touch
 tutorials/      step by step guides with full code for each board
+LICENSE, NOTICE Apache License 2.0 and the credit that goes with every copy
 tools/          font makers (Google Fonts by name, simple and script fonts), icon drawing tool and icon set, svg-icons.py (React icons and SVG files to C), Unicode table maker, shaping check vs HarfBuzz
 ```
 
@@ -213,6 +214,10 @@ C functions and types start with `zl_ui_` (lite: `zll_`). Files start with `zl_u
 
 ## License
 
-The license will be chosen by the author, Araham Abeddin. Until a LICENSE file is added, all rights are reserved.
+zerolag-ui (and zerolag-ui-lite) is © 2026 Araham Abeddin, licensed under the **Apache License 2.0** ([LICENSE](LICENSE)).
+
+- Free to use, change and ship, also in commercial and closed products.
+- Whoever passes it on, in source or inside a firmware, changed or not, must include the license and the [NOTICE](NOTICE) with the credit to **Araham Abeddin** (in a product: in the manual, the documentation or an "About" screen), and must mark changed files.
+- Your own app code stays yours, under any license you like.
 
 The fonts in `src/fonts/` are made from fonts by other people and keep their own free licenses: `font_*.c` and `script_latn_*.c` from **DejaVu Sans** and **DejaVu Sans Mono** ([src/fonts/LICENSE-DejaVu.txt](src/fonts/LICENSE-DejaVu.txt), Bitstream Vera license), and the other `script_*.c` fonts from the **Noto** fonts by Google ([src/fonts/LICENSE-Noto-OFL.txt](src/fonts/LICENSE-Noto-OFL.txt), SIL Open Font License 1.1). The Unicode tables in `src/zl_ui_unidata.c` are made from the Unicode Character Database, and the Thai word list in `src/zl_ui_thai_words.c` from ICU's word list (both Unicode License V3, [src/LICENSE-Unicode.txt](src/LICENSE-Unicode.txt)). The CJK fonts are made from Noto Sans CJK (Adobe and Google, OFL). The demo fonts in `demos/fonts/` come from Google Fonts (Poppins, Rozha One, Pacifico, Bebas Neue, JetBrains Mono, Tiro Bangla, Tiro Kannada, Gulzar, Ramabhadra; all OFL, texts in that folder). The lite edition's 5x7 font is drawn by hand for this project.

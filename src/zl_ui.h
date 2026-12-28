@@ -1,4 +1,5 @@
 /* zl_ui.h: zerolag-ui, a small portable UI toolkit in plain C99.
+ * © 2026 Araham Abeddin. Licensed under the Apache License 2.0, see LICENSE and NOTICE.
  *
  * Runs on ZeroLag OS (zl-display), Linux framebuffer, a host simulator, and on
  * microcontrollers like ESP32. No malloc needed, no other library needed.

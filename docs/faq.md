@@ -38,4 +38,8 @@ Yes, with [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio) in t
 
 ## What is the license?
 
-The author, Araham Abeddin, has not chosen one yet. Until a LICENSE file is in the repository, all rights are reserved: ask before you use it in a product. The fonts keep their own free licenses (DejaVu, Noto).
+The **Apache License 2.0** ([LICENSE](../LICENSE)). You may use, change and sell products with zerolag-ui, also closed ones, for free.
+
+## What do I have to do in my product?
+
+Give the user the text of the [LICENSE](../LICENSE) and the [NOTICE](../NOTICE), which names Araham Abeddin as the author. The manual, the documentation or an "About" screen is enough. If you changed zerolag-ui's own files and pass them on, say so in those files. Your own code stays yours. The fonts keep their own free licenses (DejaVu, Noto); add their texts from `src/fonts/` when you use them.

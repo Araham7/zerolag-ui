@@ -1,0 +1,26 @@
+zerolag-ui
+Copyright © 2026 Araham Abeddin
+
+This product is zerolag-ui, written by Araham Abeddin
+(https://github.com/Araham7/zerolag-ui).
+
+It is licensed under the Apache License, Version 2.0 (see the LICENSE file).
+
+Anyone who redistributes zerolag-ui, in source or binary form (for example
+inside the firmware of a product), with or without changes, must keep this
+notice with it and so give credit to Araham Abeddin as the original author, as
+section 4(d) of the Apache License 2.0 requires. In a product, the notice can
+stand in the manual, in the documentation or on an "About" screen. A changed
+version must say that it was changed.
+
+Parts made from other people's work keep their own licenses:
+
+- src/fonts/font_*.c and script_latn_*.c: DejaVu Sans and DejaVu Sans Mono,
+  Bitstream Vera license (src/fonts/LICENSE-DejaVu.txt)
+- the other src/fonts/script_*.c: Noto fonts by Google, and Noto Sans CJK by
+  Adobe and Google, SIL Open Font License 1.1 (src/fonts/LICENSE-Noto-OFL.txt)
+- src/zl_ui_unidata.c: Unicode Character Database, and
+  src/zl_ui_thai_words.c: the Thai word list of ICU, Unicode License V3
+  (src/LICENSE-Unicode.txt)
+- demos/fonts/ and website/fonts/: SIL Open Font License 1.1 (texts in those
+  folders)

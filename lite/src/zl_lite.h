@@ -1,5 +1,6 @@
 /* zl_lite.h: zerolag-ui-lite, the small edition of zerolag-ui for boards with very little
  * RAM, like Arduino Uno / Nano (ATmega328P: 2 KB RAM, 32 KB flash), Leonardo and Mega.
+ * © 2026 Araham Abeddin. Licensed under the Apache License 2.0, see LICENSE and NOTICE.
  *
  * - 1-bit (monochrome) screens: SSD1306 and SH1106 OLEDs, 128x64 or 128x32.
  * - No framebuffer: the screen is drawn one 8-pixel page at a time into a 128-byte buffer,

@@ -18,4 +18,6 @@ Install: copy this `lite` folder into your Arduino `libraries` folder (name it `
 
 Full guide: [docs/lite.md](../docs/lite.md). Step by step with wiring: [tutorials/08-uno-nano-mega-lite.md](../tutorials/08-uno-nano-mega-lite.md).
 
+License: Apache 2.0, © 2026 Araham Abeddin. Keep [LICENSE](LICENSE) and [NOTICE](NOTICE) with every copy you pass on.
+
 For 32-bit boards with color screens (ESP32, RP2040, STM32...) use the full zerolag-ui in the folder above.
