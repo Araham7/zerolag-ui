@@ -89,7 +89,7 @@ zl_ui_look_transition(b, 150);                                                  
 | `zl_ui_look_radius`, `_text`, `_opa` | corners, text color, opacity |
 | `zl_ui_look_transition(o, ms)`, `zl_ui_look_clear(o)` | soft change between states; back to the theme |
 
-States: `NORMAL`, then `CHECKED`, `FOCUSED`, `PRESSED`, `DISABLED`, each over the one before. The look is the box behind the widget; what the widget draws on it (a slider's track, a gauge's needle) keeps [its part colors](#things-all-widgets-share). Colors of a look stay when the theme changes. It takes about 100 bytes for each state you set, nothing for other widgets. Gradients at an angle, radial and conic are worked out for every pixel: on a small MCU use them for buttons and cards, not for a whole moving screen.
+States: `NORMAL`, then `CHECKED`, `HOVER` (a mouse), `FOCUSED`, `PRESSED`, `DISABLED`, each over the one before. The look is the box behind the widget; what the widget draws on it (a slider's track, a gauge's needle) keeps [its part colors](#things-all-widgets-share). Colors of a look stay when the theme changes. It takes about 100 bytes for each state you set, nothing for other widgets. Gradients at an angle, radial and conic are worked out for every pixel: on a small MCU use them for buttons and cards, not for a whole moving screen.
 
 A label can also have `zl_ui_label_set_spacing(l, letter, line)`, `zl_ui_label_set_decor(l, ZL_UI_UNDERLINE | ZL_UI_STRIKE)`, and colored pieces: `zl_ui_label_set_markup(l, true)` with the text `"Speed [#ff8800]1450[/] rpm"`. Scripts whose letters join (Hindi, Urdu, Bangla) keep one color and their own spacing.
 
@@ -117,7 +117,7 @@ A label can also have `zl_ui_label_set_spacing(l, letter, line)`, `zl_ui_label_s
 | Avatar | `zl_ui_avatar_create(p, "AA", color)` | round, with initials |
 | Line | `zl_ui_line_create(p, xy, n, width)` | polyline from x,y pairs |
 
-An image can be turned and zoomed, also in an animation: `zl_ui_image_set_angle(im, 450)` (tenths of a degree), `zl_ui_image_set_zoom(im, 384)` (256 = 100 %, 0 = as big as the widget allows).
+An image can be turned and zoomed, also in an animation: `zl_ui_image_set_angle(im, 450)` (tenths of a degree), `zl_ui_image_set_zoom(im, 384)` (256 = 100 %, 0 = as big as the widget allows). With `zl_ui_image_set_pinch(im, true)` two fingers do both.
 
 ```c
 zl_ui_obj *fan = zl_ui_image_create(NULL, &fan_picture);

@@ -200,6 +200,9 @@ enum {
 	ZL_UI_EV_TRIPLE_CLICKED,
 	ZL_UI_EV_LONG_REPEAT,                      /* again and again while held, after LONG_PRESSED */
 	ZL_UI_EV_SWIPE,                            /* param = ZL_UI_SWIPE_*; goes to the widget and all around it, up to the screen */
+	ZL_UI_EV_HOVER_IN, ZL_UI_EV_HOVER_OUT,     /* a mouse came over the widget, or left it (zl_ui_hover) */
+	ZL_UI_EV_PINCH,                            /* two fingers: param = zoom since they came down, 256 = 100 % */
+	ZL_UI_EV_ROTATE,                           /* two fingers: param = turned since then, tenths of a degree */
 	ZL_UI_EV_SCREEN_LOADED                     /* to a new screen when it is completely there */
 };
 enum { ZL_UI_SWIPE_LEFT = 1, ZL_UI_SWIPE_RIGHT, ZL_UI_SWIPE_UP, ZL_UI_SWIPE_DOWN };
@@ -267,7 +270,7 @@ enum {
 };
 
 /* Layout of the children */
-enum { ZL_UI_LAYOUT_NONE, ZL_UI_LAYOUT_ROW, ZL_UI_LAYOUT_COLUMN };
+enum { ZL_UI_LAYOUT_NONE, ZL_UI_LAYOUT_ROW, ZL_UI_LAYOUT_COLUMN, ZL_UI_LAYOUT_GRID };
 enum { ZL_UI_PLACE_START, ZL_UI_PLACE_CENTER, ZL_UI_PLACE_END, ZL_UI_PLACE_BETWEEN,
        ZL_UI_PLACE_EVENLY, ZL_UI_PLACE_STRETCH };
 
@@ -285,6 +288,8 @@ struct zl_ui_obj {
 	uint8_t own_bar : 1;                       /* internal: a scroll bar widget follows it */
 	uint8_t dying : 1;                         /* internal: deleted, waiting to be freed */
 	uint8_t colored : 1;                       /* internal: has colors of its own (zl_ui_set_color) */
+	uint8_t extra : 1;                         /* internal: has margins, a grid or a cell */
+	uint8_t rtl : 1;                           /* zl_ui_set_rtl */
 	uint8_t bound : 1;                         /* internal: follows a variable (zl_ui_bind_...) */
 	uint8_t looked : 1;                        /* internal: has a look of its own (zl_ui_look_...) */
 	uint8_t grow;
@@ -347,6 +352,15 @@ bool zl_ui_screen_moving(void);
 /* Port calls: input as it comes, and tick from the main loop. */
 void zl_ui_pointer(zl_coord x, zl_coord y, bool down);
 void zl_ui_key(uint32_t key);
+/* A touch panel with two fingers: call this instead of zl_ui_pointer. n = fingers down (0, 1, 2);
+ * x[0], y[0] is the first one. Two fingers send PINCH and ROTATE to the widget between them and
+ * to all around it. */
+void zl_ui_touch(const zl_coord *x, const zl_coord *y, int n);
+/* A mouse: where it is while no button is down (then zl_ui_pointer). x < 0 = it left the screen.
+ * Sends HOVER_IN and HOVER_OUT, and shows ZL_UI_STATE_HOVER of zl_ui_look_... */
+void zl_ui_hover(zl_coord x, zl_coord y);
+/* Keys NEXT and PREV stay inside this object (a dialog, one page of an encoder menu); NULL = all */
+void zl_ui_focus_group(zl_ui_obj *o);
 void zl_ui_tick(uint32_t now_ms);              /* timers, animations, long press, then refresh */
 void zl_ui_refresh(void);                      /* draw what changed now */
 uint32_t zl_ui_now(void);
@@ -371,6 +385,20 @@ void zl_ui_obj_clean(zl_ui_obj *o);                        /* delete all childre
 void zl_ui_set_pos(zl_ui_obj *o, zl_coord x, zl_coord y);
 void zl_ui_set_size(zl_ui_obj *o, zl_coord w, zl_coord h);
 void zl_ui_set_at(zl_ui_obj *o, uint8_t at, zl_coord dx, zl_coord dy);
+/* Grid: sizes of the columns and rows in px, ZL_UI_PCT, ZL_UI_CONTENT or ZL_UI_FR(n) (n parts of
+ * what is left); the arrays are copied. Rows that are not given are as high as their content. The
+ * space between is the gap of zl_ui_set_pad. Children fill the cells one after another, or say
+ * where they are: zl_ui_set_cell. place: ZL_UI_PLACE_STRETCH (default), START, CENTER, END. */
+#define ZL_UI_FR(n)     ((zl_coord)(-20000 - (n)))
+bool zl_ui_set_grid(zl_ui_obj *o, const zl_coord *cols, int n_cols, const zl_coord *rows, int n_rows);
+void zl_ui_set_cell(zl_ui_obj *child, int col, int row, int cols, int rows);
+void zl_ui_set_cell_place(zl_ui_obj *child, uint8_t across, uint8_t down);
+void zl_ui_set_margin(zl_ui_obj *o, int left, int top, int right, int bottom);
+void zl_ui_set_min_size(zl_ui_obj *o, zl_coord w, zl_coord h);      /* 0 = no limit */
+void zl_ui_set_max_size(zl_ui_obj *o, zl_coord w, zl_coord h);
+/* Right to left for Urdu, Arabic, Hebrew: the places of everything inside are mirrored. What a
+ * widget draws itself (a slider, a chart) stays. */
+void zl_ui_set_rtl(zl_ui_obj *o, bool on);
 void zl_ui_set_layout(zl_ui_obj *o, uint8_t layout, uint8_t place, uint8_t cross, bool wrap);
 void zl_ui_set_grow(zl_ui_obj *o, uint8_t grow);
 void zl_ui_set_flag(zl_ui_obj *o, uint16_t f, bool on);
@@ -579,6 +607,7 @@ zl_ui_obj *zl_ui_icon_create(zl_ui_obj *parent, const char *symbol, const zl_ui_
  * Both can be given to zl_ui_anim() as they are. The widget keeps its size and cuts what is outside. */
 void zl_ui_image_set_angle(zl_ui_obj *im, int32_t angle);
 void zl_ui_image_set_zoom(zl_ui_obj *im, int32_t zoom);
+void zl_ui_image_set_pinch(zl_ui_obj *im, bool on);      /* two fingers zoom and turn it (zl_ui_touch) */
 /* A picture that is a button: CLICKED. pressed, checked: other pictures, or NULL. With a checked
  * picture it stays on when it is clicked (zl_ui_is_checked, VALUE_CHANGED). */
 zl_ui_obj *zl_ui_imgbutton_create(zl_ui_obj *parent, const zl_ui_image_dsc *img, const zl_ui_image_dsc *pressed, const zl_ui_image_dsc *checked);
@@ -880,7 +909,7 @@ const char *zl_ui_tr(const char *text);
  * pressed, focused, checked or disabled. What a state does not set stays as in NORMAL (or as the
  * theme has it). It costs memory only for the widgets that use it (about 100 bytes a state).
  * With a transition the change between two states takes ms. */
-enum { ZL_UI_STATE_NORMAL, ZL_UI_STATE_CHECKED, ZL_UI_STATE_FOCUSED, ZL_UI_STATE_PRESSED, ZL_UI_STATE_DISABLED, ZL_UI_STATES };
+enum { ZL_UI_STATE_NORMAL, ZL_UI_STATE_CHECKED, ZL_UI_STATE_FOCUSED, ZL_UI_STATE_PRESSED, ZL_UI_STATE_DISABLED, ZL_UI_STATE_HOVER, ZL_UI_STATES };
 enum { ZL_UI_SIDE_LEFT = 1, ZL_UI_SIDE_TOP = 2, ZL_UI_SIDE_RIGHT = 4, ZL_UI_SIDE_BOTTOM = 8, ZL_UI_SIDE_ALL = 15 };
 void zl_ui_look_fill(zl_ui_obj *o, uint8_t state, zl_color c);
 void zl_ui_look_gradient(zl_ui_obj *o, uint8_t state, const zl_ui_gradient *g);

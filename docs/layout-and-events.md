@@ -53,6 +53,33 @@ void build_buttons(zl_ui_obj *parent)
 }
 ```
 
+## A grid
+
+![A dashboard in a grid, and the same from right to left](../screenshots/grid.png)
+
+```c
+#include "zl_ui.h"
+
+void screen(zl_ui_obj *parent)
+{
+	static const zl_coord cols[] = { ZL_UI_FR(1), ZL_UI_FR(1), 80 };       /* two equal parts, then 80 px */
+	static const zl_coord rows[] = { ZL_UI_CONTENT, ZL_UI_FR(1) };
+	zl_ui_set_grid(parent, cols, 3, rows, 2);
+	zl_ui_label_create(parent, "Speed");                                   /* the next free cell */
+	zl_ui_obj *b = zl_ui_button_create(parent, "Stop");
+	zl_ui_set_cell(b, 1, 0, 2, 1);                                         /* column 1, row 0, 2 columns, 1 row */
+	zl_ui_set_cell_place(b, ZL_UI_PLACE_END, ZL_UI_PLACE_CENTER);
+}
+```
+
+Columns and rows are in px, `ZL_UI_PCT`, `ZL_UI_CONTENT` (as big as what is in it) or `ZL_UI_FR(n)` (n parts of what is left). Rows you do not give are as high as their content. The space between cells is the gap of `zl_ui_set_pad`.
+
+`zl_ui_set_margin(o, left, top, right, bottom)` keeps space around one widget; `zl_ui_set_min_size`, `zl_ui_set_max_size` limit it (0 = no limit).
+
+## Right to left
+
+`zl_ui_set_rtl(zl_ui_screen(), true)` mirrors the places of everything inside: for Urdu, Arabic and Hebrew. It works with rows, columns, grids and fixed positions. What a widget draws itself (a slider, a chart) stays. Urdu and Arabic text runs from right to left by itself, also without this.
+
 ## Sizes
 
 | Size | Means |
@@ -106,6 +133,8 @@ void add_start(zl_ui_obj *parent)
 | `ZL_UI_EV_LONG_REPEAT` | then ten times a second while it is held (a + button that keeps counting) |
 | `ZL_UI_EV_DOUBLE_CLICKED`, `TRIPLE_CLICKED` | the second and third click within 0.35 s, after their `CLICKED` |
 | `ZL_UI_EV_SWIPE` | a quick straight stroke; `e->param` is `ZL_UI_SWIPE_LEFT`, `RIGHT`, `UP` or `DOWN`. It goes to the widget under the finger and to all around it, so one callback on the screen sees every swipe. Not sent when a list scrolled or a slider moved |
+| `ZL_UI_EV_HOVER_IN`, `HOVER_OUT` | a mouse is over the widget, or left it (your port calls `zl_ui_hover(x, y)`) |
+| `ZL_UI_EV_PINCH`, `ROTATE` | two fingers: `e->param` is the zoom since they came down (256 = 100 %, 0 = they came down now) or the turn in tenths of a degree. Like a swipe it goes to the widget and all around it. Your port calls `zl_ui_touch(x, y, fingers)` instead of `zl_ui_pointer` |
 | `ZL_UI_EV_SCREEN_LOADED` | to a new screen when it is completely there |
 | `ZL_UI_EV_PRESSED`, `PRESSING`, `RELEASED` | the finger, step by step |
 | `ZL_UI_EV_READY` | input is complete: PIN typed, swipe finished, ENTER in a text area |
@@ -219,6 +248,8 @@ void build_gauge(zl_ui_obj *parent)
 Call zerolag-ui from **one** task or thread. From an interrupt or another task, only store the value and let a timer show it.
 
 ## Buttons and encoders instead of touch
+
+`zl_ui_focus_group(dialog)` keeps NEXT and PREV inside one object, for example one page of an encoder menu; `NULL` ends it.
 
 `zl_ui_key()` takes keys. `ZL_UI_KEY_NEXT` and `ZL_UI_KEY_PREV` move the focus, `LEFT` / `RIGHT` change a value, `ENTER` clicks.
 

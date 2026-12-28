@@ -60,6 +60,7 @@ screens: all build/lite-gallery
 	build/codes screenshots
 	build/looks screenshots
 	build/more screenshots
+	build/grid screenshots
 	build/google_fonts screenshots
 	build/svg_icons screenshots
 	build/notices screenshots build/tmp

@@ -41,6 +41,11 @@ typedef struct {
 	struct zl_ui_ownc *ownc;
 	void (*ownc_fn)(zl_ui_obj *o, int what);   /* ZL_UI_OWNC_* */
 	bool ownc_dirty;
+	struct zl_ui_ext *ext;                     /* margins, grids... of single objects (w_grid.c) */
+	void (*grid_fn)(zl_ui_obj *o, const zl_ui_area *in, int aw, int ah, bool place, int *w, int *h);
+	bool any_rtl;
+	zl_ui_obj *hover, *group;
+	uint8_t touches; float pinch_d, pinch_a; zl_ui_obj *pinch;
 	struct zl_ui_bind *binds;                  /* widgets that follow a variable (w_bind.c) */
 	void (*bind_fn)(zl_ui_obj *o, bool gone);
 	char *clip;                                /* what the text areas copied */
@@ -72,6 +77,18 @@ void zl_ui_layout_all(void);
 bool zl_ui_area_in(const zl_ui_area *a, int x, int y);
 void zl_ui_draw_obj_box(zl_ui_obj *o, zl_ui_draw *d);
 void zl_ui_blend_px(zl_ui_draw *d, int x, int y, zl_color c, unsigned a);   /* already clipped */
+
+typedef struct zl_ui_ext {
+	struct zl_ui_ext *next;
+	zl_ui_obj *o;
+	zl_coord ml, mt, mr, mb, min_h, max_h;
+	zl_coord *track;                               /* of a grid: nc columns, then nr rows */
+	uint8_t nc, nr, cs, rs, ax, ay;
+	int8_t col, row;                               /* of a child: its cell, col -1 = the next free one */
+} zl_ui_ext;
+static inline zl_ui_ext *zl_ui_ext_of(const zl_ui_obj *o) { if (!o->extra) return NULL; zl_ui_ext *e = G.ext; while (e && e->o != o) e = e->next; return e; }
+void zl_ui_outer_size(zl_ui_obj *o, int pw, int ph, int *w, int *h);     /* with its margins */
+void zl_ui_place_outer(zl_ui_obj *o, int x, int y, int w, int h);
 
 /* Text helpers. fx: spacing, lines and coloured pieces of the text that is measured or drawn now
  * (set by the label for a moment). */

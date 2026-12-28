@@ -462,7 +462,7 @@ zl_ui_obj *zl_ui_card_create(zl_ui_obj *parent) { return zl_ui_obj_make(&card_cl
 
 /* ================================================================== image, icon, avatar */
 
-typedef struct { zl_ui_obj o; const zl_ui_image_dsc *img, *fr; const uint16_t *ms; zl_color tint; uint16_t n, zoom; int16_t angle; } image_t;
+typedef struct { zl_ui_obj o; const zl_ui_image_dsc *img, *fr; const uint16_t *ms; zl_color tint; uint16_t n, zoom, zoom0; int16_t angle, angle0; } image_t;
 static void img_content(zl_ui_obj *o, zl_coord *w, zl_coord *h)
 {
 	image_t *i = (image_t *)o;
@@ -484,7 +484,8 @@ static void img_draw(zl_ui_obj *o, zl_ui_draw *d)
 	zl_ui_draw_image(d, (o->a.x0 + o->a.x1 - i->img->w) / 2, (o->a.y0 + o->a.y1 - i->img->h) / 2, i->img,
 	                 i->img->fmt == ZL_UI_IMG_A8 || i->img->fmt == ZL_UI_IMG_A1 ? (i->tint ? i->tint : o->st.text) : i->tint, 255);
 }
-static const zl_ui_class image_class = { .name = "image", .keep_size = 1, .size = sizeof(image_t), .draw = img_draw, .content = img_content };
+static void img_event(zl_ui_obj *o, zl_ui_event *e);
+static const zl_ui_class image_class = { .name = "image", .keep_size = 1, .size = sizeof(image_t), .event = img_event, .draw = img_draw, .content = img_content };
 zl_ui_obj *zl_ui_image_create(zl_ui_obj *parent, const zl_ui_image_dsc *img)
 {
 	zl_ui_obj *o = zl_ui_obj_make(&image_class, zl_ui_or_screen(parent));
@@ -494,6 +495,15 @@ zl_ui_obj *zl_ui_image_create(zl_ui_obj *parent, const zl_ui_image_dsc *img)
 void zl_ui_image_set_angle(zl_ui_obj *o, int32_t a) { ((image_t *)o)->angle = (int16_t)(a % 3600); zl_ui_invalidate(o); }
 void zl_ui_image_set_zoom(zl_ui_obj *o, int32_t z) { ((image_t *)o)->zoom = (uint16_t)ZCLAMP(z, 0, 65535); zl_ui_invalidate(o); }
 
+void zl_ui_image_set_pinch(zl_ui_obj *o, bool on) { ((image_t *)o)->zoom0 = on; }
+static void img_event(zl_ui_obj *o, zl_ui_event *e)
+{
+	image_t *i = (image_t *)o;
+	if (!i->zoom0 || (e->code != ZL_UI_EV_PINCH && e->code != ZL_UI_EV_ROTATE)) return;
+	if (e->code == ZL_UI_EV_PINCH && !e->param) { i->zoom0 = i->zoom ? i->zoom : (uint16_t)ZMIN(zl_ui_aw(&o->a) * 256 / ZMAX(1, i->img->w), zl_ui_ah(&o->a) * 256 / ZMAX(1, i->img->h)); i->angle0 = i->angle; }
+	else if (e->code == ZL_UI_EV_PINCH) zl_ui_image_set_zoom(o, ZCLAMP((int32_t)i->zoom0 * e->param / 256, 26, 5120));
+	else zl_ui_image_set_angle(o, i->angle0 + e->param);
+}
 typedef struct { zl_ui_obj o; const zl_ui_image_dsc *img[3]; } imgb_t;
 static void imgb_content(zl_ui_obj *o, zl_coord *w, zl_coord *h) { const zl_ui_image_dsc *m = ((imgb_t *)o)->img[0]; *w = (zl_coord)(m ? m->w : 0); *h = (zl_coord)(m ? m->h : 0); }
 static void imgb_draw(zl_ui_obj *o, zl_ui_draw *d)

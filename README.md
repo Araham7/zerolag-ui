@@ -37,6 +37,8 @@ All screens: [**gallery**](docs/gallery.md). Languages: [**docs/languages.md**](
 - **Round and shaped screens**: give a table of the visible part of each row (`zl_ui_display.visible`, made by zerolag-ui Studio) and nothing outside the glass is drawn or sent ([porting.md](docs/porting.md#round-and-shaped-screens)).
 - **A look for every widget**: gradients (straight at any angle, radial, conic), glow and hard shadows, outlines, single border sides, a picture behind it, and another look while pressed, focused, checked or disabled, with a soft change ([how](docs/widgets.md#a-look-of-its-own)).
 - **Variables and languages**: bind a slider, a gauge and a text to one variable and they stay the same; show or enable a widget by a value; texts in several languages from one table ([how](docs/layout-and-events.md#variables)).
+- **Layout**: rows, columns, wrapping, and a **grid** (px, percent, content, parts of what is left; cells over several columns and rows), margins, right to left for Urdu and Arabic ([how](docs/layout-and-events.md#a-grid)).
+- **Two fingers and a mouse**: pinch and turn, hover.
 - **Touch, buttons, rotary encoder and keyboard**, moving screen changes, scrolling with momentum and snap, long press, double click, swipe, animations, timers.
 - **Design screens by drag and drop**: [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio) is the visual designer for zerolag-ui: all 80 widgets, 194 icons, 20 themes, 20+ languages, Google Fonts and the lite widgets, drag and drop, move, resize, several screens, undo, saved as JSON. It runs in the browser on phone, tablet and PC ([open it](https://araham7.github.io/zerolag-ui-studio/)).
 - **Two editions**:

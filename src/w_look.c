@@ -28,7 +28,7 @@ static looks_t *find(const zl_ui_obj *o) { for (looks_t *n = G.looks; n; n = n->
 static uint8_t state_of(const zl_ui_obj *o)
 {
 	return (uint8_t)((o->flags & ZL_UI_CHECKED ? 1 << ZL_UI_STATE_CHECKED : 0) | (o->flags & ZL_UI_FOCUSED ? 1 << ZL_UI_STATE_FOCUSED : 0) |
-		(o->flags & ZL_UI_PRESSED ? 1 << ZL_UI_STATE_PRESSED : 0) | (o->flags & ZL_UI_DISABLED ? 1 << ZL_UI_STATE_DISABLED : 0));
+		(o->flags & ZL_UI_PRESSED ? 1 << ZL_UI_STATE_PRESSED : 0) | (o->flags & ZL_UI_DISABLED ? 1 << ZL_UI_STATE_DISABLED : 0) | (G.hover == o ? 1 << ZL_UI_STATE_HOVER : 0));
 }
 
 /* the look in a state: normal, then what checked, focused, pressed, disabled change */
@@ -40,7 +40,9 @@ static void merge(const looks_t *n, uint8_t st, look_t *r)
 	r->sh_size = o->st.shadow; r->sh_opa = 70; r->sh_y = (int8_t)(o->st.shadow / 3); r->sh_color = G.theme.shadow;
 	r->bd_w = o->st.border_w; r->bd_color = o->st.border; r->bd_sides = ZL_UI_SIDE_ALL;
 	bool own_press = n->l[ZL_UI_STATE_PRESSED] && n->l[ZL_UI_STATE_PRESSED]->has & (HAS_FILL | HAS_IMAGE);
-	for (int s = 0; s < ZL_UI_STATES; s++) {
+	static const uint8_t ORDER[ZL_UI_STATES] = { ZL_UI_STATE_NORMAL, ZL_UI_STATE_CHECKED, ZL_UI_STATE_HOVER, ZL_UI_STATE_FOCUSED, ZL_UI_STATE_PRESSED, ZL_UI_STATE_DISABLED };
+	for (int i = 0; i < ZL_UI_STATES; i++) {
+		int s = ORDER[i];
 		const look_t *l = n->l[s];
 		if (!l || (s && !(st >> s & 1))) continue;
 		if (l->has & HAS_FILL) { r->g = l->g; if (!(l->has & HAS_IMAGE)) { r->img = NULL; } }
