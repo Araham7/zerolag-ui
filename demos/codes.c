@@ -23,7 +23,7 @@ static zl_ui_obj *page(const char *title, uint8_t bg, const char *t)
 	zl_ui_obj *c = shots_box(s, ZL_UI_LAYOUT_COLUMN, true, true);
 	zl_ui_button_create(c, t);
 	zl_ui_slider_create(c, 0, 100, bg);
-	zl_ui_set_checked(zl_ui_checkbox_create(c, "Night mode"), true, false);
+	zl_ui_set_checked(zl_ui_checkbox_create(c, "Night mode"), true);
 	return s;
 }
 
