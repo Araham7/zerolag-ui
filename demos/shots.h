@@ -54,7 +54,7 @@ static int shots_sizes(const char *out, const char *name, void (*build)(bool big
 }
 
 /* build() is drawn at w x h in every theme, side by side in one picture */
-static int shots_themes(const char *out, const char *name, int w, int h, void (*build)(bool big))
+static inline int shots_themes(const char *out, const char *name, int w, int h, void (*build)(bool big))
 {
 	enum { COLS = 5, GAP = 8 };
 	zl_ui_sim sim;

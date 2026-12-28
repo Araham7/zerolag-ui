@@ -47,6 +47,7 @@ test: all build/lite-gallery
 	@for t in $(TST); do echo "== $$t"; $$t || exit 1; done
 	@echo "== build/lite-gallery"; build/lite-gallery build/tmp
 	@if command -v python3 >/dev/null; then echo "== tests/svg-icons-test.py"; python3 tests/svg-icons-test.py; else echo "no python3: tools/svg-icons.py not tested"; fi
+	@if command -v python3 >/dev/null; then echo "== tests/codes-test.py"; python3 tests/codes-test.py; fi
 
 screens: all build/lite-gallery
 	@mkdir -p screenshots build/tmp
@@ -56,6 +57,7 @@ screens: all build/lite-gallery
 	build/icons screenshots
 	build/panel screenshots
 	build/drive screenshots
+	build/codes screenshots
 	build/google_fonts screenshots
 	build/svg_icons screenshots
 	build/notices screenshots build/tmp

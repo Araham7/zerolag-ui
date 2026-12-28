@@ -1,6 +1,6 @@
 # Widgets
 
-zerolag-ui has **76 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
+zerolag-ui has **78 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
 
 Want to try a screen layout with the mouse first? Use [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio), the drag and drop designer for these widgets, in the browser.
 
@@ -343,6 +343,22 @@ After a fault, a lost connection (no update for 1 second, `zl_ui_drive_set_timeo
 
 > **This is an operating panel, not a safety function.** The Quick stop button is a command over the bus. An emergency stop needs its own hardware (a safety relay or the drive's STO input). The logic is tested against a pretend drive on the PC, not yet with a real one.
 
+## 13. Codes to scan (2)
+
+![QR code and barcodes](../screenshots/phone-19-codes.png)
+
+| Widget | Create | Notes |
+|---|---|---|
+| QR code | `zl_ui_qrcode_create(p, "https://...")` | any text, Hindi too; `zl_ui_qrcode_set(q, text)` (false = too long), `zl_ui_qrcode_set_level(q, ZL_UI_QR_HIGH)`: how much of it may be dirty or covered (7, 15, 25 or 30 %) |
+| Barcode | `zl_ui_barcode_create(p, ZL_UI_BARCODE_EAN13, "890123456789")` | `ZL_UI_BARCODE_128` (any ASCII), `EAN13`, `EAN8` (the check digit is added when it is missing), `39`; `zl_ui_barcode_set` (false = this text is no such code), `zl_ui_barcode_show_text(b, false)` |
+
+```c
+zl_ui_obj *q = zl_ui_qrcode_create(NULL, "WIFI:T:WPA;S:Workshop;P:secret;;");   /* a phone joins the Wi-Fi */
+zl_ui_set_size(q, 200, 200);
+```
+
+Codes are dark on light in every theme, because scanners want it so. Bars and squares are always whole pixels, so a code is a little smaller than its widget; when the widget is too small for one pixel per square, make it bigger or the text shorter. The biggest QR code holds 2953 bytes and needs 12 KB of the pool for a moment while it is made; `ZL_UI_QR_MAX_VERSION` in `zl_ui_conf.h` makes the limit smaller. The tests read 32 codes back with a real reader (zxing); not yet scanned with a phone from a real LCD.
+
 ## Dark theme
 
 The same widgets in dark colors (`zl_ui_theme_auto(&t, w, h, true)`):
@@ -371,6 +387,7 @@ The same pages on a 240x320 ESP32 style screen, with the small size class picked
 | App shell | 5 |
 | Machine and door panels | 5 |
 | Live signals and motor drives | 2 |
-| **Total** | **76** |
+| Codes to scan | 2 |
+| **Total** | **78** |
 
 The lite edition for Uno / Nano / Mega has its own 51 widgets and 259 icons: see [lite.md](lite.md).

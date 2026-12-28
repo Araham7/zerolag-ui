@@ -195,8 +195,14 @@ enum {
 	ZL_UI_EV_PRESSED = 1, ZL_UI_EV_PRESSING, ZL_UI_EV_RELEASED, ZL_UI_EV_CLICKED,
 	ZL_UI_EV_LONG_PRESSED, ZL_UI_EV_PRESS_LOST, ZL_UI_EV_VALUE_CHANGED, ZL_UI_EV_SCROLL,
 	ZL_UI_EV_FOCUSED, ZL_UI_EV_DEFOCUSED, ZL_UI_EV_KEY, ZL_UI_EV_READY, ZL_UI_EV_CANCEL,
-	ZL_UI_EV_DELETE, ZL_UI_EV_LAYOUT, ZL_UI_EV_THEME
+	ZL_UI_EV_DELETE, ZL_UI_EV_LAYOUT, ZL_UI_EV_THEME,
+	ZL_UI_EV_DOUBLE_CLICKED,                   /* after the second CLICKED at the same place */
+	ZL_UI_EV_TRIPLE_CLICKED,
+	ZL_UI_EV_LONG_REPEAT,                      /* again and again while held, after LONG_PRESSED */
+	ZL_UI_EV_SWIPE,                            /* param = ZL_UI_SWIPE_*; goes to the widget and all around it, up to the screen */
+	ZL_UI_EV_SCREEN_LOADED                     /* to a new screen when it is completely there */
 };
+enum { ZL_UI_SWIPE_LEFT = 1, ZL_UI_SWIPE_RIGHT, ZL_UI_SWIPE_UP, ZL_UI_SWIPE_DOWN };
 
 /* Keys for keypads, encoders and keyboards (printable keys use their Unicode value). */
 enum {
@@ -327,6 +333,14 @@ zl_ui_obj *zl_ui_screen(void);                 /* the active screen */
 zl_ui_obj *zl_ui_top_layer(void);              /* above the screen: popups, toasts */
 zl_ui_obj *zl_ui_screen_create(void);          /* a new screen (not shown yet) */
 void zl_ui_screen_load(zl_ui_obj *scr);
+/* The same with a movement. MOVE: both screens move; OVER: the new one comes over the old one;
+ * AWAY: the old one leaves and shows the new one; FADE. The name says where they move to.
+ * del_old: free the old screen when it is gone. No touch until it is over (ms, 0 = at once). */
+enum { ZL_UI_SCR_NONE, ZL_UI_SCR_FADE, ZL_UI_SCR_MOVE_LEFT, ZL_UI_SCR_MOVE_RIGHT, ZL_UI_SCR_MOVE_UP, ZL_UI_SCR_MOVE_DOWN,
+       ZL_UI_SCR_OVER_LEFT, ZL_UI_SCR_OVER_RIGHT, ZL_UI_SCR_OVER_UP, ZL_UI_SCR_OVER_DOWN,
+       ZL_UI_SCR_AWAY_LEFT, ZL_UI_SCR_AWAY_RIGHT, ZL_UI_SCR_AWAY_UP, ZL_UI_SCR_AWAY_DOWN };
+void zl_ui_screen_load_anim(zl_ui_obj *scr, uint8_t anim, uint32_t ms, bool del_old);
+bool zl_ui_screen_moving(void);
 
 /* Port calls: input as it comes, and tick from the main loop. */
 void zl_ui_pointer(zl_coord x, zl_coord y, bool down);
@@ -767,6 +781,22 @@ void zl_ui_drive_set_timeout(zl_ui_obj *dr, uint32_t ms);            /* no updat
  * then Target, Start, Stop, Reset, Quick stop, Remote, Warn(ing), Target (reached), Limit. */
 enum { ZL_UI_DRIVE_TEXTS = 18 };
 void zl_ui_drive_set_texts(zl_ui_obj *dr, const char *const *texts);
+
+/* ------------------------------------------------------------------ widgets: codes to scan */
+
+/* QR code of any text (UTF-8). Dark on light in every theme, because scanners want it so
+ * (ZL_UI_C_BACK and ZL_UI_C_TEXT change it). The bigger the level, the more of it may be dirty;
+ * a higher one is taken by itself when it costs no space. false = the text is too long. */
+enum { ZL_UI_QR_LOW, ZL_UI_QR_MEDIUM, ZL_UI_QR_QUARTER, ZL_UI_QR_HIGH };     /* 7, 15, 25, 30 % */
+zl_ui_obj *zl_ui_qrcode_create(zl_ui_obj *parent, const char *text);
+bool zl_ui_qrcode_set(zl_ui_obj *qr, const char *text);
+void zl_ui_qrcode_set_level(zl_ui_obj *qr, uint8_t level);
+/* Barcode. 128: ASCII; EAN-13 / EAN-8: digits, the last one (check digit) is added when it is
+ * missing; 39: capitals, digits and - . $ / + % space. false = this text is no such code. */
+enum { ZL_UI_BARCODE_128, ZL_UI_BARCODE_EAN13, ZL_UI_BARCODE_EAN8, ZL_UI_BARCODE_39 };
+zl_ui_obj *zl_ui_barcode_create(zl_ui_obj *parent, uint8_t kind, const char *text);
+bool zl_ui_barcode_set(zl_ui_obj *bc, const char *text);
+void zl_ui_barcode_show_text(zl_ui_obj *bc, bool on);
 
 #ifdef __cplusplus
 }

@@ -37,6 +37,23 @@
 #define ZL_UI_SCROLL_THRESHOLD 8
 #endif
 
+/* Two clicks within this time are a double click; a held widget repeats this often; a
+ * swipe is at least so long (px). */
+#ifndef ZL_UI_DOUBLE_CLICK_MS
+#define ZL_UI_DOUBLE_CLICK_MS 350
+#endif
+#ifndef ZL_UI_REPEAT_MS
+#define ZL_UI_REPEAT_MS 100
+#endif
+#ifndef ZL_UI_SWIPE_MIN
+#define ZL_UI_SWIPE_MIN 50
+#endif
+
+/* Biggest QR code (1 to 40). 40 holds 2953 bytes and needs 12 KB of the pool while it is made. */
+#ifndef ZL_UI_QR_MAX_VERSION
+#define ZL_UI_QR_MAX_VERSION 40
+#endif
+
 /* Fonts that are compiled in (each costs flash). Set to 0 to drop one. */
 #ifndef ZL_UI_FONT_12
 #define ZL_UI_FONT_12 1

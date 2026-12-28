@@ -103,6 +103,10 @@ void add_start(zl_ui_obj *parent)
 | `ZL_UI_EV_CLICKED` | pressed and let go on the widget (or ENTER on the focused one) |
 | `ZL_UI_EV_VALUE_CHANGED` | the user changed a slider, switch, dropdown, tab, text... |
 | `ZL_UI_EV_LONG_PRESSED` | held for half a second |
+| `ZL_UI_EV_LONG_REPEAT` | then ten times a second while it is held (a + button that keeps counting) |
+| `ZL_UI_EV_DOUBLE_CLICKED`, `TRIPLE_CLICKED` | the second and third click within 0.35 s, after their `CLICKED` |
+| `ZL_UI_EV_SWIPE` | a quick straight stroke; `e->param` is `ZL_UI_SWIPE_LEFT`, `RIGHT`, `UP` or `DOWN`. It goes to the widget under the finger and to all around it, so one callback on the screen sees every swipe. Not sent when a list scrolled or a slider moved |
+| `ZL_UI_EV_SCREEN_LOADED` | to a new screen when it is completely there |
 | `ZL_UI_EV_PRESSED`, `PRESSING`, `RELEASED` | the finger, step by step |
 | `ZL_UI_EV_READY` | input is complete: PIN typed, swipe finished, ENTER in a text area |
 | `ZL_UI_EV_CANCEL` | closed or went back: app bar icon, alert banner, notification |
@@ -110,6 +114,42 @@ void add_start(zl_ui_obj *parent)
 | `ZL_UI_EV_FOCUSED`, `DEFOCUSED` | the focus came or left |
 
 Deleting widgets inside a callback is safe, also the one that is sending the event.
+
+## Go to another screen
+
+`zl_ui_screen_load(scr)` changes at once. With a movement:
+
+```c
+#include "zl_ui.h"
+
+static zl_ui_obj *settings;
+
+static void on_swipe(zl_ui_obj *o, zl_ui_event *e)
+{
+	(void)o;
+	if (e->code == ZL_UI_EV_SWIPE && e->param == ZL_UI_SWIPE_LEFT)
+		zl_ui_screen_load_anim(settings, ZL_UI_SCR_MOVE_LEFT, 250, false);
+}
+
+void screen(zl_ui_obj *parent)
+{
+	settings = zl_ui_screen_create();
+	zl_ui_label_create(settings, "Settings");
+	zl_ui_label_create(parent, "Swipe to the left");
+	zl_ui_set_cb(parent, on_swipe, NULL);
+}
+```
+
+![Six movements, halfway](../screenshots/screen-moves.png)
+
+| Movement | What you see |
+|---|---|
+| `ZL_UI_SCR_MOVE_LEFT` (`RIGHT`, `UP`, `DOWN`) | both screens move |
+| `ZL_UI_SCR_OVER_LEFT` ... | the new screen comes over the old one |
+| `ZL_UI_SCR_AWAY_LEFT` ... | the old screen leaves and shows the new one |
+| `ZL_UI_SCR_FADE` | the new one appears slowly |
+
+The last argument `true` deletes the old screen when it is gone. Until the movement is over nothing reacts to touch. Every step draws the whole screen: over a slow SPI bus use a short time (150 ms) or none.
 
 ## Change widgets from your code
 

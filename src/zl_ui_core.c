@@ -58,6 +58,8 @@ static void forget(zl_ui_obj *o)
 	if (in_tree(o, G.press)) G.press = NULL;
 	if (in_tree(o, G.scroll)) { G.scroll = NULL; G.scrolling = false; }
 	if (in_tree(o, G.focus)) G.focus = NULL;
+	if (in_tree(o, G.hit)) G.hit = NULL;
+	if (in_tree(o, G.click)) G.click = NULL;
 }
 
 static void del_rec(zl_ui_obj *o)
@@ -141,12 +143,14 @@ static bool defer(zl_ui_obj *o, zl_ui_obj *scan)
 	G.layout_dirty = true;
 	if (in_tree(o, G.press)) G.press = NULL;           /* no more input for it */
 	if (in_tree(o, G.focus)) G.focus = NULL;
+	if (in_tree(o, G.hit)) G.hit = NULL;
+	if (in_tree(o, G.click)) G.click = NULL;
 	return true;
 }
 
 void zl_ui_obj_del(zl_ui_obj *o)
 {
-	if (!o || o == G.scr || o == G.top) return;
+	if (!o || o == G.scr || o == G.top || o == G.old) return;
 	if (o->dying) return;                              /* already on its way out */
 	if (event_depth && defer(o, o)) return;
 	unlink_free(o);
@@ -258,9 +262,11 @@ static void restyle(zl_ui_obj *o)
 	for (zl_ui_obj *c = o->child; c; c = c->next) restyle(c);
 }
 
+static void screen_done(void);
 void zl_ui_set_theme(const zl_ui_theme *t)
 {
 	G.theme = *t;
+	if (G.old) screen_done();
 	if (G.scr) { restyle(G.scr); G.scr->st.bg = t->bg; G.scr->st.bg_opa = 255; }
 	if (G.top) restyle(G.top);
 	if (G.ownc) G.ownc_fn(NULL, ZL_UI_OWNC_THEME);
@@ -306,12 +312,59 @@ zl_ui_display *zl_ui_display_get(void) { return G.disp; }
 zl_ui_obj *zl_ui_screen(void) { return G.scr; }
 zl_ui_obj *zl_ui_top_layer(void) { return G.top; }
 zl_ui_obj *zl_ui_screen_create(void) { return make_screen(); }
-void zl_ui_screen_load(zl_ui_obj *s)
+static zl_ui_area full_area(void) { return (zl_ui_area){ 0, 0, G.disp->w, G.disp->h }; }
+static void screen_done(void)                          /* the movement is over: only the new screen is left */
 {
+	zl_ui_obj *old = G.old;
+	zl_ui_area all = full_area();
+	G.old = NULL;
+	if (!old) return;
+	old->a = G.scr->a = all;
+	G.scr->st.opa = 255;
+	G.layout_dirty = true;
+	if (G.sc_del) zl_ui_obj_del(old);
+	zl_ui_invalidate_area(&all);
+	zl_ui_send(G.scr, ZL_UI_EV_SCREEN_LOADED, 0);
+}
+void zl_ui_screen_load(zl_ui_obj *s) { zl_ui_screen_load_anim(s, ZL_UI_SCR_NONE, 0, false); }
+bool zl_ui_screen_moving(void) { return G.old != NULL; }
+
+static int32_t ease(uint8_t e, int32_t t);
+static void screen_place(uint32_t el)
+{
+	int t = el >= G.sc_ms ? 1024 : ease(ZL_UI_EASE_OUT, (int32_t)(el * 1024 / G.sc_ms));
+	int k = G.sc_anim - ZL_UI_SCR_MOVE_LEFT, dir = k & 3, kind = k >> 2, W = G.disp->w, H = G.disp->h;
+	zl_ui_area all = full_area();
+	if (G.sc_anim == ZL_UI_SCR_FADE) G.scr->st.opa = (uint8_t)ZMIN(255, t / 4);
+	else {
+		int dx = dir == 0 ? -W : dir == 1 ? W : 0, dy = dir == 2 ? -H : dir == 3 ? H : 0;
+		int ox = dx * t / 1024, oy = dy * t / 1024, nx = ox - dx, ny = oy - dy;
+		if (kind == 1) ox = oy = 0;
+		if (kind == 2) nx = ny = 0;
+		G.old->a = (zl_ui_area){ (zl_coord)ox, (zl_coord)oy, (zl_coord)(ox + W), (zl_coord)(oy + H) };
+		G.scr->a = (zl_ui_area){ (zl_coord)nx, (zl_coord)ny, (zl_coord)(nx + W), (zl_coord)(ny + H) };
+		G.layout_dirty = true;
+	}
+	zl_ui_invalidate_area(&all);
+}
+void zl_ui_screen_load_anim(zl_ui_obj *s, uint8_t anim, uint32_t ms, bool del_old)
+{
+	if (!s) return;
+	if (G.old) screen_done();                          /* the last one is still moving */
+	if (s == G.scr) return;
 	forget(G.scr);
+	zl_ui_obj *old = G.scr;
+	zl_ui_area all = full_area();
 	G.scr = s;
 	G.layout_dirty = true;
-	zl_ui_invalidate_area(&s->a);
+	if (anim == ZL_UI_SCR_NONE || anim > ZL_UI_SCR_AWAY_DOWN || !ms) {
+		if (del_old) zl_ui_obj_del(old);
+		zl_ui_invalidate_area(&all);
+		zl_ui_send(s, ZL_UI_EV_SCREEN_LOADED, 0);
+		return;
+	}
+	G.old = old; G.sc_anim = anim; G.sc_del = del_old; G.sc_t0 = G.now; G.sc_ms = ms;
+	screen_place(0);
 }
 uint32_t zl_ui_now(void) { return G.now; }
 void zl_ui_set_render_on_input(bool on) { G.render_on_input = on; }
@@ -412,7 +465,7 @@ bool zl_ui_on_show(const zl_ui_obj *o)
 {
 	for (;; o = o->parent) {
 		if (o->flags & ZL_UI_HIDDEN) return false;
-		if (!o->parent) return o == G.scr || o == G.top;
+		if (!o->parent) return o == G.scr || o == G.top || o == G.old;
 	}
 }
 
@@ -587,6 +640,7 @@ void zl_ui_layout_all(void)
 	for (int i = 0; i < 4 && G.layout_dirty; i++) {
 		G.layout_dirty = false;
 		layout_obj(G.scr);
+		if (G.old) layout_obj(G.old);
 		layout_obj(G.top);
 	}
 }
@@ -702,7 +756,10 @@ void zl_ui_refresh(void)
 			zl_ui_draw d = { buf, ds->fmt, box, { 0, 0, 0, 0 }, 255, ds->gpu, ds->visible };
 			d.clip = d.buf_a;
 			if (d.gpu && d.gpu->begin) d.gpu->begin(d.gpu, &d);
+			bool under = G.old && G.sc_anim < ZL_UI_SCR_AWAY_LEFT;
+			if (under) draw_tree(G.old, &d, &d.buf_a);
 			draw_tree(G.scr, &d, &d.buf_a);
+			if (G.old && !under) draw_tree(G.old, &d, &d.buf_a);
 			draw_tree(G.top, &d, &d.buf_a);
 			if (d.gpu && d.gpu->end) d.gpu->end(d.gpu, &d);
 			ds->flush(ds, &d.buf_a, buf);
@@ -819,10 +876,35 @@ static void snap(zl_ui_obj *o)
 	zl_ui_scroll_to(o, hx ? (zl_coord)t : o->scroll_x, hx ? o->scroll_y : (zl_coord)t, true);
 }
 
+/* the finger left the screen: was it a quick straight drag that nothing used? */
+static bool swipe(void)
+{
+	int dx = G.px - G.sx, dy = G.py - G.sy, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+	bool hor = ax > ay;
+	if (!G.hit || ZMAX(ax, ay) < ZL_UI_SWIPE_MIN || ZMAX(ax, ay) < 2 * ZMIN(ax, ay) || G.now - G.press_t > 700) return false;
+	if (G.press && (G.press->flags & ZL_UI_PRESS_LOCK)) return false;                       /* a slider and the like */
+	if (G.scrolling && G.scroll && !!(G.scroll->flags & ZL_UI_SCROLL_X) == hor) return false;   /* it scrolled that way */
+	int dir = hor ? (dx < 0 ? ZL_UI_SWIPE_LEFT : ZL_UI_SWIPE_RIGHT) : dy < 0 ? ZL_UI_SWIPE_UP : ZL_UI_SWIPE_DOWN;
+	zl_ui_event e = { ZL_UI_EV_SWIPE, G.hit, G.px, G.py, 0, dir };
+	for (zl_ui_obj *p = G.hit; p && G.hit; p = p->parent) {
+		if (p->cls->event) p->cls->event(p, &e);
+		if (p->cb) p->cb(p, &e);
+	}
+	return true;
+}
+
+static void many_clicks(zl_ui_obj *p)
+{
+	G.clicks = G.click == p && G.now - G.click_t <= ZL_UI_DOUBLE_CLICK_MS ? (uint8_t)(G.clicks % 3 + 1) : 1;
+	G.click = p; G.click_t = G.now;
+	if (G.clicks > 1) zl_ui_send(p, G.clicks == 2 ? ZL_UI_EV_DOUBLE_CLICKED : ZL_UI_EV_TRIPLE_CLICKED, 0);
+}
+
 static void press_redraw(zl_ui_obj *o) { if (!o->cls->own_press) zl_ui_invalidate(o); }
 
 void zl_ui_pointer(zl_coord x, zl_coord y, bool down)
 {
+	if (G.old) down = false;                           /* screens are moving: no touch */
 	int dx = x - G.px, dy = y - G.py;
 	G.px = x; G.py = y;
 	event_depth++;
@@ -832,7 +914,7 @@ void zl_ui_pointer(zl_coord x, zl_coord y, bool down)
 		zl_ui_obj *h = NULL;
 		if (G.top->child) { h = hit(G.top, x, y); if (h == G.top) h = NULL; }
 		if (!h) h = hit(G.scr, x, y);
-		G.press = NULL; G.scroll = NULL;
+		G.press = NULL; G.scroll = NULL; G.hit = h;
 		for (zl_ui_obj *p = h; p; p = p->parent)
 			if ((p->flags & ZL_UI_CLICKABLE) && !(p->flags & ZL_UI_DISABLED)) { G.press = p; break; }
 		for (zl_ui_obj *p = h; p; p = p->parent)
@@ -883,6 +965,7 @@ void zl_ui_pointer(zl_coord x, zl_coord y, bool down)
 		}
 	} else if (!down && G.down) {
 		G.down = false;
+		bool swiped = swipe();
 		if (G.scrolling && G.scroll) {
 			zl_ui_obj *s = G.scroll;
 			bool hx = s->flags & ZL_UI_SCROLL_X;
@@ -905,12 +988,13 @@ void zl_ui_pointer(zl_coord x, zl_coord y, bool down)
 			p->flags &= ~ZL_UI_PRESSED;
 			press_redraw(p);
 			zl_ui_send(p, ZL_UI_EV_RELEASED, 0);
-			if (in && !G.long_sent && G.press == p) {
+			if (in && !G.long_sent && !swiped && G.press == p) {
 				if (p->flags & ZL_UI_CHECKABLE) {
 					p->flags ^= ZL_UI_CHECKED;
 					zl_ui_send(p, ZL_UI_EV_VALUE_CHANGED, 0);
 				}
 				if (G.press == p) zl_ui_send(p, ZL_UI_EV_CLICKED, 0);
+				if (G.press == p) many_clicks(p);
 			}
 			G.press = NULL;
 		}
@@ -1050,9 +1134,13 @@ void zl_ui_tick(uint32_t now)
 	G.now = now;
 	event_depth++;
 	if (G.down && G.press && !G.scrolling && !G.long_sent && now - G.press_t >= ZL_UI_LONG_PRESS_MS) {
-		G.long_sent = true;
+		G.long_sent = true; G.repeat_t = now;
 		zl_ui_send(G.press, ZL_UI_EV_LONG_PRESSED, 0);
+	} else if (G.down && G.press && G.long_sent && G.press_inside && now - G.repeat_t >= ZL_UI_REPEAT_MS) {
+		G.repeat_t = now;
+		zl_ui_send(G.press, ZL_UI_EV_LONG_REPEAT, 0);
 	}
+	if (G.old) { if (now - G.sc_t0 >= G.sc_ms) screen_done(); else screen_place(now - G.sc_t0); }
 	zl_ui_timer_tick(now);
 	zl_ui_anim_tick(now);
 	event_depth--;

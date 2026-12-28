@@ -26,6 +26,12 @@ typedef struct {
 	uint32_t press_t, move_t;
 	bool down, scrolling, long_sent, press_inside;
 	zl_ui_obj *focus;
+	zl_ui_obj *hit, *click;                    /* pressed place (for swipes); last clicked widget */
+	uint32_t click_t, repeat_t;
+	uint8_t clicks;
+	zl_ui_obj *old;                            /* a screen that is leaving */
+	uint8_t sc_anim; bool sc_del;
+	uint32_t sc_t0, sc_ms;
 	uint8_t buf_idx;
 	zl_ui_stats stats;
 	uint32_t (*clock_us)(void);

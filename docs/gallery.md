@@ -26,7 +26,7 @@ Fonts made by `tools/google-font.py` from their name ([google-fonts.md](google-f
 |---|---|---|
 | ![Latin fonts](../screenshots/google-fonts-1-latin.png) | ![Other scripts](../screenshots/google-fonts-2-scripts.png) | ![Widgets in Poppins](../screenshots/google-fonts-3-widgets.png) |
 
-## Full edition: 76 widgets
+## Full edition: 78 widgets
 
 ### Basic widgets: label, buttons, checkbox, radio, switch, LED, badge, chip, card, icon, avatar, divider, line
 
@@ -125,6 +125,12 @@ Moving (`demos/notices.c`): the marquee in English, Hindi and Urdu, and only the
 | ![17-scope phone dark](../screenshots/phone-17-scope-dark.png) | ![17-scope esp32 dark](../screenshots/esp32-17-scope-dark.png) |
 | ![18-drive phone](../screenshots/phone-18-drive.png) | ![18-drive esp32](../screenshots/esp32-18-drive.png) |
 | ![18-drive phone dark](../screenshots/phone-18-drive-dark.png) | ![18-drive esp32 dark](../screenshots/esp32-18-drive-dark.png) |
+| ![19-codes phone](../screenshots/phone-19-codes.png) | ![19-codes esp32](../screenshots/esp32-19-codes.png) |
+| ![19-codes phone dark](../screenshots/phone-19-codes-dark.png) | ![19-codes esp32 dark](../screenshots/esp32-19-codes-dark.png) |
+
+Screens that move, halfway:
+
+![Six movements, halfway](../screenshots/screen-moves.png)
 
 ### Icons made from SVG files (or React icons)
 
