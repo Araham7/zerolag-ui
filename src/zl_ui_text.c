@@ -110,7 +110,7 @@ void zl_ui_text_metrics(const char *s, const zl_ui_font *f, int *asc, int *lh)
 			if (o->base > a) a = o->base;
 			if (o->line_h - o->base > dsc) dsc = o->line_h - o->base;
 		}
-	*asc = a; *lh = a + dsc;
+	*asc = a; *lh = a + dsc;                               /* the label adds its line spacing where lines are placed */
 }
 
 static zl_ui_pg pg[ZL_UI_SHAPE_MAX + 32];
@@ -125,11 +125,12 @@ static int lay_width(const char *s, int n, const zl_ui_font *f)
 	return (int)((w + 32) >> 6);
 }
 
+const zl_ui_text_fx *zl_ui_fx;
 static int adv(const zl_ui_font *f, uint32_t cp)
 {
 	const zl_ui_glyph *g = zl_ui_glyph_get(f, cp, NULL);
 	if (!g) g = zl_ui_glyph_get(f, '?', NULL);
-	return g ? g->adv : 0;
+	return (g ? g->adv : 0) + (zl_ui_fx ? zl_ui_fx->letter : 0);
 }
 
 int zl_ui_text_width(const char *s, const zl_ui_font *f, int n)
@@ -255,6 +256,8 @@ void zl_ui_text_size(const char *s, const zl_ui_font *f, zl_coord max_w, bool wr
 	int w = 0, h = 0, lw, asc, LH;
 	if (!s || !*s) { *pw = 0; *ph = f->line_h; return; }
 	zl_ui_text_metrics(s, f, &asc, &LH);
+	int gap = zl_ui_fx ? zl_ui_fx->line : 0;
+	LH += gap; h = -gap;
 	while (1) {
 		int n = zl_ui_text_line_end(s, f, max_w, wrap, &lw);
 		if (lw > w) w = lw;
@@ -371,8 +374,10 @@ static void draw_run(zl_ui_draw *d, int x, int y, const char *s, int n, const zl
 {
 	const char *e = s + n;
 	while (s < e && *s) {
+		zl_color k = c;
+		if (zl_ui_fx && zl_ui_fx->n) { long at = s - zl_ui_fx->base; for (int i = 0; i < zl_ui_fx->n; i++) if (at >= zl_ui_fx->run[i].from && at < zl_ui_fx->run[i].to) k = zl_ui_fx->run[i].c; }
 		uint32_t cp = zl_ui_utf8_next(&s);
-		zl_ui_draw_glyph(d, x, y, f, cp, c, opa);
+		zl_ui_draw_glyph(d, x, y, f, cp, k, opa);
 		x += adv(f, cp);
 	}
 }
@@ -403,6 +408,7 @@ void zl_ui_draw_text(zl_ui_draw *d, const zl_ui_area *a, const char *s, const zl
 	if (!s || !f) return;
 	int asc, LH;
 	zl_ui_text_metrics(s, f, &asc, &LH);
+	if (zl_ui_fx) LH += zl_ui_fx->line;
 	int maxw = a->x1 - a->x0, y = a->y0;
 	bool wrap = flags & ZL_UI_TEXT_WRAP;
 	if (flags & ZL_UI_TEXT_VCENTER) {
@@ -427,6 +433,13 @@ void zl_ui_draw_text(zl_ui_draw *d, const zl_ui_area *a, const char *s, const zl
 		int x = a->x0 + (al == ZL_UI_ALIGN_CENTER ? (maxw - lw) / 2 : al == ZL_UI_ALIGN_RIGHT ? maxw - lw : 0);
 		if (complex_text(s, n)) draw_complex(d, x, y + asc - f->base, s, n, f, c, opa);
 		else draw_run(d, x, y + asc - f->base, s, n, f, c, opa);
+		if (zl_ui_fx && zl_ui_fx->deco && lw > 0) {
+			int t = ZMAX(1, f->line_h / 14);
+			zl_ui_area u = { (zl_coord)x, (zl_coord)(y + asc + t), (zl_coord)(x + lw), (zl_coord)(y + asc + 2 * t) }, k = u;
+			k.y0 = (zl_coord)(y + asc - f->base * 3 / 10); k.y1 = (zl_coord)(k.y0 + t);
+			if (zl_ui_fx->deco & ZL_UI_UNDERLINE) zl_ui_draw_rect(d, &u, c, opa, 0);
+			if (zl_ui_fx->deco & ZL_UI_STRIKE) zl_ui_draw_rect(d, &k, c, opa, 0);
+		}
 		y += LH;
 		s += n;
 		if (*s == '\n' || *s == ' ') s++;

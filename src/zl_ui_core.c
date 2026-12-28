@@ -70,6 +70,7 @@ static void del_rec(zl_ui_obj *o)
 	zl_ui_send(o, ZL_UI_EV_DELETE, 0);
 	if (G.obj_gone) G.obj_gone(o);
 	if (o->colored) G.ownc_fn(o, ZL_UI_OWNC_GONE);
+	if (o->looked) G.look_fn(o, ZL_UI_LOOK_GONE, NULL, NULL);
 	if (o->cls->destroy) o->cls->destroy(o);
 	zl_ui_free(o);
 }
@@ -444,12 +445,14 @@ static void invalidate_clipped(const zl_ui_obj *o, zl_ui_area a)
 	if (a.x1 > a.x0) zl_ui_invalidate_area(&a);
 }
 
+static void grow(zl_ui_area *a, int n) { a->x0 -= n; a->y0 -= n; a->x1 += n; a->y1 += n; }
 void zl_ui_invalidate(zl_ui_obj *o)
 {
 	if (!o || G.in_refresh) return;
 	zl_ui_area a = o->a;
 	int s = o->st.shadow;
 	if (s) { a.x0 -= s; a.y0 -= s; a.x1 += s; a.y1 += s + s / 3; }
+	if (o->looked) grow(&a, G.look_fn(o, ZL_UI_LOOK_EXT, NULL, NULL));
 	if (o->flags & ZL_UI_FOCUSED) { a.x0 -= 4; a.y0 -= 4; a.x1 += 4; a.y1 += 4; }
 	invalidate_clipped(o, a);
 }
@@ -669,6 +672,7 @@ static void draw_tree(zl_ui_obj *o, zl_ui_draw *d, const zl_ui_area *clip)
 	zl_ui_area ext = o->a, cl;
 	int s = o->st.shadow;
 	if (s) { ext.x0 -= s; ext.y0 -= s; ext.x1 += s; ext.y1 += s + s / 3; }
+	if (o->looked) grow(&ext, G.look_fn(o, ZL_UI_LOOK_EXT, NULL, NULL));
 	if (o->flags & ZL_UI_FOCUSED) { ext.x0 -= 4; ext.y0 -= 4; ext.x1 += 4; ext.y1 += 4; }
 	if (!zl_ui_area_clip(&cl, &ext, clip)) return;
 	uint8_t save_opa = d->opa;
@@ -676,7 +680,9 @@ static void draw_tree(zl_ui_obj *o, zl_ui_draw *d, const zl_ui_area *clip)
 	if (o->flags & ZL_UI_DISABLED) d->opa = zl_ui_opa_mul(d->opa, 128);
 	if (d->opa < 2) { d->opa = save_opa; return; }
 	d->clip = cl;
-	zl_ui_draw_obj_box(o, d);
+	zl_color text = o->st.text;
+	if (o->looked) { zl_color t = text; G.look_fn(o, ZL_UI_LOOK_DRAW, d, &t); o->st.text = t; }
+	else zl_ui_draw_obj_box(o, d);
 	if (o->cls->draw) o->cls->draw(o, d);
 	zl_ui_area ccl;
 	bool show_children = (o->flags & ZL_UI_NO_CLIP) ? zl_ui_area_clip(&ccl, &ext, clip) || true
@@ -686,6 +692,7 @@ static void draw_tree(zl_ui_obj *o, zl_ui_draw *d, const zl_ui_area *clip)
 		for (zl_ui_obj *c = o->child; c; c = c->next) draw_tree(c, d, &ccl);
 	d->clip = cl;
 	if (o->cls->draw_post) o->cls->draw_post(o, d);
+	o->st.text = text;
 	/* scroll bar while this one scrolls */
 	if ((o->flags & ZL_UI_SCROLLABLE) && G.scroll == o && !o->own_bar) {
 		zl_ui_area in; zl_ui_inner(o, &in);
@@ -900,7 +907,7 @@ static void many_clicks(zl_ui_obj *p)
 	if (G.clicks > 1) zl_ui_send(p, G.clicks == 2 ? ZL_UI_EV_DOUBLE_CLICKED : ZL_UI_EV_TRIPLE_CLICKED, 0);
 }
 
-static void press_redraw(zl_ui_obj *o) { if (!o->cls->own_press) zl_ui_invalidate(o); }
+static void press_redraw(zl_ui_obj *o) { if (!o->cls->own_press || o->looked) zl_ui_invalidate(o); }
 
 void zl_ui_pointer(zl_coord x, zl_coord y, bool down)
 {
@@ -1143,6 +1150,7 @@ void zl_ui_tick(uint32_t now)
 	if (G.old) { if (now - G.sc_t0 >= G.sc_ms) screen_done(); else screen_place(now - G.sc_t0); }
 	zl_ui_timer_tick(now);
 	zl_ui_anim_tick(now);
+	if (G.looks) G.look_fn(NULL, ZL_UI_LOOK_TICK, NULL, NULL);
 	event_depth--;
 	flush_deletes();
 	zl_ui_refresh();

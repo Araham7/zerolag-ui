@@ -7,17 +7,22 @@
 
 /* ================================================================== label */
 
-typedef struct { zl_ui_obj o; char *text; uint8_t mode; int16_t off; } label_t;
+typedef struct { zl_ui_obj o; char *text; uint8_t mode; int16_t off; zl_ui_text_fx *fx; } label_t;
+/* the label's own spacing, lines and colors, only while its text is measured or drawn */
+#define FX(l) (zl_ui_fx = (l)->fx)
+#define NOFX() (zl_ui_fx = NULL)
 
 static void label_content(zl_ui_obj *o, zl_coord *w, zl_coord *h)
 {
 	label_t *l = (label_t *)o;
 	zl_coord tw, th;
 	bool wrap = l->mode == ZL_UI_LABEL_WRAP && *w > 0;
+	FX(l);
 	zl_ui_text_size(l->text, zl_ui_own_font(o), wrap ? *w : 32000, wrap, &tw, &th);
 	if (l->mode != ZL_UI_LABEL_WRAP && o->w == ZL_UI_CONTENT && tw > *w && *w > 0 && l->mode != ZL_UI_LABEL_CLIP) tw = *w;
 	if (l->mode == ZL_UI_LABEL_DOTS || l->mode == ZL_UI_LABEL_SCROLL) th = zl_ui_own_font(o)->line_h;
 	*w = tw; *h = th;
+	NOFX();
 }
 
 static void label_draw(zl_ui_obj *o, zl_ui_draw *d)
@@ -26,15 +31,78 @@ static void label_draw(zl_ui_obj *o, zl_ui_draw *d)
 	zl_ui_area in;
 	zl_ui_inner(o, &in);
 	uint8_t f = l->mode == ZL_UI_LABEL_WRAP ? ZL_UI_TEXT_WRAP : l->mode == ZL_UI_LABEL_DOTS ? ZL_UI_TEXT_DOTS : 0;
+	FX(l);
 	if (zl_ui_ah(&in) > zl_ui_own_font(o)->line_h + 2 && l->mode != ZL_UI_LABEL_WRAP) f |= ZL_UI_TEXT_VCENTER;
 	if (l->mode == ZL_UI_LABEL_SCROLL && l->off) { in.x0 -= l->off; in.x1 = (zl_coord)(in.x0 + zl_ui_text_width(l->text, zl_ui_own_font(o), -1) + 4); }
 	zl_ui_area save = d->clip;
 	zl_ui_area_clip(&d->clip, &d->clip, &o->a);
 	zl_ui_draw_text(d, &in, l->text, zl_ui_own_font(o), zl_ui_own_text(o), 255, o->st.text_align, f);
+	NOFX();
 	d->clip = save;
 }
 
-static void label_destroy(zl_ui_obj *o) { zl_ui_free(((label_t *)o)->text); }
+static void label_destroy(zl_ui_obj *o)
+{
+	label_t *l = (label_t *)o;
+	zl_ui_free(l->text);
+	if (l->fx) { zl_ui_free(l->fx->run); zl_ui_free(l->fx->raw); zl_ui_free(l->fx); }
+}
+static zl_ui_text_fx *label_fx(label_t *l)
+{
+	if (!l->fx && (l->fx = zl_ui_alloc(sizeof *l->fx))) memset(l->fx, 0, sizeof *l->fx);
+	G.layout_dirty = true;
+	zl_ui_invalidate(&l->o);
+	return l->fx;
+}
+static int hexd(char c) { return c >= '0' && c <= '9' ? c - '0' : (c | 32) >= 'a' && (c | 32) <= 'f' ? (c | 32) - 'a' + 10 : -1; }
+/* "[#rrggbb]" at s -> its length, else 0 */
+static int tag(const char *s, zl_color *c)
+{
+	if (s[0] != '[' || s[1] != '#') return 0;
+	*c = 0;
+	for (int i = 2; i < 8; i++) { int h = hexd(s[i]); if (h < 0) return 0; *c = *c << 4 | (zl_color)h; }
+	return s[8] == ']' ? 9 : 0;
+}
+/* takes the marks out of the text and remembers the pieces */
+static void label_parse(label_t *l)
+{
+	zl_ui_text_fx *x = l->fx;
+	zl_color c;
+	int n = 0, open = -1;
+	zl_ui_free(x->run); x->run = NULL; x->n = 0;
+	for (const char *s = x->raw; *s; s++) n += tag(s, &c) > 0;
+	n = ZMIN(n, 200);
+	if (n && !(x->run = zl_ui_alloc(sizeof(zl_ui_run) * (size_t)n))) n = 0;
+	char *o = l->text;
+	for (const char *s = x->raw; *s; ) {
+		int k = tag(s, &c);
+		bool end = !strncmp(s, "[/]", 3);
+		if ((k || end) && open >= 0) { x->run[open].to = (uint16_t)(o - l->text); open = -1; }
+		if (end) { s += 3; continue; }
+		if (k) { if (x->n < n) { open = x->n++; x->run[open].from = (uint16_t)(o - l->text); x->run[open].to = 0xffff; x->run[open].c = c; } s += k; continue; }
+		if (s[0] == '[' && s[1] == '[') s++;
+		*o++ = *s++;
+	}
+	*o = 0;
+	x->base = l->text;
+}
+void zl_ui_label_set_spacing(zl_ui_obj *o, int8_t letter, int8_t line) { zl_ui_text_fx *x = label_fx((label_t *)o); if (x) { x->letter = letter; x->line = line; } }
+void zl_ui_label_set_decor(zl_ui_obj *o, uint8_t deco) { zl_ui_text_fx *x = label_fx((label_t *)o); if (x) x->deco = deco; }
+void zl_ui_label_set_markup(zl_ui_obj *o, bool on)
+{
+	label_t *l = (label_t *)o;
+	zl_ui_text_fx *x = label_fx(l);
+	if (!x || x->markup == on) return;
+	if (on) {
+		if (!(x->raw = zl_ui_strdup(l->text ? l->text : ""))) return;
+		x->markup = true;
+		label_parse(l);
+	} else {
+		char *raw = x->raw;
+		x->markup = false; x->raw = NULL; x->n = 0;
+		zl_ui_free(l->text); l->text = raw;
+	}
+}
 static void label_style(zl_ui_obj *o) { (void)o; }
 
 static const zl_ui_class label_class = { .name = "label", .size = sizeof(label_t), .style = label_style,
@@ -50,11 +118,14 @@ zl_ui_obj *zl_ui_label_create(zl_ui_obj *parent, const char *text)
 void zl_ui_label_set_text(zl_ui_obj *o, const char *t)
 {
 	label_t *l = (label_t *)o;
-	if (l->text && t && !strcmp(l->text, t)) return;
-	char *n = zl_ui_strdup(t);
-	if (!n) return;
+	bool mark = l->fx && l->fx->markup;
+	const char *was = mark ? l->fx->raw : l->text;
+	if (was && t && !strcmp(was, t)) return;
+	char *n = zl_ui_strdup(t), *raw = mark ? zl_ui_strdup(t) : NULL;
+	if (!n || (mark && !raw)) { zl_ui_free(n); zl_ui_free(raw); return; }
 	zl_ui_free(l->text);
 	l->text = n;
+	if (mark) { zl_ui_free(l->fx->raw); l->fx->raw = raw; label_parse(l); }
 	zl_ui_invalidate(o);
 	G.layout_dirty = true;
 }

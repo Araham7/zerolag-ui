@@ -259,19 +259,57 @@ void zl_ui_draw_border(zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t o
 	}
 }
 
-void zl_ui_draw_shadow(zl_ui_draw *d, const zl_ui_area *a0, zl_color c, uint8_t opa, int r, int size)
+void zl_ui_draw_shadow(zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t opa, int r, int size) { zl_ui_draw_shadow_at(d, a, c, opa, r, size, 0, size / 3); }
+
+void zl_ui_draw_gradient(zl_ui_draw *d, const zl_ui_area *a, const zl_ui_gradient *g, uint8_t opa, int r)
+{
+	zl_ui_area cl;
+	zl_color lut[256];
+	int n = ZMIN(g->stops, ZL_UI_STOPS);
+	if (n < 1 || !zl_ui_area_clip(&cl, a, &d->clip)) return;
+	for (int i = 0, k = 0; i < 256; i++) {
+		while (k < n - 1 && i >= g->at[k + 1]) k++;
+		int p = g->at[k], q = k < n - 1 ? g->at[k + 1] : p;
+		lut[i] = i <= p || q <= p ? g->color[k] : zl_ui_mix(g->color[k], g->color[k + 1], (uint8_t)((i - p) * 255 / (q - p)));
+	}
+	r = fix_radius(a, r);
+	float cx = (a->x0 + a->x1) * .5f, cy = (a->y0 + a->y1) * .5f, hx = (a->x1 - a->x0) * .5f, hy = (a->y1 - a->y0) * .5f;
+	float an = g->angle * 0.01745329252f, dx = cosf(an), dy = sinf(an);
+	float len = fabsf(dx) * hx + fabsf(dy) * hy, k1 = 127.5f / ZMAX(len, .5f), kr = 255.f / sqrtf(hx * hx + hy * hy);
+	for (int y = cl.y0; y < cl.y1; y++) {
+		float py = y + .5f - cy;
+		bool edge = r && (y < a->y0 + r || y >= a->y1 - r);
+		for (int x = cl.x0, e; x < cl.x1; x = e) {
+			float px = x + .5f - cx, t;
+			e = x + 1;
+			if (g->kind == ZL_UI_GRAD_LINEAR) {
+				t = 127.5f + (px * dx + py * dy) * k1;
+				if (!edge && fabsf(dx) < .0005f) e = cl.x1;                    /* straight down: whole rows */
+			} else if (g->kind == ZL_UI_GRAD_RADIAL) t = sqrtf(px * px + py * py) * kr;
+			else { t = (atan2f(py, px) - an) * (1.f / 6.2831853f); t = (t - floorf(t)) * 255.f; }
+			int i = t < 0 ? 0 : t > 255 ? 255 : (int)t;
+			unsigned v = opa;
+			if (edge && (x < a->x0 + r || x >= a->x1 - r)) { v = cov(sd_rrect(x + .5f, y + .5f, cx, cy, hx, hy, (float)r)) * opa / 255; if (!v) continue; }
+			span(d, y, x, e, lut[i], v);
+		}
+	}
+}
+
+void zl_ui_draw_shadow_at(zl_ui_draw *d, const zl_ui_area *a0, zl_color c, uint8_t opa, int r, int size, int dx, int dy)
 {
 	if (size <= 0) return;
-	int dy = size / 3;
-	zl_ui_area a = { a0->x0, (zl_coord)(a0->y0 + dy), a0->x1, (zl_coord)(a0->y1 + dy) };
+	zl_ui_area a = { (zl_coord)(a0->x0 + dx), (zl_coord)(a0->y0 + dy), (zl_coord)(a0->x1 + dx), (zl_coord)(a0->y1 + dy) };
 	zl_ui_area ext = { (zl_coord)(a.x0 - size), (zl_coord)(a.y0 - size), (zl_coord)(a.x1 + size), (zl_coord)(a.y1 + size) }, cl;
 	if (!zl_ui_area_clip(&cl, &ext, &d->clip)) return;
 	r = fix_radius(&a, r);
-	if (GPU(d, shadow) && d->gpu->shadow(d->gpu, d, a0, c, eff(d, opa), r, size)) return;
+	if (GPU(d, shadow) && !dx && dy == size / 3 && d->gpu->shadow(d->gpu, d, a0, c, eff(d, opa), r, size)) return;
 	float cx = (a.x0 + a.x1) * .5f, cy = (a.y0 + a.y1) * .5f, hx = (a.x1 - a.x0) * .5f, hy = (a.y1 - a.y0) * .5f;
 	for (int y = cl.y0; y < cl.y1; y++)
 		for (int x = cl.x0; x < cl.x1; x++) {
-			if (zl_ui_area_in(a0, x, y)) { x = ZMIN(a0->x1, cl.x1) - 1; continue; }  /* under the box */
+			if (zl_ui_area_in(a0, x, y) && (dy == size / 3 || sd_rrect(x + .5f, y + .5f, (a0->x0 + a0->x1) * .5f, (a0->y0 + a0->y1) * .5f, hx, hy, (float)r) < -1.f)) {  /* under the box */
+				if (dy == size / 3) x = ZMIN(a0->x1, cl.x1) - 1;
+				continue;
+			}
 			float dist = sd_rrect(x + .5f, y + .5f, cx, cy, hx, hy, (float)r);
 			if (dist >= size) continue;
 			float t = dist <= 0 ? 1.f : 1.f - dist / size;

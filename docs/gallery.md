@@ -127,6 +127,8 @@ Moving (`demos/notices.c`): the marquee in English, Hindi and Urdu, and only the
 | ![18-drive phone dark](../screenshots/phone-18-drive-dark.png) | ![18-drive esp32 dark](../screenshots/esp32-18-drive-dark.png) |
 | ![19-codes phone](../screenshots/phone-19-codes.png) | ![19-codes esp32](../screenshots/esp32-19-codes.png) |
 | ![19-codes phone dark](../screenshots/phone-19-codes-dark.png) | ![19-codes esp32 dark](../screenshots/esp32-19-codes-dark.png) |
+| ![20-looks phone](../screenshots/phone-20-looks.png) | ![20-looks esp32](../screenshots/esp32-20-looks.png) |
+| ![20-looks phone dark](../screenshots/phone-20-looks-dark.png) | ![20-looks esp32 dark](../screenshots/esp32-20-looks-dark.png) |
 
 Screens that move, halfway:
 

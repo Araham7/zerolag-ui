@@ -285,6 +285,7 @@ struct zl_ui_obj {
 	uint8_t own_bar : 1;                       /* internal: a scroll bar widget follows it */
 	uint8_t dying : 1;                         /* internal: deleted, waiting to be freed */
 	uint8_t colored : 1;                       /* internal: has colors of its own (zl_ui_set_color) */
+	uint8_t looked : 1;                        /* internal: has a look of its own (zl_ui_look_...) */
 	uint8_t grow;
 	zl_ui_style st;
 	zl_ui_cb cb;
@@ -497,6 +498,14 @@ void zl_ui_draw_rect(zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t opa
 void zl_ui_draw_rect_grad(zl_ui_draw *d, const zl_ui_area *a, zl_color top, zl_color bottom, uint8_t opa, int radius);
 void zl_ui_draw_border(zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t opa, int radius, int width);
 void zl_ui_draw_shadow(zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t opa, int radius, int size);
+void zl_ui_draw_shadow_at(zl_ui_draw *d, const zl_ui_area *a, zl_color c, uint8_t opa, int radius, int size, int dx, int dy);
+/* A gradient with 2 to 4 colors. at: where each color is, 0 (start) to 255 (end), rising.
+ * LINEAR: angle in degrees, 0 = to the right, 90 = down. RADIAL: from the middle to the
+ * corners. CONIC: around the middle, starting at angle. */
+enum { ZL_UI_GRAD_LINEAR, ZL_UI_GRAD_RADIAL, ZL_UI_GRAD_CONIC };
+#define ZL_UI_STOPS 4
+typedef struct { uint8_t kind, stops; int16_t angle; zl_color color[ZL_UI_STOPS]; uint8_t at[ZL_UI_STOPS]; } zl_ui_gradient;
+void zl_ui_draw_gradient(zl_ui_draw *d, const zl_ui_area *a, const zl_ui_gradient *g, uint8_t opa, int radius);
 void zl_ui_draw_circle(zl_ui_draw *d, int cx, int cy, int r, zl_color c, uint8_t opa);
 void zl_ui_draw_arc(zl_ui_draw *d, int cx, int cy, int r, int width, int start_deg, int end_deg,
                     zl_color c, uint8_t opa, bool round_ends);
@@ -523,6 +532,13 @@ zl_color zl_ui_hsv(uint16_t h, uint8_t s, uint8_t v);       /* h 0..359, s v 0..
 zl_ui_obj *zl_ui_label_create(zl_ui_obj *parent, const char *text);
 void zl_ui_label_set_text(zl_ui_obj *l, const char *text);
 void zl_ui_label_set_textf(zl_ui_obj *l, const char *fmt, ...);
+/* Px between letters and between lines (also negative); lines under or through the text. */
+enum { ZL_UI_UNDERLINE = 1, ZL_UI_STRIKE = 2 };
+void zl_ui_label_set_spacing(zl_ui_obj *l, int8_t letter, int8_t line);
+void zl_ui_label_set_decor(zl_ui_obj *l, uint8_t decor);
+/* Pieces of the text in their own color: "Speed [#ff8800]1450[/] rpm" ([[ = a real [). Also for
+ * later zl_ui_label_set_text. Letters that join (Hindi, Urdu) keep one color and no spacing. */
+void zl_ui_label_set_markup(zl_ui_obj *l, bool on);
 const char *zl_ui_label_get_text(const zl_ui_obj *l);
 enum { ZL_UI_LABEL_WRAP, ZL_UI_LABEL_CLIP, ZL_UI_LABEL_DOTS, ZL_UI_LABEL_SCROLL };
 void zl_ui_label_set_mode(zl_ui_obj *l, uint8_t mode);
@@ -781,6 +797,26 @@ void zl_ui_drive_set_timeout(zl_ui_obj *dr, uint32_t ms);            /* no updat
  * then Target, Start, Stop, Reset, Quick stop, Remote, Warn(ing), Target (reached), Limit. */
 enum { ZL_UI_DRIVE_TEXTS = 18 };
 void zl_ui_drive_set_texts(zl_ui_obj *dr, const char *const *texts);
+
+/* ------------------------------------------------------------------ the look of one widget */
+
+/* Every widget can have its own background, shadow, border... and another one while it is
+ * pressed, focused, checked or disabled. What a state does not set stays as in NORMAL (or as the
+ * theme has it). It costs memory only for the widgets that use it (about 100 bytes a state).
+ * With a transition the change between two states takes ms. */
+enum { ZL_UI_STATE_NORMAL, ZL_UI_STATE_CHECKED, ZL_UI_STATE_FOCUSED, ZL_UI_STATE_PRESSED, ZL_UI_STATE_DISABLED, ZL_UI_STATES };
+enum { ZL_UI_SIDE_LEFT = 1, ZL_UI_SIDE_TOP = 2, ZL_UI_SIDE_RIGHT = 4, ZL_UI_SIDE_BOTTOM = 8, ZL_UI_SIDE_ALL = 15 };
+void zl_ui_look_fill(zl_ui_obj *o, uint8_t state, zl_color c);
+void zl_ui_look_gradient(zl_ui_obj *o, uint8_t state, const zl_ui_gradient *g);
+void zl_ui_look_image(zl_ui_obj *o, uint8_t state, const zl_ui_image_dsc *img, bool tile);     /* in the middle, or again and again */
+void zl_ui_look_shadow(zl_ui_obj *o, uint8_t state, zl_color c, uint8_t opa, uint8_t size, int8_t dx, int8_t dy);
+void zl_ui_look_outline(zl_ui_obj *o, uint8_t state, zl_color c, uint8_t width, uint8_t gap);  /* a line around it, gap px away */
+void zl_ui_look_border(zl_ui_obj *o, uint8_t state, zl_color c, uint8_t width, uint8_t sides);
+void zl_ui_look_radius(zl_ui_obj *o, uint8_t state, uint8_t radius);
+void zl_ui_look_text(zl_ui_obj *o, uint8_t state, zl_color c);
+void zl_ui_look_opa(zl_ui_obj *o, uint8_t state, uint8_t opa);
+void zl_ui_look_transition(zl_ui_obj *o, uint16_t ms);
+void zl_ui_look_clear(zl_ui_obj *o);
 
 /* ------------------------------------------------------------------ widgets: codes to scan */
 

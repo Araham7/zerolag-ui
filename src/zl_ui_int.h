@@ -41,8 +41,12 @@ typedef struct {
 	struct zl_ui_ownc *ownc;
 	void (*ownc_fn)(zl_ui_obj *o, int what);   /* ZL_UI_OWNC_* */
 	bool ownc_dirty;
+	/* looks of single widgets (w_look.c) */
+	struct zl_ui_looks *looks;
+	int (*look_fn)(zl_ui_obj *o, int what, zl_ui_draw *d, zl_color *text);   /* ZL_UI_LOOK_* */
 } zl_ui_state;
 
+enum { ZL_UI_LOOK_GONE, ZL_UI_LOOK_DRAW, ZL_UI_LOOK_EXT, ZL_UI_LOOK_TICK };
 enum { ZL_UI_OWNC_GONE, ZL_UI_OWNC_PATCH, ZL_UI_OWNC_AGAIN, ZL_UI_OWNC_THEME };
 
 extern zl_ui_state zl_ui_g;
@@ -66,7 +70,11 @@ bool zl_ui_area_in(const zl_ui_area *a, int x, int y);
 void zl_ui_draw_obj_box(zl_ui_obj *o, zl_ui_draw *d);
 void zl_ui_blend_px(zl_ui_draw *d, int x, int y, zl_color c, unsigned a);   /* already clipped */
 
-/* Text helpers */
+/* Text helpers. fx: spacing, lines and coloured pieces of the text that is measured or drawn now
+ * (set by the label for a moment). */
+typedef struct { uint16_t from, to; zl_color c; } zl_ui_run;
+typedef struct { int8_t letter, line; uint8_t deco; bool markup; uint8_t n; zl_ui_run *run; char *raw; const char *base; } zl_ui_text_fx;
+extern const zl_ui_text_fx *zl_ui_fx;
 uint32_t zl_ui_utf8_next(const char **s);
 int  zl_ui_utf8_len(uint32_t cp);
 extern void (*zl_ui_thai_seg_fn)(const uint32_t *cp, int n, uint8_t *brk);   /* set by zl_ui_use_thai_words() */

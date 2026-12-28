@@ -64,6 +64,35 @@ static void on_change(zl_ui_obj *o, zl_ui_event *e)
 }
 ```
 
+## A look of its own
+
+![Gradients, shadows, outlines, text](../screenshots/phone-20-looks.png)
+
+Any widget can have its own background, shadow, outline, border, corners, text color and opacity, and another one for a state. What a state does not set stays as in `ZL_UI_STATE_NORMAL`, or as the theme has it.
+
+```c
+zl_ui_obj *b = zl_ui_button_create(NULL, "Start");
+zl_ui_gradient g = { ZL_UI_GRAD_LINEAR, 2, 45, { 0x4facfe, 0xc471f5 }, { 0, 255 } };   /* 45 degrees, 2 colors */
+zl_ui_look_gradient(b, ZL_UI_STATE_NORMAL, &g);
+zl_ui_look_shadow(b, ZL_UI_STATE_NORMAL, 0xc471f5, 180, 16, 0, 4);                     /* color, opacity, size, x, y */
+zl_ui_look_fill(b, ZL_UI_STATE_PRESSED, 0x22c55e);
+zl_ui_look_transition(b, 150);                                                         /* soft, 150 ms */
+```
+
+| Function | What it does |
+|---|---|
+| `zl_ui_look_fill`, `zl_ui_look_gradient` | one color; or 2 to 4 colors, `LINEAR` (any angle), `RADIAL`, `CONIC` |
+| `zl_ui_look_image(o, state, &img, tile)` | a picture behind the widget, once in the middle or as tiles |
+| `zl_ui_look_shadow(o, state, color, opa, size, dx, dy)` | glow (0, 0), or a shadow to one side |
+| `zl_ui_look_outline(o, state, color, width, gap)` | a line around the widget, with a gap |
+| `zl_ui_look_border(o, state, color, width, sides)` | `ZL_UI_SIDE_LEFT`, `TOP`, `RIGHT`, `BOTTOM` together with a pipe sign, or `ZL_UI_SIDE_ALL` |
+| `zl_ui_look_radius`, `_text`, `_opa` | corners, text color, opacity |
+| `zl_ui_look_transition(o, ms)`, `zl_ui_look_clear(o)` | soft change between states; back to the theme |
+
+States: `NORMAL`, then `CHECKED`, `FOCUSED`, `PRESSED`, `DISABLED`, each over the one before. The look is the box behind the widget; what the widget draws on it (a slider's track, a gauge's needle) keeps [its part colors](#things-all-widgets-share). Colors of a look stay when the theme changes. It takes about 100 bytes for each state you set, nothing for other widgets. Gradients at an angle, radial and conic are worked out for every pixel: on a small MCU use them for buttons and cards, not for a whole moving screen.
+
+A label can also have `zl_ui_label_set_spacing(l, letter, line)`, `zl_ui_label_set_decor(l, ZL_UI_UNDERLINE | ZL_UI_STRIKE)`, and colored pieces: `zl_ui_label_set_markup(l, true)` with the text `"Speed [#ff8800]1450[/] rpm"`. Scripts whose letters join (Hindi, Urdu, Bangla) keep one color and their own spacing.
+
 ## 1. Basic (15)
 
 ![Basic widgets](../screenshots/phone-01-basic.png)
