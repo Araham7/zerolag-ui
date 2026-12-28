@@ -26,6 +26,17 @@ static void pin(zl_ui_sim *sim)
 	CHECK(same_as_full(sim), "pin: partial = full redraw");
 	zl_ui_key('7'); zl_ui_pin_result(p, true);
 	CHECK(!zl_ui_pin_get(p)[0], "right: empty");
+	zl_ui_pin_clear(p); zl_ui_pin_set_ok(p, true); zl_ui_sim_wait(20); ready = 0;
+	zl_ui_sim_tap(p->a.x0 + w / 6, p->a.y1 - h / 8);
+	CHECK(ready == 0, "OK button without a digit does nothing");
+	zl_ui_key('1'); zl_ui_key('2'); zl_ui_key('3'); zl_ui_key('4'); zl_ui_sim_wait(20);
+	CHECK(ready == 0 && same_as_full(sim), "with an OK button the last digit is not the end; it is lit");
+	zl_ui_sim_tap(p->a.x0 + w / 6, p->a.y1 - h / 8);
+	CHECK(ready == 1 && !strcmp(zl_ui_pin_get(p), "1234"), "OK button: '%s' %d", zl_ui_pin_get(p), ready);
+	zl_ui_sim_tap(p->a.x0 + w / 2, p->a.y1 - h / 8); zl_ui_focus(p); zl_ui_key(ZL_UI_KEY_ENTER);
+	CHECK(ready == 2 && !strcmp(zl_ui_pin_get(p), "1234"), "Enter is OK, once: '%s' %d", zl_ui_pin_get(p), ready);
+	zl_ui_pin_result(p, true); zl_ui_sim_wait(20);
+	CHECK(same_as_full(sim), "right: the OK button is dim again");
 	CHECK(zl_ui_pin_create(NULL, 99) != NULL, "too many digits");
 	zl_ui_sim_wait(20);
 }

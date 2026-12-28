@@ -13,9 +13,11 @@ static zl_color track_color(void) { return G.theme.dark ? G.theme.surface2 : G.t
 /* ================================================================== PIN entry */
 
 #define PIN_MAX 12
-typedef struct { zl_ui_obj o; char pin[PIN_MAX + 1]; uint8_t digits, n, bad; int8_t key, hit; int16_t shake; } pin_t;
+typedef struct { zl_ui_obj o; char pin[PIN_MAX + 1]; uint8_t digits, n, bad, ok; int8_t key, hit; int16_t shake; } pin_t;
 
-static const char pad_keys[] = "123456789\0" "0<";     /* place 9 is empty, '<' = backspace */
+static const char pad_keys[] = "123456789\0" "0<";     /* '<' = backspace; place 9 is empty, or the OK button */
+#define PIN_OK 9
+static char pin_char(const zl_ui_obj *o, int i) { return i == PIN_OK && ((const pin_t *)o)->ok ? '=' : pad_keys[i]; }
 
 static int dots_h(void) { return G.theme.touch; }
 
@@ -33,6 +35,7 @@ static void pin_redraw_dots(zl_ui_obj *o)
 	zl_ui_area a = o->a;
 	a.y1 = (zl_coord)(a.y0 + zl_ui_pad_v(o) + dots_h());
 	zl_ui_invalidate_part(o, &a);
+	if (((pin_t *)o)->ok) { a = pin_key(o, PIN_OK); zl_ui_invalidate_part(o, &a); }   /* it lights up with the first digit */
 }
 static void pin_redraw_key(zl_ui_obj *o)
 {
@@ -45,13 +48,14 @@ static void pin_redraw_key(zl_ui_obj *o)
 static void pin_type(zl_ui_obj *o, char c)
 {
 	pin_t *p = (pin_t *)o;
+	if (c == '=') { if (p->n) zl_ui_send(o, ZL_UI_EV_READY, 0); return; }
 	if (c == '<') { if (p->n) p->pin[--p->n] = 0; }
 	else if (c >= '0' && c <= '9' && p->n < p->digits) p->pin[p->n++] = c;
 	else return;
 	p->bad = 0;
 	pin_redraw_dots(o);
 	zl_ui_send(o, ZL_UI_EV_VALUE_CHANGED, p->n);
-	if (p->n == p->digits && c != '<') zl_ui_send(o, ZL_UI_EV_READY, 0);
+	if (p->n == p->digits && c != '<' && !p->ok) zl_ui_send(o, ZL_UI_EV_READY, 0);
 }
 
 static void pin_event(zl_ui_obj *o, zl_ui_event *e)
@@ -62,7 +66,7 @@ static void pin_event(zl_ui_obj *o, zl_ui_event *e)
 		p->key = -1;
 		for (int i = 0; i < 12; i++) {
 			zl_ui_area a = pin_key(o, i);
-			if (pad_keys[i] && zl_ui_area_in(&a, e->x, e->y)) p->key = (int8_t)i;
+			if (pin_char(o, i) && zl_ui_area_in(&a, e->x, e->y)) p->key = (int8_t)i;
 		}
 		pin_redraw_key(o);
 	} else if (e->code == ZL_UI_EV_RELEASED || e->code == ZL_UI_EV_PRESS_LOST) {
@@ -70,8 +74,10 @@ static void pin_event(zl_ui_obj *o, zl_ui_event *e)
 		p->hit = p->key; p->key = -1;
 	} else if (e->code == ZL_UI_EV_CLICKED && p->hit >= 0) {  /* let go on the same key */
 		zl_ui_area a = pin_key(o, p->hit);
-		if (zl_ui_area_in(&a, e->x, e->y)) pin_type(o, pad_keys[p->hit]);
-	} else if (e->code == ZL_UI_EV_KEY) pin_type(o, e->key == ZL_UI_KEY_BACKSPACE ? '<' : e->key < 128 ? (char)e->key : 0);
+		char c = pin_char(o, p->hit);
+		p->hit = -1;                                     /* Enter clicks too: not the last key again */
+		if (zl_ui_area_in(&a, e->x, e->y)) pin_type(o, c);
+	} else if (e->code == ZL_UI_EV_KEY) { p->hit = -1; pin_type(o, e->key == ZL_UI_KEY_BACKSPACE ? '<' : e->key == ZL_UI_KEY_ENTER ? (p->ok ? '=' : 0) : e->key >= '0' && e->key <= '9' ? (char)e->key : 0); }
 }
 
 static void pin_content(zl_ui_obj *o, zl_coord *w, zl_coord *h)
@@ -95,14 +101,14 @@ static void pin_draw(zl_ui_obj *o, zl_ui_draw *d)
 		if (i >= p->n && !p->bad) zl_ui_draw_circle(d, x, cy, r - 2, o->parent->st.bg_opa ? o->parent->st.bg : t->bg, 255);
 	}
 	for (int i = 0; i < 12; i++) {
-		if (!pad_keys[i]) continue;
+		if (!pin_char(o, i)) continue;
 		zl_ui_area a = pin_key(o, i), cl;
 		if (!zl_ui_area_clip(&cl, &a, &d->clip)) continue;
-		bool pr = i == p->key;
+		bool pr = i == p->key || (i == PIN_OK && p->n);
 		char s[2] = { pad_keys[i], 0 };
-		zl_ui_draw_rect(d, &a, pr ? o->st.accent : i == 11 ? t->surface2 : t->surface, 255, t->radius);
+		zl_ui_draw_rect(d, &a, pr ? o->st.accent : i == 11 || i == PIN_OK ? t->surface2 : t->surface, 255, t->radius);
 		if (t->dark && !pr) zl_ui_draw_border(d, &a, t->border, 255, t->radius, 1);
-		zl_ui_draw_text(d, &a, i == 11 ? ZL_UI_SYM_BACKSPACE : s, t->title, pr ? zl_ui_on_color(o->st.accent) : zl_ui_own_text(o), 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
+		zl_ui_draw_text(d, &a, i == 11 ? ZL_UI_SYM_BACKSPACE : i == PIN_OK ? ZL_UI_SYM_OK : s, t->title, pr ? zl_ui_on_color(o->st.accent) : zl_ui_own_text(o), 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
 	}
 }
 
@@ -127,6 +133,7 @@ zl_ui_obj *zl_ui_pin_create(zl_ui_obj *parent, int digits)
 	if (o) ((pin_t *)o)->digits = (uint8_t)ZCLAMP(digits, 1, PIN_MAX);
 	return o;
 }
+void zl_ui_pin_set_ok(zl_ui_obj *o, bool on) { ((pin_t *)o)->ok = on; zl_ui_invalidate(o); }
 const char *zl_ui_pin_get(const zl_ui_obj *o) { return ((const pin_t *)o)->pin; }
 void zl_ui_pin_clear(zl_ui_obj *o) { pin_wipe(o); pin_redraw_dots(o); }
 void zl_ui_pin_result(zl_ui_obj *o, bool ok)

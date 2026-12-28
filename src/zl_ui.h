@@ -822,6 +822,9 @@ void zl_ui_shade_set_texts(zl_ui_obj *shade, const char *clear, const char *empt
 /* PIN entry: dots and a number pad. Event READY when all digits are typed; read them with
  * zl_ui_pin_get, then tell the user with zl_ui_pin_result (false = red shake; both empty it). */
 zl_ui_obj *zl_ui_pin_create(zl_ui_obj *parent, int digits);          /* 1..12 */
+/* A check mark button left of the 0: READY comes when it (or Enter) is pressed, not after the last
+ * digit, so the user can correct the PIN first. It can come with fewer digits. */
+void zl_ui_pin_set_ok(zl_ui_obj *pin, bool on);
 const char *zl_ui_pin_get(const zl_ui_obj *pin);
 void zl_ui_pin_result(zl_ui_obj *pin, bool ok);
 void zl_ui_pin_clear(zl_ui_obj *pin);

@@ -8,6 +8,7 @@ static void lock(bool big)
 	zl_ui_set_layout(s, ZL_UI_LAYOUT_COLUMN, ZL_UI_PLACE_CENTER, ZL_UI_PLACE_CENTER, false);
 	zl_ui_label_create(s, "Enter PIN");
 	zl_ui_obj *p = zl_ui_pin_create(s, 4);
+	zl_ui_pin_set_ok(p, true);
 	if (big) zl_ui_set_size(p, 340, 420);
 	zl_ui_focus(p); zl_ui_key('1'); zl_ui_key('2'); zl_ui_focus(NULL);
 	zl_ui_swipe_create(s, "Swipe to unlock");
