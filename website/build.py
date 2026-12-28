@@ -189,7 +189,7 @@ def toc_html(tokens):
 
 
 def live_demo():
-    src = [str(p) for d in ("src", "src/fonts") for p in sorted((ROOT / d).glob("*.c")) if "zl_ui_world" not in p.name and "thai" not in p.name]
+    src = [str(p) for d in ("src", "src/fonts") for p in sorted((ROOT / d).glob("*.c")) if "zl_ui_world" not in p.name and "thai" not in p.name and p.name not in ("zl_ui_pic.c", "zl_ui_ttf.c")]   # the demo opens no files
     subprocess.run([sys.executable, "-m", "ziglang", "cc", "-target", "wasm32-wasi", "-mexec-model=reactor", "-O2", "-std=c99", "-w",
                     f"-I{ROOT / 'src'}", *src, str(HERE / "live.c"), "-o", str(OUT / "live.wasm"),
                     "-Wl,--gc-sections", "-Wl,--export-dynamic", "-Wl,-z,stack-size=131072", "-s"], check=True)
