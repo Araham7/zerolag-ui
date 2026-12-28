@@ -92,7 +92,7 @@ Supported: rectangles with rounded corners, vertical gradients, borders, soft sh
 
 ## Text
 
-Fonts are 4-bit antialiased bitmaps, proportional, made by `tools/make-font.py` from DejaVu Sans: 12, 14, 16 and 20 px with Latin-1 (accents, °, µ, ä, é...), 28 and 40 px with ASCII, 64 px with only digits and number signs (`zl_ui_font_num_64`), and 12 and 14 px of DejaVu Sans Mono for the log view (`zl_ui_font_mono_12`, `zl_ui_font_mono_14`), plus about 30 symbols used as icons (`ZL_UI_SYM_*`: check, arrows, home, settings, Wi-Fi style, battery bolt...). A missing character is looked up in the font's fallback, then drawn as a box. Icons made by `tools/svg-icons.py` from React icons or SVG files are the same kind of font, in the private use code points from U+F000 ([react-icons.md](react-icons.md)).
+Fonts are 4-bit antialiased bitmaps, proportional, made by `tools/make-font.py` from DejaVu Sans: 12, 14, 16 and 20 px with Latin-1 (accents, °, µ, ä, é...), 28 and 40 px with ASCII, 64 px with only digits and number signs (`zl_ui_font_num_64`), and 12 and 14 px of DejaVu Sans Mono for the log view (`zl_ui_font_mono_12`, `zl_ui_font_mono_14`), plus about 30 symbols used as icons (`ZL_UI_SYM_*`: check, arrows, home, settings, Wi-Fi style, battery bolt...). The 12 to 40 px fonts also have ₹, €, the dashes – and —, and the quotes ‘ ’ “ ”. A missing character is looked up in the font's fallback, then drawn as `?`. Icons made by `tools/svg-icons.py` from React icons or SVG files are the same kind of font, in the private use code points from U+F000 ([react-icons.md](react-icons.md)).
 
 Text is UTF-8. Labels can wrap at words, clip, end with dots, or scroll sideways. For a news line that rests, loops and also runs right to left, use the marquee widget.
 

@@ -29,6 +29,17 @@ static void widgets(void)
 
 	zl_ui_sim_tap(cx(b), cy(b));
 	CHECK(clicks == 1, "button clicks %d", clicks);
+
+	/* the built-in fonts have the money, dash and quote signs (a missing one would be drawn as '?') */
+	{
+		const zl_ui_font *fs[] = { &zl_ui_font_12, &zl_ui_font_14, &zl_ui_font_16, &zl_ui_font_20, &zl_ui_font_28, &zl_ui_font_40 };
+		static const uint32_t signs[] = { 0x20B9, 0x20AC, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D };
+		for (int i = 0; i < 6; i++) for (int k = 0; k < 8; k++) {
+			bool in = false;
+			for (int c = 0; c < fs[i]->count; c++) in |= fs[i]->cp[c] == signs[k];
+			CHECK(in, "U+%04X in the %d px font", (unsigned)signs[k], fs[i]->px);
+		}
+	}
 	zl_ui_pointer((zl_coord)cx(b), (zl_coord)cy(b), true); zl_ui_sim_wait(20);
 	zl_ui_pointer((zl_coord)(b->a.x1 + 40), (zl_coord)(b->a.y1 + 40), true); zl_ui_pointer((zl_coord)(b->a.x1 + 40), (zl_coord)(b->a.y1 + 40), false);
 	CHECK(clicks == 1, "release outside must not click (%d)", clicks);

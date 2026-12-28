@@ -26,7 +26,8 @@ cps = list(range(32, 127))
 if latin1:
     cps += list(range(0xA0, 0x100))
 SYMS = "…✓✕◀▶▲▼←↑→↓★☆●○☰⚙⌂♪⚡☀☁✎⌫↵−°•♥⚠⇧"
-cps += [ord(c) for c in SYMS]
+SIGNS = "₹€–—‘’“”"                              # money, dashes and quotes that texts often have
+cps += [ord(c) for c in SYMS + SIGNS]
 if len(sys.argv) > 4 and sys.argv[4] == "num":
     cps = [ord(c) for c in " +,-.0123456789:%°−"]
 if len(sys.argv) > 4 and sys.argv[4] == "ascii":
