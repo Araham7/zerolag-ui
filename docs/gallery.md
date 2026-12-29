@@ -26,7 +26,7 @@ Fonts made by `tools/google-font.py` from their name ([google-fonts.md](google-f
 |---|---|---|
 | ![Latin fonts](../screenshots/google-fonts-1-latin.png) | ![Other scripts](../screenshots/google-fonts-2-scripts.png) | ![Widgets in Poppins](../screenshots/google-fonts-3-widgets.png) |
 
-## Full edition: 89 widgets
+## Full edition: 93 widgets
 
 ### Basic widgets: label, buttons, checkbox, radio, switch, LED, badge, chip, card, icon, avatar, divider, line
 
@@ -184,6 +184,12 @@ Made by `demos/languages.c` (480x800). Hindi conjuncts and matras, Bangla, Urdu 
 | Thai, lines broken between words |
 |---|
 | ![Thai](../screenshots/lang-07-thai.png) | ![Sinhala, Burmese, Khmer, Lao, Tibetan](../screenshots/lang-08-southeast.png) |
+
+## Effects and 3D
+
+| Turned, blurred, faded, glass, blend, mask | 3D shapes |
+|---|---|
+| ![Effects](../screenshots/effects.png) | ![3D](../screenshots/shapes-3d.png) |
 
 ## Drawn by the GPU (OpenGL ES 2)
 

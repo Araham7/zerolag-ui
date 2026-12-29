@@ -64,6 +64,7 @@ static void forget(zl_ui_obj *o)
 	if (in_tree(o, G.hover)) G.hover = NULL;
 	if (in_tree(o, G.group)) G.group = NULL;
 	if (in_tree(o, G.pinch)) G.pinch = NULL;
+	if (in_tree(o, G.fx_map)) G.fx_map = NULL;
 }
 
 static void del_rec(zl_ui_obj *o)
@@ -77,6 +78,7 @@ static void del_rec(zl_ui_obj *o)
 	if (o->bound) G.bind_fn(o, true);
 	if (o->extra) for (zl_ui_ext **p = &G.ext; *p; p = &(*p)->next) if ((*p)->o == o) { zl_ui_ext *e = *p; *p = e->next; zl_ui_free(e->track); zl_ui_free(e); break; }
 	if (o->looked) G.look_fn(o, ZL_UI_LOOK_GONE, NULL, NULL);
+	if (o->fxed) G.fx_fn(o, ZL_UI_FX_GONE, NULL, NULL);
 	if (o->cls->destroy) o->cls->destroy(o);
 	zl_ui_free(o);
 }
@@ -155,6 +157,7 @@ static bool defer(zl_ui_obj *o, zl_ui_obj *scan)
 	if (in_tree(o, G.hover)) G.hover = NULL;
 	if (in_tree(o, G.group)) G.group = NULL;
 	if (in_tree(o, G.pinch)) G.pinch = NULL;
+	if (in_tree(o, G.fx_map)) G.fx_map = NULL;
 	return true;
 }
 
@@ -445,24 +448,33 @@ void zl_ui_invalidate_area(const zl_ui_area *a0)
 	G.dirty[G.ndirty++] = a;
 }
 
+static void grow(zl_ui_area *a, int n) { a->x0 -= n; a->y0 -= n; a->x1 += n; a->y1 += n; }
 /* a of object o, cut to its parents (what can be seen of it) */
 static void invalidate_clipped(const zl_ui_obj *o, zl_ui_area a)
 {
-	for (zl_ui_obj *p = o->parent; p; p = p->parent)
+	if (o->fxed) { G.fx_fn((zl_ui_obj *)o, ZL_UI_FX_CHANGED, NULL, NULL); G.fx_fn((zl_ui_obj *)o, ZL_UI_FX_AREA, NULL, &a); }
+	for (zl_ui_obj *p = o->parent; p; p = p->parent) {
 		if (!(p->flags & ZL_UI_NO_CLIP) && !zl_ui_area_clip(&a, &a, &p->a)) return;
+		if (p->fxed) { G.fx_fn(p, ZL_UI_FX_CHANGED, NULL, NULL); G.fx_fn(p, ZL_UI_FX_AREA, NULL, &a); }      /* the whole turned box */
+	}
 	if (a.x1 > a.x0) zl_ui_invalidate_area(&a);
 }
 
-static void grow(zl_ui_area *a, int n) { a->x0 -= n; a->y0 -= n; a->x1 += n; a->y1 += n; }
-void zl_ui_invalidate(zl_ui_obj *o)
+/* with its shadow, outline and focus ring */
+zl_ui_area zl_ui_draw_area(const zl_ui_obj *o)
 {
-	if (!o || G.in_refresh) return;
 	zl_ui_area a = o->a;
 	int s = o->st.shadow;
 	if (s) { a.x0 -= s; a.y0 -= s; a.x1 += s; a.y1 += s + s / 3; }
-	if (o->looked) grow(&a, G.look_fn(o, ZL_UI_LOOK_EXT, NULL, NULL));
+	if (o->looked) grow(&a, G.look_fn((zl_ui_obj *)o, ZL_UI_LOOK_EXT, NULL, NULL));
 	if (o->flags & ZL_UI_FOCUSED) { a.x0 -= 4; a.y0 -= 4; a.x1 += 4; a.y1 += 4; }
-	invalidate_clipped(o, a);
+	return a;
+}
+
+void zl_ui_invalidate(zl_ui_obj *o)
+{
+	if (!o || G.in_refresh) return;
+	invalidate_clipped(o, zl_ui_draw_area(o));
 }
 
 void zl_ui_invalidate_part(const zl_ui_obj *o, const zl_ui_area *part)
@@ -700,11 +712,13 @@ static void draw_tree(zl_ui_obj *o, zl_ui_draw *d, const zl_ui_area *clip)
 {
 	if (o->flags & ZL_UI_HIDDEN) return;
 	if (o->colored) { draw_colored(o, d, clip); return; }
-	zl_ui_area ext = o->a, cl;
-	int s = o->st.shadow;
-	if (s) { ext.x0 -= s; ext.y0 -= s; ext.x1 += s; ext.y1 += s + s / 3; }
-	if (o->looked) grow(&ext, G.look_fn(o, ZL_UI_LOOK_EXT, NULL, NULL));
-	if (o->flags & ZL_UI_FOCUSED) { ext.x0 -= 4; ext.y0 -= 4; ext.x1 += 4; ext.y1 += 4; }
+	if (G.fx) {
+		if (o == G.fx_stop) G.fx_stopped = true;
+		if (G.fx_stopped) return;
+		zl_ui_area c = *clip;
+		if (o->fxed && G.fx_fn(o, ZL_UI_FX_DRAW, d, &c)) return;
+	}
+	zl_ui_area ext = zl_ui_draw_area(o), cl;
 	if (!zl_ui_area_clip(&cl, &ext, clip)) return;
 	uint8_t save_opa = d->opa;
 	d->opa = zl_ui_opa_mul(d->opa, o->st.opa);
@@ -721,6 +735,7 @@ static void draw_tree(zl_ui_obj *o, zl_ui_draw *d, const zl_ui_area *clip)
 	if (o->flags & ZL_UI_NO_CLIP) ccl = *clip;
 	if (show_children)
 		for (zl_ui_obj *c = o->child; c; c = c->next) draw_tree(c, d, &ccl);
+	if (G.fx_stopped) { d->opa = save_opa; o->st.text = text; return; }
 	d->clip = cl;
 	if (o->cls->draw_post) o->cls->draw_post(o, d);
 	o->st.text = text;
@@ -743,6 +758,8 @@ static void draw_tree(zl_ui_obj *o, zl_ui_draw *d, const zl_ui_area *clip)
 	}
 	d->opa = save_opa;
 }
+
+void zl_ui_draw_tree(zl_ui_obj *o, zl_ui_draw *d, const zl_ui_area *clip) { draw_tree(o, d, clip); }
 
 /* Shaped screens: the next strip of area a from row y. It takes rows while they fit in the
  * buffer and the box around their visible parts stays tight (at most 1/16 of it outside the
@@ -773,6 +790,7 @@ void zl_ui_refresh(void)
 	if (!G.disp || G.in_refresh) return;
 	flush_deletes();
 	if (G.layout_dirty) zl_ui_layout_all();
+	if (G.fx && G.ndirty) G.fx_fn(NULL, ZL_UI_FX_DIRTY, NULL, NULL);
 	if (!G.ndirty) return;
 	if (G.ownc && G.ownc_dirty) G.ownc_fn(NULL, ZL_UI_OWNC_AGAIN);
 	G.ownc_dirty = false;
@@ -847,11 +865,20 @@ static void send_key(zl_ui_obj *o, uint32_t key)
 static zl_ui_obj *hit(zl_ui_obj *o, int x, int y)
 {
 	if ((o->flags & ZL_UI_HIDDEN) || o->cls->ghost) return NULL;
+	if (o->fxed) { zl_ui_area p = { (zl_coord)x, (zl_coord)y, 0, 0 }; G.fx_fn(o, ZL_UI_FX_POINT, NULL, &p); x = p.x0; y = p.y0; }
 	bool inside = zl_ui_area_in(&o->a, x, y);
 	if (!inside && !(o->flags & ZL_UI_NO_CLIP)) return NULL;
 	zl_ui_obj *best = NULL;
 	for (zl_ui_obj *c = o->child; c; c = c->next) { zl_ui_obj *r = hit(c, x, y); if (r) best = r; }
 	return best ? best : inside ? o : NULL;
+}
+
+/* a point on the glass to the place in widget o when everything around it is straight */
+static void straight(zl_ui_obj *o, zl_coord *x, zl_coord *y)
+{
+	if (!o) return;
+	straight(o->parent, x, y);
+	if (o->fxed) { zl_ui_area p = { *x, *y, 0, 0 }; G.fx_fn(o, ZL_UI_FX_POINT, NULL, &p); *x = p.x0; *y = p.y0; }
 }
 
 static bool can_scroll(const zl_ui_obj *o)
@@ -944,6 +971,8 @@ static void press_redraw(zl_ui_obj *o) { if (!o->cls->own_press || o->looked) zl
 void zl_ui_pointer(zl_coord x, zl_coord y, bool down)
 {
 	if (G.old) down = false;                           /* screens are moving: no touch */
+	G.rx = x; G.ry = y;
+	if (G.fx && G.down) straight(G.fx_map, &x, &y);    /* the drag goes on in the turned widget where it began */
 	int dx = x - G.px, dy = y - G.py;
 	G.px = x; G.py = y;
 	event_depth++;
@@ -953,7 +982,8 @@ void zl_ui_pointer(zl_coord x, zl_coord y, bool down)
 		zl_ui_obj *h = NULL;
 		if (G.top->child) { h = hit(G.top, x, y); if (h == G.top) h = NULL; }
 		if (!h) h = hit(G.scr, x, y);
-		G.press = NULL; G.scroll = NULL; G.hit = h;
+		G.press = NULL; G.scroll = NULL; G.hit = h; G.fx_map = h;
+		if (G.fx) { straight(h, &x, &y); G.px = G.sx = x; G.py = G.sy = y; }
 		for (zl_ui_obj *p = h; p; p = p->parent)
 			if ((p->flags & ZL_UI_CLICKABLE) && !(p->flags & ZL_UI_DISABLED)) { G.press = p; break; }
 		for (zl_ui_obj *p = h; p; p = p->parent)
@@ -1105,7 +1135,7 @@ void zl_ui_touch(const zl_coord *x, const zl_coord *y, int n)
 		return;
 	}
 	if (G.touches == 2) { if (!n) { G.touches = 0; G.pinch = NULL; } return; }     /* one finger left: wait until it is up too */
-	if (n) zl_ui_pointer(x[0], y[0], true); else zl_ui_pointer(G.px, G.py, false);
+	if (n) zl_ui_pointer(x[0], y[0], true); else zl_ui_pointer(G.rx, G.ry, false);
 }
 
 static void collect(zl_ui_obj *o, zl_ui_obj **list, int *n, int max)

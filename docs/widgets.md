@@ -1,6 +1,6 @@
 # Widgets
 
-zerolag-ui has **89 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
+zerolag-ui has **93 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
 
 Want to try a screen layout with the mouse first? Use [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio), the drag and drop designer for these widgets, in the browser.
 
@@ -103,6 +103,30 @@ zl_ui_look_fill(danger, ZL_UI_STATE_NORMAL, 0xb91c1c);       /* later: both chan
 ```
 
 What a widget has of its own goes over the style. `zl_ui_add_style(stop, NULL)` takes it off; deleting the style takes it off everywhere.
+
+### Effects: turn, zoom, blend, mask, blur, glass
+
+![A turned button and slider, blur, fade, frosted glass, blend, a star mask](../screenshots/effects.png)
+
+On any widget, with all that is in it. A turned slider still works with the finger.
+
+```c
+zl_ui_obj *b = zl_ui_button_create(NULL, "Turned");
+zl_ui_fx_turn(b, 150);                                       /* tenths of a degree */
+zl_ui_anim(b, zl_ui_fx_turn, 0, 3600, 1000, ZL_UI_EASE_IN_OUT, false);
+zl_ui_obj *g = zl_ui_obj_create(NULL);
+zl_ui_set_bg(g, 0xffffff, 90); zl_ui_fx_glass(g, 14);        /* frosted glass over what is behind it */
+```
+
+| Function | What it does |
+|---|---|
+| `zl_ui_fx_turn(o, angle)`, `zl_ui_fx_zoom(o, 256)`, `zl_ui_fx_pivot(o, 50, 50)` | turned, bigger or smaller, around which point (in %) |
+| `zl_ui_fx_blend(o, ZL_UI_BLEND_MULTIPLY)` | with what is behind it: `ADD`, `SUBTRACT`, `MULTIPLY`, `SCREEN`, `DARKEN`, `LIGHTEN`, `DIFFERENCE` |
+| `zl_ui_fx_mask(o, &img)`, `zl_ui_fx_fade(o, ZL_UI_SIDE_RIGHT, 40)` | only in the shape of a picture; fades away at an edge |
+| `zl_ui_fx_blur(o, 4)`, `zl_ui_fx_glass(o, 14)` | the widget, or what is behind it, out of focus |
+| `zl_ui_fx_clear(o)` | none of them, memory free |
+
+The widget is drawn into a picture first: 4 bytes for each of its pixels, 8 for a moment, from `zl_ui_pic_memory`. It is kept until something in the widget changes, so moving it is cheap. With too little memory it is drawn as without effects. With a full GPU renderer blend and glass are left out.
 
 A label can also have `zl_ui_label_set_spacing(l, letter, line)`, `zl_ui_label_set_decor(l, ZL_UI_UNDERLINE | ZL_UI_STRIKE)`, and colored pieces: `zl_ui_label_set_markup(l, true)` with the text `"Speed [#ff8800]1450[/] rpm"`. Scripts whose letters join (Hindi, Urdu, Bangla) keep one color and their own spacing.
 
@@ -493,6 +517,30 @@ zl_ui_paint_clear(pad);                                      /* the paper: once 
 
 Pen, spray, eraser, bucket, line, box, circle, five sizes, undo, clear and ten colors in the bar; `zl_ui_paint_set_bar(pad, false)` hides it, then set the tool, color and size from your code (`zl_ui_paint_set_tool`, `_color`, `_size`, `_back`). `ZL_UI_EV_VALUE_CHANGED` comes after each stroke. The pixels are yours: they stay when the widget is gone. `zl_ui_paint_image(pad)` is the drawing as a picture, `zl_ui_snapshot` takes it with the bar.
 
+## 16. SVG, Lottie, video, 3D (4)
+
+![Box, sphere, cylinder, cone, pyramid, ring](../screenshots/shapes-3d.png)
+
+| Widget | Create | Notes |
+|---|---|---|
+| SVG | `zl_ui_svg_create(p, "/sd/logo.svg")`, `zl_ui_svg_create_data(p, text, 0)` | sharp at every size; `currentColor` takes the text color or `zl_ui_svg_set_color` |
+| Lottie | `zl_ui_lottie_create(p, "/sd/ok.json")`, `_create_data` | play, loop, speed (also backwards), `zl_ui_lottie_set_frame`; READY at the end without loop |
+| Video | `zl_ui_video_create(p, "/sd/film.avi")`, `_create_data` | Motion JPEG in .avi or .mjpeg; the sound goes to `zl_ui_video_on_sound` |
+| 3D | `zl_ui_3d_create(p, &mesh)`, `zl_ui_3d_shape(o, ZL_UI_3D_SPHERE)`, `zl_ui_3d_load(o, "/sd/part.stl")` | the finger turns it, `zl_ui_3d_spin` turns it by itself; own meshes, .obj, .stl or six ready shapes |
+
+What they need, and what they leave out:
+
+| | Flash | Memory | Not in it |
+|---|---|---|---|
+| SVG | 21 KB | 4 bytes for each pixel of the widget; it is drawn once | text, filters, clip paths, patterns |
+| Lottie | 26 KB | 4 bytes for each pixel, 24 for each value in the file; more while masks are drawn | text, effects, expressions, pictures beside the file |
+| Video | 2 KB and the JPEG reader | two pictures of the film (2 bytes for a pixel) | H.264 and other films with pictures that need the one before |
+| 3D | 7 KB | 4 bytes for each pixel, 10 for each point | textures, more than one thing in one widget |
+
+The memory comes from `zl_ui_pic_memory` (PSRAM on an ESP32). All four use `float`, so a chip with an FPU is much faster. SVG and Lottie share 8 KB of the flash.
+
+Make a film that a board can play, with ffmpeg (Studio does it too): `ffmpeg -i in.mp4 -vf scale=240:-2,fps=12 -c:v mjpeg -q:v 6 -c:a pcm_s16le -ar 16000 -ac 1 film.avi`
+
 ## Dark theme
 
 The same widgets in dark colors (`zl_ui_theme_auto(&t, w, h, true)`):
@@ -524,6 +572,7 @@ The same pages on a 240x320 ESP32 style screen, with the small size class picked
 | Codes to scan | 2 |
 | Widgets that hold others | 8 |
 | Drawing | 1 |
-| **Total** | **89** |
+| SVG, Lottie, video, 3D | 4 |
+| **Total** | **93** |
 
 The lite edition for Uno / Nano / Mega has its own 51 widgets and 259 icons: see [lite.md](lite.md).

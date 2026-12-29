@@ -297,6 +297,7 @@ struct zl_ui_obj {
 	uint8_t bound : 1;                         /* internal: follows a variable (zl_ui_bind_...) */
 	uint8_t looked : 1;                        /* internal: has a look of its own (zl_ui_look_...) */
 	uint8_t grow;
+	uint8_t fxed : 1;                          /* internal: turned, blurred... (zl_ui_fx_...) */
 	zl_ui_style st;
 	zl_ui_cb cb;
 	void *user;
@@ -990,6 +991,64 @@ zl_ui_obj *zl_ui_picture_create_data(zl_ui_obj *parent, const void *data, size_t
 bool zl_ui_picture_ok(const zl_ui_obj *pic);
 void zl_ui_picture_pause(zl_ui_obj *pic, bool on);
 
+/* SVG: drawn on the board, so it is sharp at every size (w_svg.c). Shapes, curves, lines with dashes, gradients,
+ * groups, transforms, <use>, simple style sheets; not text, filters and clip paths. It takes 4 bytes for each
+ * pixel of the widget. What is drawn in currentColor gets the widget's text color, or zl_ui_svg_set_color. */
+zl_ui_obj *zl_ui_svg_create(zl_ui_obj *parent, const char *path);
+zl_ui_obj *zl_ui_svg_create_data(zl_ui_obj *parent, const char *svg, size_t bytes);      /* bytes 0: up to the closing 0; it is not copied */
+bool zl_ui_svg_ok(const zl_ui_obj *svg);
+void zl_ui_svg_set_color(zl_ui_obj *svg, zl_color c);
+bool zl_ui_svg_size(const char *svg, size_t bytes, int *w, int *h);                      /* the size it asks for */
+bool zl_ui_svg_draw(const char *svg, size_t bytes, int w, int h, zl_color color, zl_ui_image_dsc *img);     /* as a picture; zl_ui_pic_free */
+
+/* Lottie animations (.json from After Effects or LottieFiles), drawn on the board in every size (w_lottie.c): shapes,
+ * groups, compositions, masks, mattes, gradients, trim, repeater, easing, pictures in the file. Not: text, effects, expressions.
+ * 4 bytes for each pixel of the widget, 24 for each value of the file. It plays again and again until you say
+ * otherwise; without loop it sends ZL_UI_EV_READY at the end. */
+zl_ui_obj *zl_ui_lottie_create(zl_ui_obj *parent, const char *path);
+zl_ui_obj *zl_ui_lottie_create_data(zl_ui_obj *parent, const char *json, size_t bytes);     /* bytes 0: up to the closing 0; it is not copied */
+bool zl_ui_lottie_ok(const zl_ui_obj *lt);
+void zl_ui_lottie_play(zl_ui_obj *lt, bool on);
+void zl_ui_lottie_loop(zl_ui_obj *lt, bool on);
+void zl_ui_lottie_speed(zl_ui_obj *lt, int percent);        /* 100; below 0 = backwards */
+int  zl_ui_lottie_frames(const zl_ui_obj *lt);
+void zl_ui_lottie_set_frame(zl_ui_obj *lt, int32_t frame);
+int  zl_ui_lottie_get_frame(const zl_ui_obj *lt);
+
+/* Video from an SD card or flash (w_video.c): Motion JPEG in an .avi file, or .mjpeg; Studio makes one from any video.
+ * Each picture is a JPEG, so a board does about as many a second as it can read JPEGs; it leaves some out to stay in
+ * time. It plays again and again; without loop it sends ZL_UI_EV_READY at the end. */
+zl_ui_obj *zl_ui_video_create(zl_ui_obj *parent, const char *path);
+zl_ui_obj *zl_ui_video_create_data(zl_ui_obj *parent, const void *data, size_t bytes);      /* not copied */
+bool zl_ui_video_ok(const zl_ui_obj *v);
+void zl_ui_video_play(zl_ui_obj *v, bool on);
+void zl_ui_video_loop(zl_ui_obj *v, bool on);
+void zl_ui_video_restart(zl_ui_obj *v);
+int  zl_ui_video_frames(const zl_ui_obj *v);                /* how many the file says it has */
+int  zl_ui_video_frame(const zl_ui_obj *v);                 /* the one that is shown */
+/* The sound of the .avi (PCM), a piece before the picture it belongs to: give it to your I2S driver. */
+void zl_ui_video_on_sound(zl_ui_obj *v, void (*fn)(const void *pcm, size_t n, uint32_t rate, int channels, int bits, void *user), void *user);
+
+/* A solid thing in 3D (w_3d.c) that the finger turns. A mesh: nv points (x, y, z from -32767 to 32767, y up) and nf
+ * triangles (3 points each, against the clock when seen from outside), one RGB565 colour for each or NULL. solid:
+ * closed, so what one sees from behind is left out. Studio makes one from .obj and .stl. About 10 bytes for a point
+ * and 4 for a pixel; sends VALUE_CHANGED when it is turned. */
+typedef struct { uint16_t nv, nf; const int16_t *v; const uint16_t *f, *c; bool solid; } zl_ui_mesh;
+enum { ZL_UI_3D_BOX, ZL_UI_3D_SPHERE, ZL_UI_3D_CYLINDER, ZL_UI_3D_CONE, ZL_UI_3D_PYRAMID, ZL_UI_3D_RING };
+zl_ui_obj *zl_ui_3d_create(zl_ui_obj *parent, const zl_ui_mesh *mesh);                      /* mesh may be NULL */
+void zl_ui_3d_set_mesh(zl_ui_obj *o, const zl_ui_mesh *mesh);
+void zl_ui_3d_shape(zl_ui_obj *o, uint8_t kind);            /* ZL_UI_3D_* */
+bool zl_ui_3d_load(zl_ui_obj *o, const char *path);         /* .obj or .stl, up to 65535 points */
+bool zl_ui_3d_load_data(zl_ui_obj *o, const void *data, size_t bytes);
+void zl_ui_3d_turn(zl_ui_obj *o, int yaw, int pitch, int roll);    /* tenths of a degree */
+void zl_ui_3d_yaw(zl_ui_obj *o, int32_t yaw);               /* for zl_ui_anim */
+void zl_ui_3d_get(const zl_ui_obj *o, int *yaw, int *pitch);
+void zl_ui_3d_spin(zl_ui_obj *o, int speed);                /* turns by itself: tenths of a degree in a second, 0 = no */
+void zl_ui_3d_zoom(zl_ui_obj *o, int percent);
+void zl_ui_3d_color(zl_ui_obj *o, zl_color c);              /* without colours of its own; the theme's until then */
+void zl_ui_3d_smooth(zl_ui_obj *o, bool on);                /* round instead of flat sides */
+void zl_ui_3d_touch(zl_ui_obj *o, bool on);                 /* the finger turns it (yes) */
+
 /* Fonts: TrueType (.ttf) and OpenType (.otf). The letters in chars (UTF-8; NULL = English and Western Europe) are drawn
  * once in this size: about 3 KB for 95 letters at 16 px. The result is a normal font for
  * zl_ui_set_font or the theme. While it is made the whole file is in memory (zl_ui_pic_memory);
@@ -1067,6 +1126,24 @@ void zl_ui_look_clear(zl_ui_obj *o);
  * over the style. style NULL = no style any more. zl_ui_obj_del(style) takes it off everywhere. */
 zl_ui_obj *zl_ui_style_create(void);
 void zl_ui_add_style(zl_ui_obj *o, zl_ui_obj *style);
+
+/* ------------------------------------------------------------------ effects
+ *
+ * On any widget, with all that is in it. It is drawn into a picture first, which is kept until something in
+ * it changes: 4 bytes for each of its pixels (8 for a moment), from zl_ui_pic_memory. With too little memory
+ * it is drawn without effects. Touches find the turned widget; its events have the place as if it were straight.
+ * All of them can be moved in time: zl_ui_anim(o, zl_ui_fx_turn, 0, 3600, 1000, ZL_UI_EASE_IN_OUT, false); */
+enum { ZL_UI_BLEND_NORMAL, ZL_UI_BLEND_ADD, ZL_UI_BLEND_SUBTRACT, ZL_UI_BLEND_MULTIPLY, ZL_UI_BLEND_SCREEN,
+	ZL_UI_BLEND_DARKEN, ZL_UI_BLEND_LIGHTEN, ZL_UI_BLEND_DIFFERENCE };
+void zl_ui_fx_turn(zl_ui_obj *o, int32_t angle);          /* tenths of a degree, clockwise */
+void zl_ui_fx_zoom(zl_ui_obj *o, int32_t zoom);           /* 256 = 100 % */
+void zl_ui_fx_pivot(zl_ui_obj *o, int x, int y);          /* the point that stays, in % of the widget (50, 50) */
+void zl_ui_fx_blend(zl_ui_obj *o, uint8_t mode);          /* ZL_UI_BLEND_*: with what is behind it (not on a full GPU) */
+void zl_ui_fx_mask(zl_ui_obj *o, const zl_ui_image_dsc *img);   /* only where the picture is solid (or bright, without alpha), stretched over it */
+void zl_ui_fx_fade(zl_ui_obj *o, uint8_t sides, int px);  /* ZL_UI_SIDE_*: it fades away at these edges */
+void zl_ui_fx_blur(zl_ui_obj *o, int32_t px);             /* the widget is out of focus, 0 to 60 */
+void zl_ui_fx_glass(zl_ui_obj *o, int32_t px);            /* what is behind it is out of focus; give it a background that lets it through */
+void zl_ui_fx_clear(zl_ui_obj *o);                        /* no effects, memory free */
 
 /* ------------------------------------------------------------------ widgets: codes to scan */
 

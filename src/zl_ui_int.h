@@ -54,9 +54,16 @@ typedef struct {
 	/* looks of single widgets (w_look.c) */
 	struct zl_ui_looks *looks;
 	int (*look_fn)(zl_ui_obj *o, int what, zl_ui_draw *d, zl_color *text);   /* ZL_UI_LOOK_* */
+	/* effects on widgets (w_fx.c) */
+	struct zl_ui_fxs *fx;
+	int (*fx_fn)(zl_ui_obj *o, int what, zl_ui_draw *d, zl_ui_area *a);      /* ZL_UI_FX_* */
+	zl_ui_obj *fx_stop, *fx_map;               /* draw only what is behind this one; the finger is on this one */
+	bool fx_stopped; uint8_t fx_deep;
+	zl_coord rx, ry;                           /* the finger on the glass (px, py: on the straight widget) */
 } zl_ui_state;
 
-enum { ZL_UI_LOOK_GONE, ZL_UI_LOOK_DRAW, ZL_UI_LOOK_EXT, ZL_UI_LOOK_TICK };
+enum { ZL_UI_LOOK_GONE, ZL_UI_LOOK_DRAW, ZL_UI_LOOK_EXT, ZL_UI_LOOK_TICK, ZL_UI_LOOK_RADIUS };
+enum { ZL_UI_FX_GONE, ZL_UI_FX_CHANGED, ZL_UI_FX_AREA, ZL_UI_FX_POINT, ZL_UI_FX_DRAW, ZL_UI_FX_DIRTY };
 enum { ZL_UI_OWNC_GONE, ZL_UI_OWNC_PATCH, ZL_UI_OWNC_AGAIN, ZL_UI_OWNC_THEME };
 
 extern zl_ui_state zl_ui_g;
@@ -77,6 +84,8 @@ void zl_ui_anim_tick(uint32_t now);
 void zl_ui_timer_tick(uint32_t now);
 void zl_ui_layout_all(void);
 bool zl_ui_area_in(const zl_ui_area *a, int x, int y);
+void zl_ui_draw_tree(zl_ui_obj *o, zl_ui_draw *d, const zl_ui_area *clip);
+zl_ui_area zl_ui_draw_area(const zl_ui_obj *o);        /* with its shadow, outline and focus ring */
 void zl_ui_draw_obj_box(zl_ui_obj *o, zl_ui_draw *d);
 void zl_ui_blend_px(zl_ui_draw *d, int x, int y, zl_color c, unsigned a);   /* already clipped */
 
@@ -95,6 +104,7 @@ void zl_ui_place_outer(zl_ui_obj *o, int x, int y, int w, int h);
 extern bool (*zl_ui_webp_fn)(const uint8_t *p, size_t n, uint8_t fmt, zl_ui_image_dsc *d);   /* zl_ui_use_webp */
 void *zl_ui_big_get(size_t n);                 /* memory for pictures and fonts (zl_ui_pic_memory) */
 void zl_ui_big_put(void *p);
+void *zl_ui_file_open(const char *path); size_t zl_ui_file_read(void *f, void *b, size_t n); void zl_ui_file_close(void *f);
 uint8_t *zl_ui_file_all(const char *path, size_t *n);
 int32_t zl_ui_ease(uint8_t e, int32_t t);      /* 0..1024 -> about 0..1024 */
 size_t zl_ui_mem_state(void *save, const void *load);

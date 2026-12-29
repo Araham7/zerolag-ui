@@ -23,6 +23,9 @@ void zl_ui_pic_memory(void *(*a)(size_t), void (*f)(void *)) { big_alloc = a; bi
 void *zl_ui_big_get(size_t n) { return big_alloc ? big_alloc(n) : zl_ui_alloc(n); }
 void zl_ui_big_put(void *p) { if (!p) return; if (big_alloc) big_free(p); else zl_ui_free(p); }
 
+void *zl_ui_file_open(const char *path) { return files->open(path); }
+size_t zl_ui_file_read(void *f, void *b, size_t n) { return files->read(f, b, n); }
+void zl_ui_file_close(void *f) { files->close(f); }
 uint8_t *zl_ui_file_all(const char *path, size_t *n)
 {
 	uint8_t tmp[256];

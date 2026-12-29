@@ -159,6 +159,7 @@ static int ext_of(const looks_t *n)
 
 static int hook(zl_ui_obj *o, int what, zl_ui_draw *d, zl_color *text)
 {
+	if (what == ZL_UI_LOOK_RADIUS) { looks_t *n = find(o); look_t r; if (!n) return o->st.radius; merge(n, state_of(o), &r); return r.radius; }
 	if (what == ZL_UI_LOOK_DRAW) { draw(o, d, text); return 0; }
 	if (what == ZL_UI_LOOK_EXT) { looks_t *n = find(o); return n ? n->ext : 0; }
 	if (what == ZL_UI_LOOK_TICK) {
