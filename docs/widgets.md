@@ -143,7 +143,7 @@ A line can be dashed: `zl_ui_line_set_dash(line, 10, 6)`.
 | Segmented | `zl_ui_segmented_create(p, "Day\nWeek\nMonth")` | one of a few |
 | Stepper | `zl_ui_stepper_create(p, steps, current)` | steps of a process |
 | Color picker | `zl_ui_colorpicker_create(p, hue)` | hue ring, `zl_ui_colorpicker_get` |
-| Joystick | `zl_ui_joystick_create(p)` | x, y from −100 to 100, `zl_ui_joystick_get` |
+| Joystick | `zl_ui_joystick_create(p)` | x, y from −100 to 100, `zl_ui_joystick_get`; 0, 0 at once when it is let go |
 | Spinner | `zl_ui_spinner_create(p)` | busy animation |
 | Level meter | `zl_ui_level_create(p, segments, val)` | VU meter, green / yellow / red |
 

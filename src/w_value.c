@@ -429,7 +429,7 @@ zl_color zl_ui_colorpicker_get(const zl_ui_obj *o) { return zl_ui_hsv((uint16_t)
 
 /* ================================================================== joystick */
 
-typedef struct { zl_ui_valobj v; int16_t jx, jy; } joy_t;     /* -100..100 */
+typedef struct { zl_ui_valobj v; int16_t jx, jy, sx, sy, fx, fy; } joy_t;     /* -100..100: the value, where the stick is drawn, where it was let go */
 
 static void joy_draw(zl_ui_obj *o, zl_ui_draw *d)
 {
@@ -445,13 +445,21 @@ static void joy_draw(zl_ui_obj *o, zl_ui_draw *d)
 		zl_ui_area a = { (zl_coord)(lx - 10), (zl_coord)(ly - 10), (zl_coord)(lx + 10), (zl_coord)(ly + 10) };
 		zl_ui_draw_text(d, &a, ar[k], t->small, t->muted, 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
 	}
-	int kr = R * 4 / 10, kx = cx + j->jx * (R - kr) / 100, ky = cy + j->jy * (R - kr) / 100;
+	int kr = R * 4 / 10, kx = cx + j->sx * (R - kr) / 100, ky = cy + j->sy * (R - kr) / 100;
 	zl_ui_draw_circle(d, kx, ky + 2, kr, 0x000000, 50);
 	zl_ui_draw_rect_grad(d, &(zl_ui_area){ (zl_coord)(kx - kr), (zl_coord)(ky - kr), (zl_coord)(kx + kr), (zl_coord)(ky + kr) },
 	                     zl_ui_lighten(G.knob != 0xffffff ? G.knob : o->st.accent, 60), G.knob != 0xffffff ? G.knob : o->st.accent, 255, kr);
 }
 
-static void joy_anim(zl_ui_obj *o, int32_t v) { joy_t *j = (joy_t *)o; j->jx = (int16_t)(j->jx * v / 100); j->jy = (int16_t)(j->jy * v / 100); zl_ui_invalidate(o); }
+static void joy_anim(zl_ui_obj *o, int32_t v) { joy_t *j = (joy_t *)o; j->sx = (int16_t)(j->fx * v / 100); j->sy = (int16_t)(j->fy * v / 100); zl_ui_invalidate(o); }
+/* param: x in the low, y in the high 16 bits */
+static void joy_put(zl_ui_obj *o, int x, int y)
+{
+	joy_t *j = (joy_t *)o;
+	if (x == j->jx && y == j->jy) return;
+	j->jx = (int16_t)x; j->jy = (int16_t)y;
+	zl_ui_send(o, ZL_UI_EV_VALUE_CHANGED, (int32_t)((uint32_t)(uint16_t)j->jx | (uint32_t)(uint16_t)j->jy << 16));
+}
 
 static void joy_event(zl_ui_obj *o, zl_ui_event *e)
 {
@@ -463,12 +471,13 @@ static void joy_event(zl_ui_obj *o, zl_ui_event *e)
 		float dx = (float)(e->x - (o->a.x0 + o->a.x1) / 2), dy = (float)(e->y - (o->a.y0 + o->a.y1) / 2);
 		float m = sqrtf(dx * dx + dy * dy), lim = (float)(R - kr);
 		if (m > lim) { dx *= lim / m; dy *= lim / m; }
-		j->jx = (int16_t)(dx * 100 / lim); j->jy = (int16_t)(dy * 100 / lim);
+		j->sx = (int16_t)(dx * 100 / lim); j->sy = (int16_t)(dy * 100 / lim);
 		zl_ui_invalidate(o);
-		zl_ui_send(o, ZL_UI_EV_VALUE_CHANGED, 0);
-	} else if (e->code == ZL_UI_EV_RELEASED) {
+		joy_put(o, j->sx, j->sy);
+	} else if (e->code == ZL_UI_EV_RELEASED || e->code == ZL_UI_EV_PRESS_LOST) {     /* 0, 0 at once; only the picture takes its time */
+		j->fx = j->sx; j->fy = j->sy;
 		zl_ui_anim(o, joy_anim, 100, 0, 120, ZL_UI_EASE_OUT, false);
-		zl_ui_send(o, ZL_UI_EV_VALUE_CHANGED, 0);
+		joy_put(o, 0, 0);
 	}
 }
 static void joy_init(zl_ui_obj *o) { o->flags |= ZL_UI_CLICKABLE | ZL_UI_PRESS_LOCK | ZL_UI_NO_PRESS_STYLE; }

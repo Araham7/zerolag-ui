@@ -652,7 +652,7 @@ zl_ui_obj *zl_ui_stepper_create(zl_ui_obj *parent, int steps, int current);
 zl_ui_obj *zl_ui_colorpicker_create(zl_ui_obj *parent, uint16_t hue);
 zl_color zl_ui_colorpicker_get(const zl_ui_obj *cp);
 zl_ui_obj *zl_ui_joystick_create(zl_ui_obj *parent);       /* value: x,y -100..100 */
-void zl_ui_joystick_get(const zl_ui_obj *j, int *x, int *y);
+void zl_ui_joystick_get(const zl_ui_obj *j, int *x, int *y);          /* event VALUE_CHANGED; 0, 0 when it is let go */
 zl_ui_obj *zl_ui_spinner_create(zl_ui_obj *parent);
 zl_ui_obj *zl_ui_level_create(zl_ui_obj *parent, int segments, int32_t val);  /* VU meter, 0..100 */
 /* Common for value widgets */
@@ -690,6 +690,7 @@ void zl_ui_buttons_set_checkable(zl_ui_obj *bm, bool one_checked);
 
 /* ------------------------------------------------------------------ widgets: lists and navigation */
 
+/* A tap on a row: CLICKED for the row, and VALUE_CHANGED for the list with param = its number (0, 1...). A menu too. */
 zl_ui_obj *zl_ui_list_create(zl_ui_obj *parent);
 zl_ui_obj *zl_ui_list_add(zl_ui_obj *list, const char *icon, const char *text, const char *detail);
 zl_ui_obj *zl_ui_list_section(zl_ui_obj *list, const char *title);

@@ -37,7 +37,19 @@ static void row_init(zl_ui_obj *o)
 	o->layout = ZL_UI_LAYOUT_ROW; o->cross = ZL_UI_PLACE_CENTER; o->w = ZL_UI_FILL;
 	o->flags |= ZL_UI_CLICKABLE | ZL_UI_FOCUSABLE;
 }
-static const zl_ui_class row_class = { .name = "list_row", .size = sizeof(zl_ui_obj), .init = row_init, .style = row_style, .draw_post = row_post };
+static const zl_ui_class list_class, row_class, mpage_class;
+/* a row is tapped: its list (or menu) says which one, sections not counted */
+static void row_event(zl_ui_obj *o, zl_ui_event *e)
+{
+	zl_ui_obj *l = o->parent;
+	int i = 0;
+	if (e->code != ZL_UI_EV_CLICKED || !l) return;
+	for (zl_ui_obj *c = l->child; c && c != o; c = c->next) i += c->cls == &row_class;
+	if (l->cls == &mpage_class && l->parent) l = l->parent->parent;      /* page, body, menu */
+	else if (l->cls != &list_class) return;
+	if (l) zl_ui_send(l, ZL_UI_EV_VALUE_CHANGED, i);
+}
+static const zl_ui_class row_class = { .event = row_event, .name = "list_row", .size = sizeof(zl_ui_obj), .init = row_init, .style = row_style, .draw_post = row_post };
 
 zl_ui_obj *zl_ui_list_create(zl_ui_obj *parent) { return zl_ui_obj_make(&list_class, zl_ui_or_screen(parent)); }
 

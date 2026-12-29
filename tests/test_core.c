@@ -361,6 +361,41 @@ static void part_colors(zl_ui_sim *sim)
 	zl_ui_use_theme(ZL_UI_THEME_LIGHT);
 }
 
+static int32_t par; static int n_par, row_clicks;
+static void on_par(zl_ui_obj *o, zl_ui_event *e) { (void)o; if (e->code == ZL_UI_EV_VALUE_CHANGED) { par = e->param; n_par++; } }
+static void on_row(zl_ui_obj *o, zl_ui_event *e) { (void)o; if (e->code == ZL_UI_EV_CLICKED) row_clicks++; }
+static void test_joystick_and_rows(void)
+{
+	int x, y;
+	zl_ui_obj_clean(zl_ui_screen());
+	zl_ui_obj *j = zl_ui_joystick_create(zl_ui_screen());
+	zl_ui_set_cb(j, on_par, NULL); zl_ui_sim_wait(20); n_par = 0;
+	int cx = (j->a.x0 + j->a.x1) / 2, cy = (j->a.y0 + j->a.y1) / 2;
+	zl_ui_pointer((zl_coord)(cx + 15), (zl_coord)cy, true); zl_ui_sim_wait(20);
+	zl_ui_joystick_get(j, &x, &y);
+	CHECK(x > 20 && y == 0 && n_par == 1 && (int16_t)par == x, "joystick right: %d, %d, param %d", x, y, (int16_t)par);
+	zl_ui_pointer((zl_coord)(cx + 15), (zl_coord)(cy - 15), true); zl_ui_sim_wait(20);
+	zl_ui_joystick_get(j, &x, &y);
+	CHECK(y < -20 && par >> 16 == y, "and up: %d, param %d", y, (int)(par >> 16));
+	zl_ui_pointer((zl_coord)(cx + 15), (zl_coord)(cy - 15), false);
+	zl_ui_joystick_get(j, &x, &y);
+	CHECK(x == 0 && y == 0 && par == 0, "let go: 0, 0 at once: %d, %d, param %d", x, y, (int)par);
+	zl_ui_sim_wait(300);
+	zl_ui_obj_clean(zl_ui_screen());
+	zl_ui_obj *l = zl_ui_list_create(zl_ui_screen()), *r = NULL;
+	zl_ui_list_section(l, "S"); zl_ui_list_add(l, NULL, "a", NULL); zl_ui_list_section(l, "T"); r = zl_ui_list_add(l, NULL, "b", NULL);
+	zl_ui_set_cb(l, on_par, NULL); zl_ui_set_cb(r, on_row, NULL); zl_ui_sim_wait(20); n_par = 0;
+	zl_ui_sim_tap((r->a.x0 + r->a.x1) / 2, (r->a.y0 + r->a.y1) / 2);
+	CHECK(n_par == 1 && par == 1 && row_clicks == 1, "list: row %d, %d events", (int)par, n_par);
+	zl_ui_obj_clean(zl_ui_screen());
+	zl_ui_obj *m = zl_ui_menu_create(zl_ui_screen(), "M"), *a = zl_ui_menu_link(zl_ui_menu_root(m), NULL, "x", NULL);
+	(void)a; zl_ui_obj *b = zl_ui_menu_link(zl_ui_menu_root(m), NULL, "y", NULL);
+	zl_ui_set_cb(m, on_par, NULL); zl_ui_sim_wait(20); n_par = 0;
+	zl_ui_sim_tap((b->a.x0 + b->a.x1) / 2, (b->a.y0 + b->a.y1) / 2);
+	CHECK(n_par == 1 && par == 1, "menu: link %d, %d events", (int)par, n_par);
+	zl_ui_obj_clean(zl_ui_screen());
+}
+
 int main(void)
 {
 	zl_ui_sim sim;
@@ -374,6 +409,7 @@ int main(void)
 	themes();
 	text_color(&sim);
 	part_colors(&sim);
+	test_joystick_and_rows();
 	zl_ui_sim_close(&sim);
 	partial(ZL_UI_FMT_XRGB8888, 40);
 	partial(ZL_UI_FMT_RGB565, 7);
