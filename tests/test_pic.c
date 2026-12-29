@@ -9,6 +9,7 @@ int main(int argc, char **argv)
 	(void)on_ev; (void)pool;
 	zl_ui_sim sim;
 	zl_ui_sim_open(&sim, 320, 240, ZL_UI_FMT_RGB565, 20, big, sizeof big);
+	zl_ui_use_webp();
 	if (argc > 1) zl_ui_pic_memory(malloc, free);          /* so that a sanitizer sees every block */
 	for (int i = 1; i + 1 < argc; i += 2) {
 		zl_ui_image_dsc d;

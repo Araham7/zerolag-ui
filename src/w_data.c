@@ -27,7 +27,7 @@ static void text_at(zl_ui_draw *d, int cx, int cy, const char *s, const zl_ui_fo
 /* ================================================================== chart */
 
 #define CHART_SERIES 4
-typedef struct { zl_ui_obj o; uint8_t kind, ns, spark; int16_t points, min, max; int16_t *data[CHART_SERIES], *xs[CHART_SERIES], xmin, xmax; zl_color col[CHART_SERIES]; } chart_t;
+typedef struct { zl_ui_obj o; uint8_t kind, ns, spark; int16_t points, min, max; int16_t *data[CHART_SERIES], *xs[CHART_SERIES], xmin, xmax; zl_color col[CHART_SERIES]; bool cursor; int16_t at; } chart_t;      /* at: point of the cursor + 1 */
 
 static void chart_content(zl_ui_obj *o, zl_coord *w, zl_coord *h) { chart_t *c = (chart_t *)o; *w = (zl_coord)(*w > 0 ? *w : G.theme.touch * 6); *h = (zl_coord)(c->spark ? G.theme.touch : G.theme.touch * 4); }
 
@@ -101,11 +101,75 @@ static void chart_draw(zl_ui_obj *o, zl_ui_draw *d)
 #undef PY
 	}
 }
+/* the line of the cursor, a dot on each line and the values beside it */
+static void chart_post(zl_ui_obj *o, zl_ui_draw *d)
+{
+	chart_t *c = (chart_t *)o;
+	const zl_ui_theme *t = &G.theme;
+	const zl_ui_font *f = t->small;
+	if (!c->at || c->at > c->points) return;
+	zl_ui_area in; zl_ui_inner(o, &in);
+	int i = c->at - 1, w = zl_ui_aw(&in), h = zl_ui_ah(&in), rng = ZMAX(1, c->max - c->min);
+	bool bars = c->kind == ZL_UI_CHART_BAR || c->kind == ZL_UI_CHART_STACKED;
+	int x = bars ? in.x0 + (int)((long)w * (2 * i + 1) / (2 * c->points)) : in.x0 + (c->points > 1 ? (int)((long)w * i / (c->points - 1)) : w / 2);
+	if (c->kind == ZL_UI_CHART_SCATTER && c->xs[0]) x = in.x0 + (int)((long)w * (ZCLAMP(c->xs[0][i], c->xmin, c->xmax) - c->xmin) / ZMAX(1, c->xmax - c->xmin));
+	zl_ui_area l = { (zl_coord)x, in.y0, (zl_coord)(x + 1), in.y1 };
+	zl_ui_draw_rect(d, &l, zl_ui_own_text(o), 160, 0);
+	char b[CHART_SERIES][12];
+	int bw = 0, n = 0;
+	for (int s = 0; s < c->ns; s++) {
+		if (!c->data[s]) continue;
+		snprintf(b[s], sizeof b[s], "%d", c->data[s][i]);
+		bw = ZMAX(bw, zl_ui_text_width(b[s], f, -1)); n++;
+		if (!bars) { int y = in.y1 - 1 - (int)((long)(ZCLAMP(c->data[s][i], c->min, c->max) - c->min) * (h - 1) / rng); zl_ui_draw_circle(d, x, y, t->border_w + 3, t->surface, 255); zl_ui_draw_circle(d, x, y, t->border_w + 2, c->col[s], 255); }
+	}
+	if (!n) return;
+	bw += f->line_h / 2 + 14;
+	zl_ui_area a = { (zl_coord)(x + 6 + bw > in.x1 ? ZMAX(in.x0, x - 6 - bw) : x + 6), (zl_coord)(in.y0 + 2), 0, 0 };
+	a.x1 = (zl_coord)(a.x0 + bw); a.y1 = (zl_coord)(a.y0 + n * f->line_h + 6);
+	zl_ui_draw_rect(d, &a, t->surface, 235, 4); zl_ui_draw_border(d, &a, t->border, 255, 4, 1);
+	for (int s = 0, y = a.y0 + 3; s < c->ns; s++) {
+		if (!c->data[s]) continue;
+		zl_ui_area q = { (zl_coord)(a.x0 + 10 + f->line_h / 2), (zl_coord)y, a.x1, (zl_coord)(y + f->line_h) };
+		zl_ui_draw_circle(d, a.x0 + 5 + f->line_h / 4, y + f->line_h / 2, f->line_h / 4, c->col[s], 255);
+		zl_ui_draw_text(d, &q, b[s], f, t->text, 255, ZL_UI_ALIGN_LEFT, 0);
+		y += f->line_h;
+	}
+}
+static void chart_event(zl_ui_obj *o, zl_ui_event *e)
+{
+	chart_t *c = (chart_t *)o;
+	if (!c->cursor || e->target != o || c->points < 1) return;
+	if (e->code == ZL_UI_EV_PRESSED || e->code == ZL_UI_EV_PRESSING) {
+		zl_ui_area in; zl_ui_inner(o, &in);
+		int w = ZMAX(1, zl_ui_aw(&in)), x = e->x - in.x0, i;
+		if (c->kind == ZL_UI_CHART_SCATTER && c->xs[0]) {
+			int v = c->xmin + (int)((long)x * (c->xmax - c->xmin) / w), best = 0x7fffffff;
+			i = 0;
+			for (int k = 0; k < c->points; k++) { int q = c->xs[0][k] > v ? c->xs[0][k] - v : v - c->xs[0][k]; if (q < best) { best = q; i = k; } }
+		} else if (c->kind == ZL_UI_CHART_BAR || c->kind == ZL_UI_CHART_STACKED) i = (int)((long)x * c->points / w);
+		else i = (int)(((long)x * (c->points - 1) * 2 + w) / (2 * w));
+		i = ZCLAMP(i, 0, c->points - 1);
+		if (i + 1 == c->at) return;
+		c->at = (int16_t)(i + 1);
+		zl_ui_invalidate(o);
+		zl_ui_send(o, ZL_UI_EV_VALUE_CHANGED, i);
+	}
+}
+void zl_ui_chart_set_cursor(zl_ui_obj *o, bool on)
+{
+	chart_t *c = (chart_t *)o;
+	c->cursor = on; if (!on) c->at = 0;
+	if (on) o->flags |= ZL_UI_CLICKABLE | ZL_UI_NO_PRESS_STYLE | ZL_UI_PRESS_LOCK; else o->flags &= ~(uint32_t)(ZL_UI_CLICKABLE | ZL_UI_PRESS_LOCK);
+	zl_ui_invalidate(o);
+}
+void zl_ui_chart_show_cursor(zl_ui_obj *o, int i) { chart_t *c = (chart_t *)o; c->at = (int16_t)(i < 0 ? 0 : ZMIN(i, c->points - 1) + 1); zl_ui_invalidate(o); }
+int zl_ui_chart_get_cursor(const zl_ui_obj *o) { return ((const chart_t *)o)->at - 1; }
 static void chart_destroy(zl_ui_obj *o) { chart_t *c = (chart_t *)o; for (int i = 0; i < CHART_SERIES; i++) { zl_ui_free(c->data[i]); zl_ui_free(c->xs[i]); } }
 static void chart_style(zl_ui_obj *o) { o->st.pad = 4; }
 static void chart_init(zl_ui_obj *o) { o->w = ZL_UI_FILL; }
 static const zl_ui_class chart_class = { .name = "chart", .size = sizeof(chart_t), .init = chart_init, .style = chart_style,
-	.draw = chart_draw, .content = chart_content, .destroy = chart_destroy };
+	.draw = chart_draw, .draw_post = chart_post, .event = chart_event, .content = chart_content, .destroy = chart_destroy };
 
 zl_ui_obj *zl_ui_chart_create(zl_ui_obj *parent, uint8_t kind, int points)
 {

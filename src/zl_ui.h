@@ -363,6 +363,13 @@ void zl_ui_touch(const zl_coord *x, const zl_coord *y, int n);
 void zl_ui_hover(zl_coord x, zl_coord y);
 /* Keys NEXT and PREV stay inside this object (a dialog, one page of an encoder menu); NULL = all */
 void zl_ui_focus_group(zl_ui_obj *o);
+/* Several tasks (FreeRTOS...): give a function that takes and gives back a RECURSIVE mutex. zl_ui_tick
+ * holds it while it works; every other task calls zl_ui_lock() before and zl_ui_unlock() after it uses
+ * zerolag-ui. Or it only leaves a job: zl_ui_async(fn, user) runs fn in the next zl_ui_tick. */
+void zl_ui_set_lock(void (*lock)(bool take));
+void zl_ui_lock(void);
+void zl_ui_unlock(void);
+bool zl_ui_async(void (*fn)(void *user), void *user);   /* false = 16 jobs are waiting already */
 void zl_ui_tick(uint32_t now_ms);              /* timers, animations, long press, then refresh */
 void zl_ui_refresh(void);                      /* draw what changed now */
 uint32_t zl_ui_now(void);
@@ -493,9 +500,13 @@ void zl_ui_anim_stop(zl_ui_obj *o, zl_ui_anim_cb cb);       /* cb NULL = all of 
  *   L8        1 byte gray
  *   I1 I2 I4 I8  palette: 2, 4, 16 or 256 colors of 4 bytes (B, G, R, A) first, then
  *             1, 2, 4 or 8 bits per pixel, the left pixel in the highest bits
- *   A1        1 bit per pixel, one color like A8, the left pixel in the highest bit */
+ *   A1        1 bit per pixel, one color like A8, the left pixel in the highest bit
+ * and packed (exact, drawn straight from flash, no memory): RLE565, RLE_I8 (256 colors), RLE8888.
+ *   RLE_I8: the palette first. Then for each row where it starts (4 bytes, low byte first), then the
+ *   rows: a byte n below 128: n + 1 pixels follow; from 128: the next pixel n - 126 times. */
 enum { ZL_UI_IMG_ARGB8888, ZL_UI_IMG_RGB565, ZL_UI_IMG_A8, ZL_UI_IMG_RGB888, ZL_UI_IMG_RGB332, ZL_UI_IMG_L8,
-	ZL_UI_IMG_I1, ZL_UI_IMG_I2, ZL_UI_IMG_I4, ZL_UI_IMG_I8, ZL_UI_IMG_A1 };
+	ZL_UI_IMG_I1, ZL_UI_IMG_I2, ZL_UI_IMG_I4, ZL_UI_IMG_I8, ZL_UI_IMG_A1,
+	ZL_UI_IMG_RLE565, ZL_UI_IMG_RLE_I8, ZL_UI_IMG_RLE8888 };
 typedef struct { uint16_t w, h; uint8_t fmt; const void *data; } zl_ui_image_dsc;
 
 struct zl_ui_draw {
@@ -754,6 +765,10 @@ enum { ZL_UI_CHART_LINE, ZL_UI_CHART_BAR, ZL_UI_CHART_AREA,
 void zl_ui_chart_set_xy(zl_ui_obj *ch, int series, int idx, int16_t x, int16_t y);
 void zl_ui_chart_range_x(zl_ui_obj *ch, int16_t min, int16_t max);
 int  zl_ui_chart_series(zl_ui_obj *ch, zl_color c);       /* index or -1 (max 4); ZL_UI_COLOR_PRIMARY = theme color */
+/* A finger on the chart shows a line there and the values. VALUE_CHANGED: the number of the point. */
+void zl_ui_chart_set_cursor(zl_ui_obj *ch, bool on);
+void zl_ui_chart_show_cursor(zl_ui_obj *ch, int point);        /* by code, -1 = none */
+int  zl_ui_chart_get_cursor(const zl_ui_obj *ch);
 void zl_ui_chart_push(zl_ui_obj *ch, int series, int16_t v);   /* shift in a new point */
 void zl_ui_chart_set(zl_ui_obj *ch, int series, int idx, int16_t v);
 void zl_ui_chart_range(zl_ui_obj *ch, int16_t min, int16_t max);
@@ -958,23 +973,25 @@ extern const zl_ui_files zl_ui_files_stdio;
 void zl_ui_files_use(const zl_ui_files *f);
 /* Memory for the pictures, for example heap_caps_malloc in PSRAM. Without it they go into the pool. */
 void zl_ui_pic_memory(void *(*alloc)(size_t n), void (*free)(void *p));
-/* PNG (all kinds), JPEG (not progressive), BMP, the first picture of a GIF. fmt: ZL_UI_IMG_RGB565,
+/* PNG (all kinds), JPEG (a progressive one needs about 3 bytes more for each pixel while it is read), BMP,
+ * the first picture of a GIF, WebP after zl_ui_use_webp(). fmt: ZL_UI_IMG_RGB565,
  * ZL_UI_IMG_ARGB8888, or ZL_UI_PIC_AUTO (ARGB8888 only when it can be see-through). false = no
  * such file, another format, broken, or not enough memory. */
 enum { ZL_UI_PIC_AUTO = 255 };
 bool zl_ui_pic_load(const char *path, uint8_t fmt, zl_ui_image_dsc *img);
 bool zl_ui_pic_decode(const void *data, size_t n, uint8_t fmt, zl_ui_image_dsc *img);     /* a file that is in flash */
 void zl_ui_pic_free(zl_ui_image_dsc *img);
+void zl_ui_use_webp(void);                    /* once at start: adds the WebP decoder (30 KB of flash); not in tiny memories */
 /* A widget that shows a file; a GIF plays. */
 zl_ui_obj *zl_ui_picture_create(zl_ui_obj *parent, const char *path);
 zl_ui_obj *zl_ui_picture_create_data(zl_ui_obj *parent, const void *data, size_t n);
 bool zl_ui_picture_ok(const zl_ui_obj *pic);
 void zl_ui_picture_pause(zl_ui_obj *pic, bool on);
 
-/* TrueType fonts (.ttf). The letters in chars (UTF-8; NULL = English and Western Europe) are drawn
+/* Fonts: TrueType (.ttf) and OpenType (.otf). The letters in chars (UTF-8; NULL = English and Western Europe) are drawn
  * once in this size: about 3 KB for 95 letters at 16 px. The result is a normal font for
  * zl_ui_set_font or the theme. While it is made the whole file is in memory (zl_ui_pic_memory);
- * from flash: zl_ui_ttf_make. NULL = not possible (an .otf with CFF outlines, too little memory). */
+ * from flash: zl_ui_ttf_make. NULL = not possible (not a font, a variable .otf, too little memory). */
 const zl_ui_font *zl_ui_ttf_load(const char *path, int px, const char *chars);
 const zl_ui_font *zl_ui_ttf_make(const void *data, size_t n, int px, const char *chars);
 void zl_ui_ttf_free(const zl_ui_font *f);
@@ -1043,6 +1060,11 @@ void zl_ui_look_text(zl_ui_obj *o, uint8_t state, zl_color c);
 void zl_ui_look_opa(zl_ui_obj *o, uint8_t state, uint8_t opa);
 void zl_ui_look_transition(zl_ui_obj *o, uint16_t ms);
 void zl_ui_look_clear(zl_ui_obj *o);
+/* One look for many widgets: make a style, give it a look with the zl_ui_look_... functions above, add
+ * it to the widgets. A change of the style shows on all of them. What a widget has of its own goes
+ * over the style. style NULL = no style any more. zl_ui_obj_del(style) takes it off everywhere. */
+zl_ui_obj *zl_ui_style_create(void);
+void zl_ui_add_style(zl_ui_obj *o, zl_ui_obj *style);
 
 /* ------------------------------------------------------------------ widgets: codes to scan */
 

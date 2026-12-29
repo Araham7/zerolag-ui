@@ -51,9 +51,10 @@ zl_ui_image_set_frames(im, frames, ms, 8, true);          /* true: again and aga
 
 Only the picture's area is drawn again, and only when the frame changes. Each frame needs its own flash: 8 frames of 64 x 64 in I4 are about 17 KB. A GIF opened in Studio is exported this way.
 
-## Not in the library
+## Packed pictures
 
-There is no JPG, PNG or GIF decoder for the board: a decoder needs RAM and time, and the picture is ready before the build. To show files from an SD card, decode them with a library of your choice into an RGB565 or ARGB8888 buffer and point a `zl_ui_image_dsc` at it, then call `zl_ui_image_set_src`.
+`ZL_UI_IMG_RLE565`, `ZL_UI_IMG_RLE_I8` and `ZL_UI_IMG_RLE8888` hold the same pixels as RGB565, I8 and ARGB8888, with equal neighbours written once. A drawing, a logo or a screenshot gets 3 to 20 times smaller; a photo can get bigger. They are drawn directly from flash, with no memory. zerolag-ui Studio makes them (Images → Format → packed) and shows the real size.
 
----
-<sub>© 2026 Araham Abeddin. Licensed under the Apache License 2.0.</sub>
+## Picture files
+
+PNG, JPG, GIF, BMP and WebP can also be read on the board, from an SD card or flash: [files.md](files.md).

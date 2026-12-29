@@ -17,6 +17,7 @@ typedef struct {
 typedef struct zl_ui_looks {
 	struct zl_ui_looks *next;
 	zl_ui_obj *o;
+	struct zl_ui_looks *base;                  /* its style */
 	look_t *l[ZL_UI_STATES];
 	uint16_t ms, ext;
 	uint8_t from, to; bool run;                /* states (bits) and the change between them */
@@ -39,11 +40,13 @@ static void merge(const looks_t *n, uint8_t st, look_t *r)
 	r->radius = o->st.radius; r->opa = 255; r->text = o->st.text;
 	r->sh_size = o->st.shadow; r->sh_opa = 70; r->sh_y = (int8_t)(o->st.shadow / 3); r->sh_color = G.theme.shadow;
 	r->bd_w = o->st.border_w; r->bd_color = o->st.border; r->bd_sides = ZL_UI_SIDE_ALL;
-	bool own_press = n->l[ZL_UI_STATE_PRESSED] && n->l[ZL_UI_STATE_PRESSED]->has & (HAS_FILL | HAS_IMAGE);
+	const looks_t *from[2] = { n->base, n };
+	bool own_press = false;
+	for (int k = 0; k < 2; k++) if (from[k] && from[k]->l[ZL_UI_STATE_PRESSED] && from[k]->l[ZL_UI_STATE_PRESSED]->has & (HAS_FILL | HAS_IMAGE)) own_press = true;
 	static const uint8_t ORDER[ZL_UI_STATES] = { ZL_UI_STATE_NORMAL, ZL_UI_STATE_CHECKED, ZL_UI_STATE_HOVER, ZL_UI_STATE_FOCUSED, ZL_UI_STATE_PRESSED, ZL_UI_STATE_DISABLED };
-	for (int i = 0; i < ZL_UI_STATES; i++) {
-		int s = ORDER[i];
-		const look_t *l = n->l[s];
+	for (int i = 0; i < 2 * ZL_UI_STATES; i++) {                /* in each state first the style, then its own */
+		int s = ORDER[i / 2];
+		const look_t *l = from[i & 1] ? from[i & 1]->l[s] : NULL;
 		if (!l || (s && !(st >> s & 1))) continue;
 		if (l->has & HAS_FILL) { r->g = l->g; if (!(l->has & HAS_IMAGE)) { r->img = NULL; } }
 		if (l->has & HAS_IMAGE) { r->img = l->img; r->tile = l->tile; }
@@ -144,10 +147,11 @@ static void draw(zl_ui_obj *o, zl_ui_draw *d, zl_color *text)
 static int ext_of(const looks_t *n)
 {
 	int e = n->o->st.shadow + n->o->st.shadow / 3;
+	if (n->base) e = ZMAX(e, ext_of(n->base));
 	for (int s = 0; s < ZL_UI_STATES; s++) if (n->l[s]) {
 		const look_t *l = n->l[s];
 		int x = l->sh_x < 0 ? -l->sh_x : l->sh_x, y = l->sh_y < 0 ? -l->sh_y : l->sh_y;
-		if (l->has & HAS_SHADOW) e = ZMAX(e, l->sh_size + ZMAX(x, y));
+		if (l->has & HAS_SHADOW) e = ZMAX(e, ZMAX(1, l->sh_size) + ZMAX(x, y));
 		if (l->has & HAS_OUTLINE) e = ZMAX(e, l->out_w + l->out_gap);
 	}
 	return e;
@@ -163,6 +167,7 @@ static int hook(zl_ui_obj *o, int what, zl_ui_draw *d, zl_color *text)
 	}
 	for (looks_t **p = &G.looks; *p; p = &(*p)->next) if ((*p)->o == o) {        /* gone */
 		looks_t *n = *p; *p = n->next;
+		for (looks_t *u = G.looks; u; u = u->next) if (u->base == n) { zl_ui_invalidate(u->o); u->base = NULL; u->ext = (uint16_t)ext_of(u); zl_ui_invalidate(u->o); }
 		for (int s = 0; s < ZL_UI_STATES; s++) zl_ui_free(n->l[s]);
 		zl_ui_free(n); o->looked = 0;
 		break;
@@ -188,7 +193,13 @@ static look_t *at(zl_ui_obj *o, uint8_t state, uint8_t has)
 	n->l[state]->has |= has;
 	return n->l[state];
 }
-static void done(zl_ui_obj *o) { looks_t *n = find(o); if (n) n->ext = (uint16_t)ext_of(n); zl_ui_invalidate(o); }
+static void done(zl_ui_obj *o)
+{
+	looks_t *n = find(o);
+	if (n) n->ext = (uint16_t)ext_of(n);
+	zl_ui_invalidate(o);
+	if (n) for (looks_t *u = G.looks; u; u = u->next) if (u->base == n) { zl_ui_invalidate(u->o); u->ext = (uint16_t)ext_of(u); u->ms = u->ms ? u->ms : n->ms; zl_ui_invalidate(u->o); }
+}
 
 void zl_ui_look_fill(zl_ui_obj *o, uint8_t state, zl_color c) { look_t *l = at(o, state, HAS_FILL); if (l) { l->g.stops = 1; l->g.color[0] = c; done(o); } }
 void zl_ui_look_gradient(zl_ui_obj *o, uint8_t state, const zl_ui_gradient *g) { look_t *l = at(o, state, HAS_FILL); if (l) { l->g = *g; if (l->g.stops > ZL_UI_STOPS) l->g.stops = ZL_UI_STOPS; done(o); } }
@@ -202,3 +213,20 @@ void zl_ui_look_text(zl_ui_obj *o, uint8_t state, zl_color c) { look_t *l = at(o
 void zl_ui_look_opa(zl_ui_obj *o, uint8_t state, uint8_t opa) { look_t *l = at(o, state, HAS_OPA); if (l) { l->opa = opa; done(o); } }
 void zl_ui_look_transition(zl_ui_obj *o, uint16_t ms) { looks_t *n = o ? node(o) : NULL; if (n) n->ms = ms; }
 void zl_ui_look_clear(zl_ui_obj *o) { if (o && o->looked) { zl_ui_invalidate(o); hook(o, ZL_UI_LOOK_GONE, NULL, NULL); } }
+
+/* a style is an object that is on no screen */
+zl_ui_obj *zl_ui_style_create(void)
+{
+	zl_ui_obj *o = zl_ui_obj_make(&zl_ui_obj_class, NULL);
+	if (o && !node(o)) { zl_ui_free(o); return NULL; }
+	return o;
+}
+void zl_ui_add_style(zl_ui_obj *o, zl_ui_obj *style)
+{
+	looks_t *n = o && (style || o->looked) ? node(o) : NULL, *s = style ? find(style) : NULL;
+	if (!n || n == s) return;
+	zl_ui_invalidate(o);
+	n->base = s;
+	if (s && !n->ms) n->ms = s->ms;
+	done(o);
+}

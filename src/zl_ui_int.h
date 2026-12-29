@@ -92,6 +92,7 @@ static inline zl_ui_ext *zl_ui_ext_of(const zl_ui_obj *o) { if (!o->extra) retur
 void zl_ui_outer_size(zl_ui_obj *o, int pw, int ph, int *w, int *h);     /* with its margins */
 void zl_ui_place_outer(zl_ui_obj *o, int x, int y, int w, int h);
 
+extern bool (*zl_ui_webp_fn)(const uint8_t *p, size_t n, uint8_t fmt, zl_ui_image_dsc *d);   /* zl_ui_use_webp */
 void *zl_ui_big_get(size_t n);                 /* memory for pictures and fonts (zl_ui_pic_memory) */
 void zl_ui_big_put(void *p);
 uint8_t *zl_ui_file_all(const char *path, size_t *n);

@@ -91,6 +91,19 @@ zl_ui_look_transition(b, 150);                                                  
 
 States: `NORMAL`, then `CHECKED`, `HOVER` (a mouse), `FOCUSED`, `PRESSED`, `DISABLED`, each over the one before. The look is the box behind the widget; what the widget draws on it (a slider's track, a gauge's needle) keeps [its part colors](#things-all-widgets-share). Colors of a look stay when the theme changes. It takes about 100 bytes for each state you set, nothing for other widgets. Gradients at an angle, radial and conic are worked out for every pixel: on a small MCU use them for buttons and cards, not for a whole moving screen.
 
+### One style for many widgets
+
+```c
+zl_ui_obj *danger = zl_ui_style_create();                    /* all zl_ui_look_... functions work on it */
+zl_ui_look_fill(danger, ZL_UI_STATE_NORMAL, 0xdc2626);
+zl_ui_look_radius(danger, ZL_UI_STATE_NORMAL, 20);
+zl_ui_obj *stop = zl_ui_button_create(NULL, "Stop"), *off = zl_ui_button_create(NULL, "Off");
+zl_ui_add_style(stop, danger); zl_ui_add_style(off, danger);
+zl_ui_look_fill(danger, ZL_UI_STATE_NORMAL, 0xb91c1c);       /* later: both change */
+```
+
+What a widget has of its own goes over the style. `zl_ui_add_style(stop, NULL)` takes it off; deleting the style takes it off everywhere.
+
 A label can also have `zl_ui_label_set_spacing(l, letter, line)`, `zl_ui_label_set_decor(l, ZL_UI_UNDERLINE | ZL_UI_STRIKE)`, and colored pieces: `zl_ui_label_set_markup(l, true)` with the text `"Speed [#ff8800]1450[/] rpm"`. Scripts whose letters join (Hindi, Urdu, Bangla) keep one color and their own spacing.
 
 ## 1. Basic (17)
@@ -238,6 +251,7 @@ zl_ui_keyboard_set_langs(kb, langs, 4);          /* the blue key goes to the nex
 ![Curve, stacked bars, table cells, calendar marks](../screenshots/phone-21-more.png)
 
 - **Chart kinds**: `ZL_UI_CHART_LINE`, `BAR`, `AREA`, `CURVE` (smooth), `STACKED` (bars on top of each other), `SCATTER` (dots: `zl_ui_chart_set_xy(ch, series, i, x, y)`, `zl_ui_chart_range_x`).
+- **Cursor**: after `zl_ui_chart_set_cursor(ch, true)` a finger on the chart shows a line and the values there; the chart sends `ZL_UI_EVENT_VALUE_CHANGED` with the point's number. `zl_ui_chart_show_cursor(ch, i)` puts it by code (-1 = none), `zl_ui_chart_get_cursor(ch)` reads it.
 - **Table**: `zl_ui_table_merge(t, row, col, 3)` makes one cell over three columns, `zl_ui_table_cell_color(t, row, col, bg, text)`, `zl_ui_table_col_width(t, 0, 2)` (twice as wide as the others). `zl_ui_table_set_clickable(t, true)`: a tap marks a cell and sends `VALUE_CHANGED`, `zl_ui_table_selected(t)` = row * columns + column.
 - **Calendar**: `zl_ui_calendar_mark(c, 2026, 12, 25, 0xdd3b3b)` puts a dot below a day (year 0 = every year, up to three dots on a day); `zl_ui_calendar_set_names(c, names)` takes 12 months and 7 days in your language.
 

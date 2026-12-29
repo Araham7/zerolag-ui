@@ -406,8 +406,32 @@ void zl_ui_draw_line(zl_ui_draw *d, int x0, int y0, int x1, int y1, int width, z
 
 /* ---------------------------------------------------------------- images */
 
+/* a pixel of a packed picture. Pictures are read from left to right, so it stays in its row and goes on */
+static uint32_t rle_pixel(const zl_ui_image_dsc *m, int x, int y)
+{
+	static struct { const void *data; int y, x, n, bytes; const uint8_t *p; bool run; } k;      /* n pixels from x on: at p */
+	const uint8_t *b = m->data;
+	int bytes = m->fmt == ZL_UI_IMG_RLE565 ? 2 : m->fmt == ZL_UI_IMG_RLE_I8 ? 1 : 4;
+	if (k.data != b || k.y != y || x < k.x || k.bytes != bytes) {
+		const uint8_t *r = b + (bytes == 1 ? 1024 : 0) + (size_t)y * 4;
+		k.p = b + ((uint32_t)r[0] | (uint32_t)r[1] << 8 | (uint32_t)r[2] << 16 | (uint32_t)r[3] << 24);
+		k.data = b; k.y = y; k.x = 0; k.bytes = bytes; k.n = 0; k.run = false;
+	}
+	while (x >= k.x + k.n) {                          /* the next piece */
+		k.p += k.run ? bytes : k.n * bytes;
+		k.x += k.n;
+		k.run = *k.p > 127; k.n = k.run ? *k.p - 126 : *k.p + 1;
+		k.p++;
+	}
+	const uint8_t *q = k.p + (k.run ? 0 : (x - k.x) * bytes);
+	if (bytes == 2) return 0xff000000u | from565((uint16_t)(q[0] | q[1] << 8));
+	if (bytes == 1) q = b + q[0] * 4;
+	return (uint32_t)q[3] << 24 | (uint32_t)q[2] << 16 | (uint32_t)q[1] << 8 | q[0];
+}
+
 uint32_t zl_ui_image_pixel(const zl_ui_image_dsc *img, int x, int y)
 {
+	if (img->fmt >= ZL_UI_IMG_RLE565) return rle_pixel(img, x, y);
 	const uint8_t *b = (const uint8_t *)img->data;
 	size_t k = (size_t)y * img->w + x;
 	switch (img->fmt) {

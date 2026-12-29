@@ -18,7 +18,17 @@ Usually it is fonts. Link with `-Wl,--gc-sections` and turn off sizes you don't 
 
 ## Can I use it from two threads or tasks?
 
-No. Call it from one. Other tasks store their values, and a `zl_ui_timer_add` timer shows them.
+Yes, in one of two ways. **Leave a job**: `zl_ui_async(show_value, &value)` from any task; the function runs in the next `zl_ui_tick()`, where every zerolag-ui call is allowed. **Or take turns**: give a lock once, and every other task holds it while it uses zerolag-ui.
+
+```
+static SemaphoreHandle_t m;                      /* m = xSemaphoreCreateRecursiveMutex(); */
+static void lock(bool take) { if (take) xSemaphoreTakeRecursive(m, portMAX_DELAY); else xSemaphoreGiveRecursive(m); }
+zl_ui_set_lock(lock);                            /* zl_ui_tick() holds it while it works */
+
+zl_ui_lock(); zl_ui_label_set_text(l, "25 C"); zl_ui_unlock();      /* in another task */
+```
+
+The lock must be recursive (the same task may take it twice). Without `zl_ui_set_lock` everything has to be in one task. Up to 16 jobs can wait; `zl_ui_async` gives false when the list is full. Give a lock too when jobs come from more than one task. Neither is for an interrupt: set a flag there.
 
 ## Does it run on an Arduino Uno?
 

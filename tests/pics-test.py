@@ -27,6 +27,13 @@ soft.convert("L").save(d / "gray.jpg", quality=90); files["gray.jpg"] = (Image.o
 soft.save(d / "rst.jpg", quality=95, subsampling=0, restart_marker_blocks=3); files["rst.jpg"] = (Image.open(d / "rst.jpg").convert("RGBA"), 3); soft.save(d / "opt.jpg", quality=95, subsampling=0, optimize=True); files["opt.jpg"] = (Image.open(d / "opt.jpg").convert("RGBA"), 3)
 add("a.bmp", rgb); add("p.bmp", rgb.quantize(100)); add("one.bmp", rgb.convert("1")); add("x.bmp", rgba, rgb)   # the 4th byte of such a file means nothing
 add("g.gif", rgb.quantize(256)); add("g2.gif", rgb.quantize(5))
+for s in (0, 1, 2):                                                      # progressive JPEG and WebP
+    soft.save(d / f"p{s}.jpg", quality=92, subsampling=s, progressive=True); files[f"p{s}.jpg"] = (Image.open(d / f"p{s}.jpg").convert("RGBA"), 3 if s == 0 else 14)
+soft.convert("L").save(d / "pg.jpg", quality=90, progressive=True); files["pg.jpg"] = (Image.open(d / "pg.jpg").convert("RGBA"), 2)
+try:
+    soft.save(d / "w.webp", quality=90); files["w.webp"] = (Image.open(d / "w.webp").convert("RGBA"), 14)
+    add("wl.webp", rgb, lossless=True); rgba.save(d / "wa.webp", lossless=True, exact=True); files["wa.webp"] = (Image.open(d / "wa.webp").convert("RGBA"), 0)
+except (KeyError, OSError): print("this Pillow has no WebP: not tested")
 args = []
 for n in files: args += [str(d / n), str(d / (n + ".raw"))]
 print(subprocess.run([str(root / "build/test_pic"), *args], capture_output=True, text=True, check=True).stdout, end="")

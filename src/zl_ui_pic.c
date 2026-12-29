@@ -287,6 +287,7 @@ typedef struct {
 	jh_t dc[2], ac[2];
 	struct { uint8_t id, h, v, q, td, ta; int pred; int bw; int16_t *px; } c[4];
 	int nc, w, h, hm, vm, ri; bool adobe_rgb;
+	int mk, eob; int16_t *co[4];                    /* progressive: the marker that ended a part, blocks to skip, all coefficients */
 } jpg_t;
 static const uint8_t ZZ[64] = { 0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63 };
 
@@ -296,7 +297,7 @@ static int jbit(jpg_t *j, int n)
 		int b = 0;
 		if (!j->marker) {
 			b = u8(j->r);
-			if (b == 0xFF) { int m = u8(j->r); if (m) { j->marker = true; b = 0; if (m >= 0xD0 && m <= 0xD7) j->marker = true; else if (m != 0xD9) j->bad = j->r->end; } }
+			if (b == 0xFF) { int m = u8(j->r); if (m) { j->marker = true; j->mk = m; b = 0; if (m >= 0xD0 && m <= 0xD7) j->marker = true; else if (m != 0xD9) j->bad = j->r->end; } }
 			if (j->r->end) j->marker = true;
 		}
 		j->bits = j->bits << 8 | (uint32_t)b; j->nbits += 8;
@@ -353,6 +354,117 @@ static void jblock(jpg_t *j, int ci, int16_t *out, int stride)
 	}
 	idct(b, out, stride);
 }
+/* what the blocks of one place (all colours) show */
+static void jput(jpg_t *j, out_t *o, int x, int y)
+{
+	int mw = j->hm * 8, mh = j->vm * 8;
+	for (int yy = 0; yy < mh && y * mh + yy < j->h; yy++)
+		for (int xx = 0; xx < mw && x * mw + xx < j->w; xx++) {
+			int v[3] = { 0, 128, 128 };
+			for (int c = 0; c < j->nc && c < 3; c++) v[c] = j->c[c].px[yy * j->c[c].v / j->vm * j->c[c].bw + xx * j->c[c].h / j->hm];
+			int r = v[0], g = v[0], b = v[0];
+			if (j->nc >= 3 && j->adobe_rgb) { g = v[1]; b = v[2]; }
+			else if (j->nc >= 3) {
+				int cb = v[1] - 128, cr = v[2] - 128;
+				r = v[0] + ((91881 * cr + 32768) >> 16); g = v[0] - ((22554 * cb + 46802 * cr + 32768) >> 16); b = v[0] + ((116130 * cb + 32768) >> 16);
+				r = ZCLAMP(r, 0, 255); g = ZCLAMP(g, 0, 255); b = ZCLAMP(b, 0, 255);
+			}
+			out_px(o, x * mw + xx, y * mh + yy, (unsigned)r, (unsigned)g, (unsigned)b, 255);
+		}
+}
+static void jrestart(jpg_t *j)                         /* to the next byte, over the marker */
+{
+	if (!j->marker) { int a = u8(j->r); while (!j->r->end) { int b = u8(j->r); if (a == 0xFF && b >= 0xD0 && b <= 0xD7) break; a = b; } }
+	j->nbits = 0; j->bits = 0; j->marker = false; j->mk = 0; j->eob = 0;
+	for (int c = 0; c < j->nc; c++) j->c[c].pred = 0;
+}
+
+/* ---- progressive: the picture comes in parts, each makes the numbers of all blocks finer.
+ * ss..se: which numbers; ah, al: which bits */
+static void pblock(jpg_t *j, int ci, int16_t *b, int ss, int se, int ah, int al)
+{
+	int bit = 1 << al;
+	if (!ss) {
+		if (!ah) { j->c[ci].pred += jval(j, jsym(j, &j->dc[j->c[ci].td]) & 15); b[0] = (int16_t)(j->c[ci].pred * bit); }
+		else if (jbit(j, 1)) b[0] = (int16_t)(b[0] | bit);
+		return;
+	}
+	const jh_t *h = &j->ac[j->c[ci].ta];
+	if (!ah) {
+		if (j->eob) { j->eob--; return; }
+		for (int k = ss; k <= se && !j->bad; k++) {
+			int s = jsym(j, h), r = s >> 4, n = s & 15;
+			if (!n) { if (r < 15) { j->eob = (1 << r) - 1; if (r) j->eob += jbit(j, r); break; } k += 15; continue; }
+			k += r; if (k > 63) { j->bad = true; break; }
+			b[ZZ[k]] = (int16_t)(jval(j, n) * bit);
+		}
+		return;
+	}
+	int k = ss;
+	if (!j->eob)
+		for (; k <= se && !j->bad; k++) {
+			int s = jsym(j, h), r = s >> 4, n = s & 15, v = 0;
+			if (n) v = jbit(j, 1) ? bit : -bit;
+			else if (r < 15) { j->eob = 1 << r; if (r) j->eob += jbit(j, r); break; }
+			for (; k <= se; k++) {                         /* over the zeros; numbers that are there get their bit */
+				int16_t *p = &b[ZZ[k]];
+				if (*p) { if (jbit(j, 1) && !(*p & bit)) *p = (int16_t)(*p + (*p > 0 ? bit : -bit)); }
+				else if (!r--) { if (v) *p = (int16_t)v; break; }
+			}
+		}
+	if (j->eob) {
+		for (; k <= se; k++) { int16_t *p = &b[ZZ[k]]; if (*p && jbit(j, 1) && !(*p & bit)) *p = (int16_t)(*p + (*p > 0 ? bit : -bit)); }
+		j->eob--;
+	}
+}
+static bool pstart(jpg_t *j)
+{
+	int mx = (j->w + j->hm * 8 - 1) / (j->hm * 8), my = (j->h + j->vm * 8 - 1) / (j->vm * 8);
+	for (int c = 0; c < j->nc; c++) {
+		size_t n = (size_t)(mx * j->c[c].h) * (size_t)(my * j->c[c].v) * 64 * sizeof(int16_t);
+		if (!(j->co[c] = get(n))) return false;
+		memset(j->co[c], 0, n);
+	}
+	return true;
+}
+static void pscan(jpg_t *j, const uint8_t *in, int n, int ss, int se, int ah, int al)
+{
+	int mx = (j->w + j->hm * 8 - 1) / (j->hm * 8), my = (j->h + j->vm * 8 - 1) / (j->vm * 8), left = j->ri, c = in[0];
+	int bw = mx, bh = my;
+	if (n == 1) { bw = ((j->w * j->c[c].h + j->hm - 1) / j->hm + 7) / 8; bh = ((j->h * j->c[c].v + j->vm - 1) / j->vm + 7) / 8; }
+	j->nbits = 0; j->bits = 0; j->marker = false; j->mk = 0; j->eob = 0;
+	for (int i = 0; i < j->nc; i++) j->c[i].pred = 0;
+	for (int y = 0; y < bh && !j->bad; y++)
+		for (int x = 0; x < bw && !j->bad; x++) {
+			if (j->ri && !left) { jrestart(j); left = j->ri; }
+			left--;
+			if (n == 1) { pblock(j, c, j->co[c] + ((size_t)y * (size_t)(mx * j->c[c].h) + (size_t)x) * 64, ss, se, ah, al); continue; }
+			for (int i = 0; i < n; i++) { c = in[i]; for (int v = 0; v < j->c[c].v; v++) for (int h = 0; h < j->c[c].h; h++) pblock(j, c, j->co[c] + ((size_t)(y * j->c[c].v + v) * (size_t)(mx * j->c[c].h) + (size_t)(x * j->c[c].h + h)) * 64, ss, se, ah, al); }
+		}
+}
+static bool pend(jpg_t *j, out_t *o)
+{
+	int mx = (j->w + j->hm * 8 - 1) / (j->hm * 8), my = (j->h + j->vm * 8 - 1) / (j->vm * 8);
+	size_t n = 0;
+	for (int c = 0; c < j->nc; c++) { j->c[c].bw = j->c[c].h * 8; n += (size_t)(j->c[c].h * j->c[c].v) * 64; }
+	int16_t *mem = out_new(o, (uint32_t)j->w, (uint32_t)j->h, false) ? get(n * sizeof(int16_t)) : NULL, *p = mem;
+	if (!mem) return false;
+	for (int c = 0; c < j->nc; c++) { j->c[c].px = p; p += j->c[c].h * j->c[c].v * 64; }
+	for (int y = 0; y < my; y++)
+		for (int x = 0; x < mx; x++) {
+			for (int c = 0; c < j->nc; c++) for (int v = 0; v < j->c[c].v; v++) for (int h = 0; h < j->c[c].h; h++) {
+				const int16_t *b = j->co[c] + ((size_t)(y * j->c[c].v + v) * (size_t)(mx * j->c[c].h) + (size_t)(x * j->c[c].h + h)) * 64;
+				const uint16_t *q = j->q[j->c[c].q];
+				int32_t t[64];
+				for (int k = 0; k < 64; k++) t[ZZ[k]] = b[ZZ[k]] * q[k];
+				idct(t, j->c[c].px + v * 8 * j->c[c].bw + h * 8, j->c[c].bw);
+			}
+			jput(j, o, x, y);
+		}
+	put(mem);
+	return true;
+}
+
 static bool jscan(jpg_t *j, out_t *o)
 {
 	int mw = j->hm * 8, mh = j->vm * 8, mx = (j->w + mw - 1) / mw, my = (j->h + mh - 1) / mh, left = j->ri;
@@ -366,28 +478,12 @@ static bool jscan(jpg_t *j, out_t *o)
 	for (int c = 0; c < j->nc; c++) { j->c[c].px = p; p += j->c[c].h * j->c[c].v * 64; }
 	for (int y = 0; y < my && !j->bad; y++)
 		for (int x = 0; x < mx && !j->bad; x++) {
-			if (j->ri && !left) {                      /* restart: to the next byte, over the marker */
-				if (!j->marker) { int a = u8(j->r); while (!j->r->end) { int b = u8(j->r); if (a == 0xFF && b >= 0xD0 && b <= 0xD7) break; a = b; } }
-				j->nbits = 0; j->bits = 0; j->marker = false; left = j->ri;
-				for (int c = 0; c < j->nc; c++) j->c[c].pred = 0;
-			}
+			if (j->ri && !left) { jrestart(j); left = j->ri; }
 			left--;
 			for (int c = 0; c < j->nc; c++)
 				for (int v = 0; v < j->c[c].v; v++)
 					for (int h = 0; h < j->c[c].h; h++) jblock(j, c, j->c[c].px + v * 8 * j->c[c].bw + h * 8, j->c[c].bw);
-			for (int yy = 0; yy < mh && y * mh + yy < j->h; yy++)
-				for (int xx = 0; xx < mw && x * mw + xx < j->w; xx++) {
-					int v[3] = { 0, 128, 128 };
-					for (int c = 0; c < j->nc && c < 3; c++) v[c] = j->c[c].px[yy * j->c[c].v / j->vm * j->c[c].bw + xx * j->c[c].h / j->hm];
-					int r = v[0], g = v[0], b = v[0];
-					if (j->nc >= 3 && j->adobe_rgb) { g = v[1]; b = v[2]; }
-					else if (j->nc >= 3) {
-						int cb = v[1] - 128, cr = v[2] - 128;
-						r = v[0] + ((91881 * cr + 32768) >> 16); g = v[0] - ((22554 * cb + 46802 * cr + 32768) >> 16); b = v[0] + ((116130 * cb + 32768) >> 16);
-						r = ZCLAMP(r, 0, 255); g = ZCLAMP(g, 0, 255); b = ZCLAMP(b, 0, 255);
-					}
-					out_px(o, x * mw + xx, y * mh + yy, (unsigned)r, (unsigned)g, (unsigned)b, 255);
-				}
+			jput(j, o, x, y);
 		}
 	put(mem);
 	return !j->bad;
@@ -395,13 +491,16 @@ static bool jscan(jpg_t *j, out_t *o)
 static bool jpeg(rd_t *r, out_t *o)
 {
 	jpg_t *j = get(sizeof *j);
-	bool ok = false;
+	bool ok = false, prog = false, any = false;
 	if (!j) return false;
 	memset(j, 0, sizeof *j);
 	j->r = r;
-	for (int m = u8(r); !r->end; ) {                  /* the FF of the first marker after FF D8 was read */
-		while (m != 0xFF && !r->end) m = u8(r);
-		while (m == 0xFF && !r->end) m = u8(r);
+	for (int m = u8(r); !r->end || j->mk; ) {         /* the FF of the first marker after FF D8 was read */
+		if (j->mk) { m = j->mk; j->mk = 0; }
+		else {
+			while (m != 0xFF && !r->end) m = u8(r);
+			while (m == 0xFF && !r->end) m = u8(r);
+		}
 		if (m == 0xD9) break;
 		if (m == 0x01 || (m >= 0xD0 && m <= 0xD8)) { m = u8(r); continue; }
 		int n = (int)be16(r) - 2;
@@ -412,7 +511,8 @@ static bool jpeg(rd_t *r, out_t *o)
 			for (int i = 1; i <= 16; i++) { h->off[i] = k - c; c += h->bits[i]; k += h->bits[i]; h->maxc[i] = h->bits[i] ? c - 1 : -1; c <<= 1; }
 			for (int i = 0; i < k; i++) { int v = u8(r); if (i < 256) h->val[i] = (uint8_t)v; }
 			n -= 17 + k;
-		} else if (m == 0xC0 || m == 0xC1) {
+		} else if (m == 0xC0 || m == 0xC1 || (m == 0xC2 && !j->w)) {
+			prog = m == 0xC2;
 			int p = u8(r); j->h = (int)be16(r); j->w = (int)be16(r); j->nc = u8(r); n -= 6;
 			if (p != 8 || !j->w || !j->h || (j->nc != 1 && j->nc != 3)) break;
 			for (int c = 0; c < j->nc; c++) { j->c[c].id = (uint8_t)u8(r); int s = u8(r); j->c[c].h = (uint8_t)(s >> 4); j->c[c].v = (uint8_t)(s & 15); j->c[c].q = (uint8_t)(u8(r) & 3); n -= 3; j->hm = ZMAX(j->hm, s >> 4); j->vm = ZMAX(j->vm, s & 15); }
@@ -421,11 +521,24 @@ static bool jpeg(rd_t *r, out_t *o)
 			for (int c = 0; c < j->nc; c++) if (!j->c[c].h || !j->c[c].v || j->c[c].h > 4 || j->c[c].v > 4) bad = true;
 			if (bad) break;
 			skip(r, (uint32_t)ZMAX(0, n));
-		} else if (m >= 0xC2 && m <= 0xCF && m != 0xC8 && m != 0xCC) break;                 /* progressive and others */
+			if (prog && !pstart(j)) break;
+		} else if (m >= 0xC2 && m <= 0xCF && m != 0xC8 && m != 0xCC) break;                 /* the rare kinds */
 		else if (m == 0xDD) { j->ri = (int)be16(r); skip(r, (uint32_t)ZMAX(0, n - 2)); }
 		else if (m == 0xEE && n >= 12) { char a[12]; for (int i = 0; i < 12; i++) a[i] = (char)u8(r); j->adobe_rgb = !memcmp(a, "Adobe", 5) && a[11] == 0; skip(r, (uint32_t)(n - 12)); }
 		else if (m == 0xDA) {
 			int k = u8(r);
+			if (prog) {
+				uint8_t in[4]; int cnt = 0;
+				if (k < 1 || k > j->nc) break;
+				for (int i = 0; i < k; i++) { int id = u8(r), t = u8(r); for (int c = 0; c < j->nc; c++) if (j->c[c].id == id && cnt < 4) { j->c[c].td = (uint8_t)(t >> 4 & 1); j->c[c].ta = (uint8_t)(t & 1); in[cnt++] = (uint8_t)c; } }
+				int ss = u8(r), se = u8(r), a = u8(r);
+				if (cnt != k || ss > se || se > 63 || (ss && k > 1)) break;
+				pscan(j, in, cnt, ss, se, a >> 4, a & 15);
+				if (j->bad) break;
+				any = true;
+				if (!j->mk) m = u8(r);
+				continue;
+			}
 			if (!j->w || k != j->nc) break;
 			for (int i = 0; i < k; i++) { int id = u8(r), t = u8(r); for (int c = 0; c < j->nc; c++) if (j->c[c].id == id) { j->c[c].td = (uint8_t)(t >> 4 & 1); j->c[c].ta = (uint8_t)(t & 1); } }
 			skip(r, 3);
@@ -434,9 +547,15 @@ static bool jpeg(rd_t *r, out_t *o)
 		} else skip(r, (uint32_t)ZMAX(0, n));
 		m = u8(r);
 	}
+	if (prog && any) ok = pend(j, o);                  /* also one that stops too early: what is there */
+	for (int c = 0; c < 4; c++) put(j->co[c]);
 	put(j);
 	return ok;
 }
+
+/* ================================================================== WebP: only after zl_ui_use_webp (zl_ui_webp.c) */
+
+bool (*zl_ui_webp_fn)(const uint8_t *p, size_t n, uint8_t fmt, zl_ui_image_dsc *d);
 
 /* ================================================================== BMP */
 
@@ -623,6 +742,14 @@ bool zl_ui_pic_load(const char *path, uint8_t fmt, zl_ui_image_dsc *d)
 	if (!rd_open(&r, path, NULL, 0)) return false;
 	int c = u8(&r);
 	if (c == 'G') { rd_close(&r); return gif_one(path, NULL, 0, fmt, d); }
+	if (c == 'R') {                                /* RIFF: the whole file goes into memory */
+		size_t n = 0;
+		rd_close(&r);
+		uint8_t *b = zl_ui_webp_fn ? zl_ui_file_all(path, &n) : NULL;
+		bool good = b && zl_ui_webp_fn(b, n, fmt, d);
+		put(b);
+		return good;
+	}
 	if (r.p > r.buf) r.p--;
 	bool ok = load(&r, fmt, d);
 	rd_close(&r);
@@ -634,6 +761,7 @@ bool zl_ui_pic_decode(const void *data, size_t n, uint8_t fmt, zl_ui_image_dsc *
 	memset(d, 0, sizeof *d);
 	if (n < 8) return false;
 	if (p[0] == 'G') return gif_one(NULL, p, n, fmt, d);
+	if (p[0] == 'R') return zl_ui_webp_fn && zl_ui_webp_fn(p, n, fmt, d);
 	rd_t r = { p, p + n, NULL, NULL, false };
 	return load(&r, fmt, d);
 }

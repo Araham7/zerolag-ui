@@ -39,7 +39,7 @@ All screens: [**gallery**](docs/gallery.md). Languages: [**docs/languages.md**](
 - **Variables and languages**: bind a slider, a gauge and a text to one variable and they stay the same; show or enable a widget by a value; texts in several languages from one table ([how](docs/layout-and-events.md#variables)).
 - **Layout**: rows, columns, wrapping, and a **grid** (px, percent, content, parts of what is left; cells over several columns and rows), margins, right to left for Urdu and Arabic ([how](docs/layout-and-events.md#a-grid)).
 - **Two fingers and a mouse**: pinch and turn, hover.
-- **Files on the board**: PNG, JPEG, BMP and moving GIFs from an SD card or flash, and TrueType fonts (.ttf), read by zerolag-ui's own code ([how](docs/files.md)).
+- **Files on the board**: PNG, JPEG, WebP, BMP and moving GIFs from an SD card or flash, and fonts (.ttf, .otf), read by zerolag-ui's own code ([how](docs/files.md)).
 - **More than one display**, a speed monitor, snapshots, timelines of animations and curves of your own.
 - **Touch, buttons, rotary encoder and keyboard**, moving screen changes, scrolling with momentum and snap, long press, double click, swipe, animations, timers.
 - **Design screens by drag and drop**: [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio) is the visual designer for zerolag-ui: all 89 widgets, 194 icons, 20 themes, 20+ languages, Google Fonts and the lite widgets, drag and drop, move, resize, several screens, undo, saved as JSON. It runs in the browser on phone, tablet and PC ([open it](https://araham7.github.io/zerolag-ui-studio/)).

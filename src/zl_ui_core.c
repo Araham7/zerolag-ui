@@ -1232,10 +1232,39 @@ void zl_ui_anim_tick(uint32_t now)
 
 static void anims_timers_reset(void) { memset(anims, 0, sizeof anims); memset(timers, 0, sizeof timers); ndel = 0; event_depth = 0; flushing = false; }
 
+/* ================================================================== several tasks */
+
+static void (*lock_fn)(bool take);
+static struct { void (*fn)(void *user); void *user; } jobs[16];
+static uint8_t n_jobs;
+void zl_ui_set_lock(void (*f)(bool take)) { lock_fn = f; }
+void zl_ui_lock(void) { if (lock_fn) lock_fn(true); }
+void zl_ui_unlock(void) { if (lock_fn) lock_fn(false); }
+bool zl_ui_async(void (*fn)(void *user), void *user)
+{
+	zl_ui_lock();
+	bool ok = fn && n_jobs < 16;
+	if (ok) { jobs[n_jobs].fn = fn; jobs[n_jobs++].user = user; }
+	zl_ui_unlock();
+	return ok;
+}
+static void run_jobs(void)
+{
+	for (int n = n_jobs; n > 0 && n_jobs; n--) {            /* what a job adds waits for the next tick */
+		void (*fn)(void *user) = jobs[0].fn;
+		void *user = jobs[0].user;
+		n_jobs--;
+		memmove(jobs, jobs + 1, n_jobs * sizeof *jobs);
+		fn(user);
+	}
+}
+
 void zl_ui_tick(uint32_t now)
 {
+	zl_ui_lock();
 	G.now = now;
 	event_depth++;
+	run_jobs();
 	if (G.down && G.press && !G.scrolling && !G.long_sent && now - G.press_t >= ZL_UI_LONG_PRESS_MS) {
 		G.long_sent = true; G.repeat_t = now;
 		zl_ui_send(G.press, ZL_UI_EV_LONG_PRESSED, 0);
@@ -1250,6 +1279,7 @@ void zl_ui_tick(uint32_t now)
 	event_depth--;
 	flush_deletes();
 	zl_ui_refresh();
+	zl_ui_unlock();
 }
 
 /* ================================================================== picture of an object, contexts */
