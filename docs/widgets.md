@@ -159,6 +159,31 @@ A line can be dashed: `zl_ui_line_set_dash(line, 10, 6)`.
 
 In a text area a tap puts the cursor there; hold a word or double-tap it to select it, then drag to select more. What is typed takes the place of the selection. From code: `zl_ui_textarea_select(ta, from, to)`, `zl_ui_textarea_selection(ta, &from, &to)`, `zl_ui_textarea_copy(ta, cut)`, `zl_ui_textarea_paste(ta)`.
 
+### Keyboards of 70 languages
+
+![Hindi, Bangla, Urdu, Tamil, Arabic, Russian, Chinese Pinyin, Korean, Japanese kana, Thai, Amharic, Vietnamese](../screenshots/keyboards.png)
+
+```c
+static const zl_ui_kb_lang *const langs[] = { &zl_ui_kb_en, &zl_ui_kb_hi, &zl_ui_kb_bn, &zl_ui_kb_ur };
+zl_ui_font_add(&zl_ui_font_deva_16); zl_ui_font_add(&zl_ui_font_beng_16); zl_ui_font_add(&zl_ui_font_arab_16);
+zl_ui_keyboard_set_langs(kb, langs, 4);          /* the blue key goes to the next one */
+```
+
+| Script (font) | Keyboards `zl_ui_kb_...` |
+|---|---|
+| Latin (built in; `latn` where marked *) | en es pt fr* de* it nl tr* az* pl* cs* sk* hu* ro* hr* sl* sq* sv fi no da is et* lv* lt* id ms sw fil ha* yo* vi* |
+| Cyrillic, Greek, Armenian, Georgian (`latn`) | ru uk be bg sr mk kk ky tg mn, el, hy, ka |
+| India (`deva` `beng` `guru` `gujr` `orya` `taml` `telu` `knda` `mlym`) | hi mr ne sa, bn as, pa, gu, or, ta, te, kn, ml: InScript, the layout of the Indian government, the same place for the same sound in every script |
+| Arabic (`arab`), Hebrew (`hebr`) | ur ar fa ps sd ku, he |
+| Others | th (`thai`), am (`ethi`), ko (`kore`), ja (`jpan`), zh (`hans`) |
+
+- **Korean** joins its letters to syllables. **Vietnamese** tone keys and **Amharic** vowel keys change the letter before.
+- **Chinese** is Pinyin: type `nihao`, tap 你好 in the row on top, or the space bar for the first one. 3,000 common words and the characters of `zl_ui_font_hans_16`; 75 KB of tables, linked only with `zl_ui_kb_zh`.
+- **Japanese** is kana; the ゛ key makes か to が, つ to っ. There is no change to kanji: that needs a dictionary of many megabytes.
+- Not there: scripts without a font here (Sinhala, Burmese, Khmer, Lao, Tibetan).
+- A layout of your own: fill a `zl_ui_kb_lang`. The ones here are made by `tools/make-keyboards.py`.
+- A text area with Urdu, Arabic or Hebrew runs from the right, with its cursor and selection.
+
 ## 4. Lists and choices (5)
 
 ![Lists](../screenshots/phone-04-lists.png)

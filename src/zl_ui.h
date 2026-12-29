@@ -682,6 +682,30 @@ enum { ZL_UI_KB_LOWER, ZL_UI_KB_UPPER, ZL_UI_KB_SYMBOLS, ZL_UI_KB_NUMBER };
 zl_ui_obj *zl_ui_keyboard_create(zl_ui_obj *parent, zl_ui_obj *textarea);
 void zl_ui_keyboard_set_target(zl_ui_obj *kb, zl_ui_obj *textarea);
 void zl_ui_keyboard_set_mode(zl_ui_obj *kb, uint8_t mode);
+/* Keyboards of 70 languages (src/w_kb_langs.c; only those you name are linked). With several, a key
+ * goes to the next one. Add the language's font once at start: zl_ui_font_add(&zl_ui_font_deva_16).
+ *   static const zl_ui_kb_lang *const langs[] = { &zl_ui_kb_en, &zl_ui_kb_hi, &zl_ui_kb_bn, &zl_ui_kb_ur };
+ *   zl_ui_keyboard_set_langs(kb, langs, 4);
+ * Korean joins its letters, Vietnamese and Amharic change the letter before, Japanese is kana only
+ * (no kanji), Chinese is Pinyin: tap a word in the row on top. langs is not copied. */
+typedef struct zl_ui_kb_lang {
+	const char *id, *name, *key;               /* "hi", its own name, what the key that goes to it shows */
+	const char *low, *up;                      /* rows of keys, a space between two; up NULL = no shift */
+	const char *digits, *punct;                /* its own digits or NULL; the keys beside the space bar */
+	bool (*compose)(zl_ui_obj *kb, zl_ui_obj *textarea, const char *key);
+	bool lock;                                 /* shift stays */
+} zl_ui_kb_lang;
+extern const zl_ui_kb_lang zl_ui_kb_en, zl_ui_kb_es, zl_ui_kb_pt, zl_ui_kb_fr, zl_ui_kb_de, zl_ui_kb_it, zl_ui_kb_nl, zl_ui_kb_tr,
+	zl_ui_kb_az, zl_ui_kb_pl, zl_ui_kb_cs, zl_ui_kb_sk, zl_ui_kb_hu, zl_ui_kb_ro, zl_ui_kb_hr, zl_ui_kb_sl, zl_ui_kb_sq, zl_ui_kb_sv,
+	zl_ui_kb_fi, zl_ui_kb_no, zl_ui_kb_da, zl_ui_kb_is, zl_ui_kb_et, zl_ui_kb_lv, zl_ui_kb_lt, zl_ui_kb_id, zl_ui_kb_ms, zl_ui_kb_sw,
+	zl_ui_kb_fil, zl_ui_kb_ha, zl_ui_kb_yo, zl_ui_kb_vi, zl_ui_kb_ru, zl_ui_kb_uk, zl_ui_kb_be, zl_ui_kb_bg, zl_ui_kb_sr, zl_ui_kb_mk,
+	zl_ui_kb_kk, zl_ui_kb_ky, zl_ui_kb_tg, zl_ui_kb_mn, zl_ui_kb_el, zl_ui_kb_hy, zl_ui_kb_ka, zl_ui_kb_hi, zl_ui_kb_mr, zl_ui_kb_ne,
+	zl_ui_kb_sa, zl_ui_kb_bn, zl_ui_kb_as, zl_ui_kb_pa, zl_ui_kb_gu, zl_ui_kb_or, zl_ui_kb_ta, zl_ui_kb_te, zl_ui_kb_kn, zl_ui_kb_ml,
+	zl_ui_kb_ur, zl_ui_kb_ar, zl_ui_kb_fa, zl_ui_kb_ps, zl_ui_kb_sd, zl_ui_kb_ku, zl_ui_kb_he, zl_ui_kb_th, zl_ui_kb_am, zl_ui_kb_ko,
+	zl_ui_kb_ja, zl_ui_kb_zh;
+void zl_ui_keyboard_set_langs(zl_ui_obj *kb, const zl_ui_kb_lang *const *langs, int n);
+void zl_ui_keyboard_set_lang(zl_ui_obj *kb, int which);          /* 0 = the first of them */
+int  zl_ui_keyboard_get_lang(const zl_ui_obj *kb);
 /* Button matrix: "1\n2\n3\n\n4\n5" ("\n\n" = new row). Event param = pressed index. */
 zl_ui_obj *zl_ui_buttons_create(zl_ui_obj *parent, const char *map);
 void zl_ui_buttons_set_map(zl_ui_obj *bm, const char *map);

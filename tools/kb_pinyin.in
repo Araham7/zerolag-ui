@@ -1,0 +1,90 @@
+
+#define MAX_C 48
+#define SHOW 7                                      /* in one row */
+typedef struct { const char *t[MAX_C]; uint8_t len[MAX_C], eat[MAX_C]; int n; } found;
+
+static void one(found *f, const char *t, int len, int eat)
+{
+	for (int i = 0; i < f->n; i++) if (f->len[i] == len && !memcmp(f->t[i], t, (size_t)len)) return;
+	if (f->n < MAX_C) { f->t[f->n] = t; f->len[f->n] = (uint8_t)len; f->eat[f->n++] = (uint8_t)eat; }
+}
+/* first line that is not before s (n letters) */
+static int from(const char *const *l, int cnt, const char *s, int n)
+{
+	int lo = 0, hi = cnt;
+	while (lo < hi) { int m = (lo + hi) / 2; if (strncmp(l[m], s, (size_t)n) < 0) lo = m + 1; else hi = m; }
+	return lo;
+}
+#define COUNT(a) ((int)(sizeof a / sizeof *a))
+static void words(found *f, const char *l, int n)
+{
+	for (const char *p = strchr(l, ' '); p; p = strchr(p, ' ')) { p++; one(f, p, (int)strcspn(p, " "), n); }
+}
+static void look(found *f, const char *s)
+{
+	int n = (int)strlen(s);
+	f->n = 0;
+	if (!n) return;
+	int a = from(WORDS, COUNT(WORDS), s, n), b = a;
+	if (a < COUNT(WORDS) && !strncmp(WORDS[a], s, (size_t)n) && WORDS[a][n] == ' ') words(f, WORDS[b++], n);      /* these letters */
+	for (int k = ZMIN(n, 6); k > 0; k--) {                  /* the longest syllable at the start */
+		char t[8];
+		snprintf(t, sizeof t, "%.*s ", k, s);
+		int i = from(SYL, COUNT(SYL), t, k + 1);
+		if (i >= COUNT(SYL) || strncmp(SYL[i], t, (size_t)k + 1)) continue;
+		if (n > k && k == 1 && !f->n && n < 7 && strchr("aeo", *s) == NULL) continue;
+		for (const char *p = SYL[i] + k + 1; *p; p += 3) one(f, p, 3, k);
+		break;
+	}
+	for (int i = 0; b < COUNT(WORDS) && i < 12 && !strncmp(WORDS[b], s, (size_t)n); b++, i++) words(f, WORDS[b], n);     /* they start with them */
+	if (f->n < SHOW) for (int i = from(SYL, COUNT(SYL), s, n), k = 0; i < COUNT(SYL) && k < 6 && !strncmp(SYL[i], s, (size_t)n); i++, k++) one(f, strchr(SYL[i], ' ') + 1, 3, n);
+}
+
+/* typed[31] = the page of the row */
+static void show(zl_ui_obj *kb)
+{
+	char *s = zl_ui_kb_typed(kb), row[200];
+	found f;
+	look(&f, s);
+	int pages = ZMAX(1, (f.n + SHOW - 1) / SHOW), pg = (uint8_t)s[31] % pages, k = snprintf(row, sizeof row, "\x02%s", *s ? s : "\xC2\xA0");
+	for (int i = pg * SHOW; i < pg * SHOW + SHOW; i++) k += i < f.n ? snprintf(row + k, sizeof row - (size_t)k, "\n%.*s", f.len[i], f.t[i]) : snprintf(row + k, sizeof row - (size_t)k, "\n\xC2\xA0");
+	snprintf(row + k, sizeof row - (size_t)k, "\n%s", pages > 1 ? ZL_UI_SYM_RIGHT : "\xC2\xA0");
+	zl_ui_kb_strip(kb, row);
+}
+static void take(zl_ui_obj *kb, zl_ui_obj *ta, const found *f, int i)
+{
+	char *s = zl_ui_kb_typed(kb), t[40];
+	snprintf(t, sizeof t, "%.*s", f->len[i], f->t[i]);
+	memmove(s, s + f->eat[i], strlen(s) - f->eat[i] + 1u);
+	s[31] = 0;
+	zl_ui_textarea_add(ta, t);
+	show(kb);
+}
+
+bool zl_ui_kb_pinyin(zl_ui_obj *kb, zl_ui_obj *ta, const char *key)
+{
+	char *s = zl_ui_kb_typed(kb);
+	size_t n = strlen(s);
+	if (!key) { s[31] = 0; show(kb); return true; }
+	int p = zl_ui_kb_picked(kb);
+	found f;
+	if (p >= 0) {
+		if (p == SHOW + 1 && !strcmp(key, ZL_UI_SYM_RIGHT)) { s[31]++; show(kb); return true; }
+		look(&f, s);
+		if (p < 1 || !f.n) return true;
+		p += (uint8_t)s[31] % ((f.n + SHOW - 1) / SHOW) * SHOW - 1;
+		if (p < f.n) take(kb, ta, &f, p);
+		return true;
+	}
+	if (key[0] >= 'a' && key[0] <= 'z' && !key[1]) { if (n < 24) { s[n] = key[0]; s[n + 1] = 0; s[31] = 0; show(kb); } return true; }
+	if (!n) return false;
+	if (!strcmp(key, ZL_UI_SYM_BACKSPACE)) { s[n - 1] = 0; s[31] = 0; show(kb); return true; }
+	if (*key == ' ') { look(&f, s); if (f.n) { take(kb, ta, &f, 0); return true; } }
+	/* Enter or another sign: the letters as they are */
+	char t[32];
+	memcpy(t, s, n + 1);
+	s[0] = 0; s[31] = 0;
+	zl_ui_textarea_add(ta, t);
+	show(kb);
+	return *key == ' ' || !strcmp(key, ZL_UI_SYM_ENTER);
+}

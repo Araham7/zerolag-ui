@@ -22,5 +22,7 @@ Parts made from other people's work keep their own licenses:
 - src/zl_ui_unidata.c: Unicode Character Database, and
   src/zl_ui_thai_words.c: the Thai word list of ICU, Unicode License V3
   (src/LICENSE-Unicode.txt)
+- the tables in src/w_kb_pinyin.c: word list of jieba, readings of pypinyin, MIT
+  license (src/LICENSE-pinyin.txt)
 - demos/fonts/ and website/fonts/: SIL Open Font License 1.1 (texts in those
   folders)

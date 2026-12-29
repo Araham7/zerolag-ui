@@ -7,7 +7,7 @@
 
 /* Map: items split by '\n', rows split by "\n\n". An item may start with a byte 1..9
  * that is its width (default 1). */
-typedef struct { zl_ui_obj o; char *map; int16_t n, pressed, sel, checked; uint8_t one_checked; } btns_t;
+typedef struct { zl_ui_obj o; char *map; int16_t n, pressed, sel, checked, mark; uint8_t one_checked; } btns_t;      /* mark: number + 1 of a key in the accent colour */
 
 static int item_w(const char *t) { return (*t >= 1 && *t <= 9) ? *t : 1; }
 static const char *item_txt(const char *t) { return (*t >= 1 && *t <= 9) ? t + 1 : t; }
@@ -72,7 +72,7 @@ static void cell_draw(btns_t *b, int i, const char *t, int n, const zl_ui_area *
 		return;
 	}
 	char buf[40]; snprintf(buf, sizeof buf, "%.*s", n, t);
-	zl_ui_draw_text(d, a, buf, b->o.st.font, ck ? th->on_primary : zl_ui_own_text(&b->o), 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
+	zl_ui_draw_text(d, a, buf, b->o.st.font, ck ? th->on_primary : i + 1 == b->mark ? b->o.st.accent : zl_ui_own_text(&b->o), 255, ZL_UI_ALIGN_CENTER, ZL_UI_TEXT_VCENTER);
 }
 
 static void btns_draw(zl_ui_obj *o, zl_ui_draw *d) { cells((btns_t *)o, cell_draw, d); }
@@ -221,6 +221,16 @@ static const char *ta_shown(ta_t *t, char *buf, size_t n, int *cur)
 	return buf;
 }
 
+/* the text runs from the right: its first letter is Hebrew or Arabic */
+static bool ta_rtl(const char *s)
+{
+	while (*s) {
+		uint32_t c = zl_ui_utf8_next(&s);
+		if ((c >= 0x590 && c < 0x900) || (c >= 0xFB1D && c <= 0xFEFC)) return true;
+		if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c >= 0xAA) return false;
+	}
+	return false;
+}
 static void ta_draw(zl_ui_obj *o, zl_ui_draw *d)
 {
 	ta_t *t = (ta_t *)o;
@@ -240,21 +250,23 @@ static void ta_draw(zl_ui_obj *o, zl_ui_draw *d)
 	char pw[256]; int cur = 0;
 	const char *s = ta_shown(t, pw, sizeof pw, &cur);
 	int sa = 0, sb = 0;
-	bool sel = !t->password && ta_sel(t, &sa, &sb);
+	bool sel = !t->password && ta_sel(t, &sa, &sb), rtl = !t->password && ta_rtl(s);
+#define TA_X(px, from) (rtl ? (zl_coord)((from) - (px)) : (zl_coord)((from) + (px)))        /* px pixels after the start of the line */
 	if (t->one_line) {
 		int cx = zl_ui_text_width(s, f, cur), w = zl_ui_aw(&in);
 		if (cx - t->hs > w - 4) t->hs = (int16_t)(cx - w + 4);       /* keep the cursor visible */
 		if (cx - t->hs < 0) t->hs = (int16_t)cx;
-		zl_ui_area ta = { (zl_coord)(in.x0 - t->hs), in.y0, (zl_coord)(in.x1 + 32000 > 32767 ? 32767 : in.x1 + 32000), in.y1 };
-		if (sel) { int y = in.y0 + (zl_ui_ah(&in) - f->line_h) / 2; zl_ui_draw_rect(d, &(zl_ui_area){ (zl_coord)(ta.x0 + zl_ui_text_width(s, f, sa)), (zl_coord)y, (zl_coord)(ta.x0 + zl_ui_text_width(s, f, sb)), (zl_coord)(y + f->line_h) }, o->st.accent, 90, 0); }
+		int st0 = rtl ? in.x1 + t->hs : in.x0 - t->hs;
+		zl_ui_area ta = rtl ? (zl_ui_area){ (zl_coord)(st0 - ZMAX(w, zl_ui_text_width(s, f, -1) + 2)), in.y0, (zl_coord)st0, in.y1 } : (zl_ui_area){ (zl_coord)(in.x0 - t->hs), in.y0, (zl_coord)(in.x1 + 32000 > 32767 ? 32767 : in.x1 + 32000), in.y1 };
+		if (sel) { int y = in.y0 + (zl_ui_ah(&in) - f->line_h) / 2; zl_coord x0 = TA_X(zl_ui_text_width(s, f, rtl ? sb : sa), st0), x1 = TA_X(zl_ui_text_width(s, f, rtl ? sa : sb), st0); zl_ui_draw_rect(d, &(zl_ui_area){ x0, (zl_coord)y, x1, (zl_coord)(y + f->line_h) }, o->st.accent, 90, 0); }
 		zl_ui_draw_text(d, &ta, s, f, o->st.text, 255, ZL_UI_ALIGN_LEFT, ZL_UI_TEXT_VCENTER);
-		if (foc) { zl_ui_area c = { (zl_coord)(in.x0 + cx - t->hs), (zl_coord)(in.y0 + (zl_ui_ah(&in) - f->line_h) / 2), 0, 0 }; c.x1 = (zl_coord)(c.x0 + 2); c.y1 = (zl_coord)(c.y0 + f->line_h); zl_ui_draw_rect(d, &c, o->st.accent, 255, 0); }
+		if (foc) { zl_ui_area c = { (zl_coord)(TA_X(cx, st0) - (rtl ? 2 : 0)), (zl_coord)(in.y0 + (zl_ui_ah(&in) - f->line_h) / 2), 0, 0 }; c.x1 = (zl_coord)(c.x0 + 2); c.y1 = (zl_coord)(c.y0 + f->line_h); zl_ui_draw_rect(d, &c, o->st.accent, 255, 0); }
 	} else {
 		if (sel) {
 			const char *p = s; int lw;
 			for (int y = in.y0; *p && y < in.y1; y += f->line_h) {
 				int n = zl_ui_text_line_end(p, f, zl_ui_aw(&in), true, &lw), st = (int)(p - s), a = ZMAX(sa, st), b = ZMIN(sb, st + n);
-				if (b > a) zl_ui_draw_rect(d, &(zl_ui_area){ (zl_coord)(in.x0 + zl_ui_text_width(p, f, a - st)), (zl_coord)y, (zl_coord)(in.x0 + zl_ui_text_width(p, f, b - st)), (zl_coord)(y + f->line_h) }, o->st.accent, 90, 0);
+				if (b > a) zl_ui_draw_rect(d, &(zl_ui_area){ TA_X(zl_ui_text_width(p, f, (rtl ? b : a) - st), rtl ? in.x1 : in.x0), (zl_coord)y, TA_X(zl_ui_text_width(p, f, (rtl ? a : b) - st), rtl ? in.x1 : in.x0), (zl_coord)(y + f->line_h) }, o->st.accent, 90, 0);
 				p += n; if (*p == '\n' || *p == ' ') p++;
 			}
 		}
@@ -266,7 +278,8 @@ static void ta_draw(zl_ui_obj *o, zl_ui_draw *d)
 				int st = (int)(p - s);
 				if (cur <= st + n || !p[n]) {
 					int cx = zl_ui_text_width(p, f, cur - st);
-					zl_ui_area c = { (zl_coord)(in.x0 + cx), (zl_coord)y, (zl_coord)(in.x0 + cx + 2), (zl_coord)(y + f->line_h) };
+					zl_coord x = (zl_coord)(TA_X(cx, rtl ? in.x1 : in.x0) - (rtl ? 2 : 0));
+					zl_ui_area c = { x, (zl_coord)y, (zl_coord)(x + 2), (zl_coord)(y + f->line_h) };
 					zl_ui_draw_rect(d, &c, o->st.accent, 255, 0);
 					break;
 				}
@@ -306,7 +319,7 @@ static int ta_index(zl_ui_obj *o, int x, int y)
 	if (t->password) return t->len;
 	const char *s = t->text, *p = s;
 	int n = t->len, lw;
-	x -= in.x0;
+	x = ta_rtl(s) ? in.x1 - x : x - in.x0;
 	if (t->one_line) x += t->hs;
 	else for (int ly = in.y0; ; ly += f->line_h) {
 		n = zl_ui_text_line_end(p, f, zl_ui_aw(&in), true, &lw);
@@ -420,7 +433,7 @@ void zl_ui_textarea_set_text(zl_ui_obj *o, const char *s)
 }
 const char *zl_ui_textarea_get_text(const zl_ui_obj *o) { const ta_t *t = (const ta_t *)o; return t->text ? t->text : ""; }
 void zl_ui_textarea_select(zl_ui_obj *o, int a, int b) { ta_t *t = (ta_t *)o; t->sel = (uint16_t)ZCLAMP(a, 0, t->len); t->cur = (uint16_t)ZCLAMP(b, 0, t->len); if (t->sel == t->cur) t->sel = NOSEL; zl_ui_invalidate(o); }
-bool zl_ui_textarea_selection(const zl_ui_obj *o, int *a, int *b) { return ta_sel((const ta_t *)o, a, b); }
+bool zl_ui_textarea_selection(const zl_ui_obj *o, int *a, int *b) { int x, y; return ta_sel((const ta_t *)o, a ? a : &x, b ? b : &y); }
 void zl_ui_textarea_set_cursor(zl_ui_obj *o, int at) { zl_ui_textarea_select(o, at, at); }
 void zl_ui_textarea_copy(zl_ui_obj *o, bool cut)
 {
@@ -439,7 +452,11 @@ void zl_ui_textarea_set_max(zl_ui_obj *o, uint16_t m) { ((ta_t *)o)->max = m; }
 
 /* ================================================================== keyboard */
 
-typedef struct { btns_t b; zl_ui_obj *ta; uint8_t mode; } kb_t;
+typedef struct {
+	btns_t b; zl_ui_obj *ta; uint8_t mode;
+	const zl_ui_kb_lang *const *langs; uint8_t n, cur, own_digits, n_strip; int8_t picked;
+	uint32_t comp; char *strip, typed[32];
+} kb_t;
 
 static const char *const kb_maps[] = {
 	"q\nw\ne\nr\nt\ny\nu\ni\no\np\n\na\ns\nd\nf\ng\nh\nj\nk\nl\n\n\x02" ZL_UI_SYM_SHIFT "\nz\nx\nc\nv\nb\nn\nm\n\x02" ZL_UI_SYM_BACKSPACE "\n\n\x02" "1#\n,\n\x05 \n.\n\x02" ZL_UI_SYM_ENTER,
@@ -448,11 +465,119 @@ static const char *const kb_maps[] = {
 	"1\n2\n3\n" ZL_UI_SYM_BACKSPACE "\n\n4\n5\n6\n-\n\n7\n8\n9\n.\n\n" "\x02" "0\n" ZL_UI_SYM_LEFT "\n" ZL_UI_SYM_ENTER,
 };
 
+static void kb_enter(zl_ui_obj *o, zl_ui_obj *ta)
+{
+	if (((ta_t *)ta)->one_line) { zl_ui_send(ta, ZL_UI_EV_READY, 0); zl_ui_send(o, ZL_UI_EV_READY, 0); }
+	else zl_ui_textarea_add(ta, "\n");
+}
+
+/* ---- languages: the map is made from the rows of keys of the language */
+typedef struct { char b[1400]; int n; } kbuf;
+static void put(kbuf *m, const char *s, int n) { if (n < 0) n = (int)strlen(s); if (m->n + n < (int)sizeof m->b) { memcpy(m->b + m->n, s, (size_t)n); m->n += n; } m->b[m->n] = 0; }
+static void key(kbuf *m, int w, const char *s, int n) { char c = (char)w; if (m->n && m->b[m->n - 1] != '\n') put(m, "\n", 1); if (w > 1) put(m, &c, 1); put(m, s, n); }
+static void row_end(kbuf *m) { put(m, "\n\n", 2); }
+static int row_keys(const char *s) { int n = 1; for (; *s && *s != '\n'; s++) n += *s == ' '; return n; }
+static void row_put(kbuf *m, const char **s) { while (**s && **s != '\n') { int n = (int)strcspn(*s, " \n"); key(m, 1, *s, n); *s += n; if (**s == ' ') (*s)++; } if (**s) (*s)++; }
+
+static void kb_build(zl_ui_obj *o)
+{
+	kb_t *k = (kb_t *)o;
+	const zl_ui_kb_lang *l = k->langs[k->cur];
+	const char *s = k->mode == ZL_UI_KB_UPPER && l->up ? l->up : l->low;
+	kbuf m = { { 0 }, 0 };
+	if (k->strip) { put(&m, k->strip, -1); row_end(&m); }
+	if (k->mode == ZL_UI_KB_SYMBOLS) {
+		const char *d = l->digits && k->own_digits ? l->digits : "1 2 3 4 5 6 7 8 9 0", *q = "@ # $ % & * - + ( )", *e = "! \" ' : ; / ?";
+		row_put(&m, &d); row_end(&m); row_put(&m, &q); row_end(&m);
+		if (l->digits) {                            /* the other digits: 123 or the first three of the language */
+			char t[16];
+			int n = 0, gaps = 0;
+			for (const char *x = k->own_digits ? "1 2 3 " : l->digits; *x && gaps < 3 && n < 15; x++) { if (*x == ' ') gaps++; else t[n++] = *x; }
+			key(&m, 2, t, n);
+		}
+		else key(&m, 2, "=", 1);
+		row_put(&m, &e); key(&m, 2, ZL_UI_SYM_BACKSPACE, -1);
+	} else while (*s) {
+		const char *nl = strchr(s, '\n');
+		int n = row_keys(s), w = n < 9 ? 2 : 1;
+		if (!nl && l->up) key(&m, w, ZL_UI_SYM_SHIFT, -1);
+		row_put(&m, &s);
+		if (!nl) key(&m, w, ZL_UI_SYM_BACKSPACE, -1); else row_end(&m);
+	}
+	row_end(&m);
+	key(&m, 2, k->mode == ZL_UI_KB_SYMBOLS ? l->key : "1#", -1);
+	if (k->n > 1) key(&m, 2, k->langs[(k->cur + 1) % k->n]->key, -1);
+	const char *p = l->punct;
+	int c = (int)strcspn(p, " ");
+	key(&m, 1, p, c); key(&m, k->n > 1 ? 4 : 5, " ", 1); key(&m, 1, p[c] ? p + c + 1 : ".", -1); key(&m, 2, ZL_UI_SYM_ENTER, -1);
+	zl_ui_buttons_set_map(o, m.b);
+	k->b.mark = (int16_t)(k->n > 1 ? k->b.n - 4 : 0);        /* the key to the next language */
+}
+
+uint32_t zl_ui_ta_last(const zl_ui_obj *o)
+{
+	const ta_t *t = (const ta_t *)o;
+	int s = t->cur, a, b;
+	if (!s || ta_sel(t, &a, &b)) return 0;
+	do s--; while (s > 0 && ((unsigned char)t->text[s] & 0xC0) == 0x80);
+	const char *p = t->text + s;
+	return zl_ui_utf8_next(&p);
+}
+void zl_ui_ta_swap(zl_ui_obj *o, int chars, const char *text)
+{
+	ta_t *t = (ta_t *)o;
+	int s = t->cur;
+	while (chars-- > 0 && s > 0) do s--; while (s > 0 && ((unsigned char)t->text[s] & 0xC0) == 0x80);
+	memmove(t->text + s, t->text + t->cur, t->len - t->cur + 1u);
+	t->len = (uint16_t)(t->len - (t->cur - s)); t->cur = (uint16_t)s; t->sel = t->cur;
+	if (*text) zl_ui_textarea_add(o, text);
+	else { zl_ui_invalidate(o); zl_ui_send(o, ZL_UI_EV_VALUE_CHANGED, 0); }
+}
+uint32_t *zl_ui_kb_comp(zl_ui_obj *o) { return &((kb_t *)o)->comp; }
+char *zl_ui_kb_typed(zl_ui_obj *o) { return ((kb_t *)o)->typed; }
+int zl_ui_kb_picked(const zl_ui_obj *o) { return ((const kb_t *)o)->picked; }
+void zl_ui_kb_strip(zl_ui_obj *o, const char *row)
+{
+	kb_t *k = (kb_t *)o;
+	zl_ui_free(k->strip); k->strip = *row ? zl_ui_strdup(row) : NULL;
+	k->n_strip = 0; if (*row) for (k->n_strip = 1; *row; row++) k->n_strip += *row == '\n';
+	kb_build(o);
+}
+/* the language starts: nothing half made, its row on top */
+static void kb_fresh(zl_ui_obj *o)
+{
+	kb_t *k = (kb_t *)o;
+	k->comp = 0; k->typed[0] = 0; k->picked = -1; k->n_strip = 0;
+	zl_ui_free(k->strip); k->strip = NULL;
+	if (k->langs && k->langs[k->cur]->compose) k->langs[k->cur]->compose(o, k->ta, NULL);
+}
+
+static void kb_lang_key(zl_ui_obj *o, int i)
+{
+	kb_t *k = (kb_t *)o;
+	const zl_ui_kb_lang *l = k->langs[k->cur];
+	int sym = k->b.n - 5 - (k->n > 1);
+	char t[40]; snprintf(t, sizeof t, "%s", zl_ui_buttons_text(o, i));
+	k->picked = (int8_t)(i < k->n_strip ? i : -1);
+	if (i == sym) { zl_ui_keyboard_set_mode(o, k->mode == ZL_UI_KB_SYMBOLS ? ZL_UI_KB_LOWER : ZL_UI_KB_SYMBOLS); return; }
+	if (k->n > 1 && i == sym + 1) { zl_ui_keyboard_set_lang(o, (k->cur + 1) % k->n); return; }
+	if (k->mode == ZL_UI_KB_SYMBOLS && l->digits && i == k->n_strip + 20) { k->own_digits = !k->own_digits; kb_build(o); return; }
+	if (!strcmp(t, ZL_UI_SYM_SHIFT)) { zl_ui_keyboard_set_mode(o, k->mode == ZL_UI_KB_UPPER ? ZL_UI_KB_LOWER : ZL_UI_KB_UPPER); return; }
+	if (!k->ta) return;
+	if (l->compose && l->compose(o, k->ta, t)) { }
+	else if (k->picked >= 0) return;
+	else if (!strcmp(t, ZL_UI_SYM_BACKSPACE)) { k->comp = 0; zl_ui_textarea_backspace(k->ta); return; }
+	else if (!strcmp(t, ZL_UI_SYM_ENTER)) { k->comp = 0; kb_enter(o, k->ta); return; }
+	else { k->comp = 0; zl_ui_textarea_add(k->ta, t); }
+	if (k->mode == ZL_UI_KB_UPPER && !l->lock) zl_ui_keyboard_set_mode(o, ZL_UI_KB_LOWER);
+}
+
 static void kb_event(zl_ui_obj *o, zl_ui_event *e)
 {
 	kb_t *k = (kb_t *)o;
 	if (e->target != o) return;
 	if (e->code != ZL_UI_EV_VALUE_CHANGED) { btns_event(o, e); return; }
+	if (k->langs && k->mode != ZL_UI_KB_NUMBER) { kb_lang_key(o, e->param); return; }
 	const char *t = zl_ui_buttons_text(o, e->param);
 	zl_ui_obj *ta = k->ta;
 	if (!strcmp(t, ZL_UI_SYM_SHIFT)) zl_ui_keyboard_set_mode(o, k->mode == ZL_UI_KB_LOWER ? ZL_UI_KB_UPPER : ZL_UI_KB_LOWER);
@@ -461,10 +586,8 @@ static void kb_event(zl_ui_obj *o, zl_ui_event *e)
 	else if (!ta) return;
 	else if (!strcmp(t, ZL_UI_SYM_BACKSPACE)) zl_ui_textarea_backspace(ta);
 	else if (!strcmp(t, ZL_UI_SYM_LEFT)) { zl_ui_event ke = { ZL_UI_EV_KEY, ta, 0, 0, ZL_UI_KEY_LEFT, 0 }; ta->cls->event(ta, &ke); }
-	else if (!strcmp(t, ZL_UI_SYM_ENTER)) {
-		if (((ta_t *)ta)->one_line) { zl_ui_send(ta, ZL_UI_EV_READY, 0); zl_ui_send(o, ZL_UI_EV_READY, 0); }
-		else zl_ui_textarea_add(ta, "\n");
-	} else {
+	else if (!strcmp(t, ZL_UI_SYM_ENTER)) kb_enter(o, ta);
+	else {
 		zl_ui_textarea_add(ta, t);
 		if (k->mode == ZL_UI_KB_UPPER) zl_ui_keyboard_set_mode(o, ZL_UI_KB_LOWER);   /* shift is for one letter */
 	}
@@ -472,13 +595,15 @@ static void kb_event(zl_ui_obj *o, zl_ui_event *e)
 
 static void kb_content(zl_ui_obj *o, zl_coord *w, zl_coord *h)
 {
-	(void)o;
+	int r = 1;
+	for (const char *p = ((btns_t *)o)->map; p && *p; p++) if (p[0] == '\n' && p[1] == '\n') { r++; p++; }
 	*w = (zl_coord)(*w > 0 ? *w : G.theme.touch * 8);
-	*h = (zl_coord)(4 * (G.theme.touch * 9 / 10) + 3 * o->st.gap);
+	*h = (zl_coord)(r * (G.theme.touch * 9 / 10) + (r - 1) * o->st.gap);
 }
 static void kb_style(zl_ui_obj *o) { btns_style(o); o->st.bg = G.theme.surface2; o->st.bg_opa = 255; o->st.pad = (uint8_t)(G.theme.gap / 2 + 1); }
+static void kb_destroy(zl_ui_obj *o) { zl_ui_free(((kb_t *)o)->strip); btns_destroy(o); }
 static const zl_ui_class kb_class = { .name = "keyboard", .size = sizeof(kb_t), .init = btns_init, .style = kb_style,
-	.draw = btns_draw, .event = kb_event, .content = kb_content, .destroy = btns_destroy };
+	.draw = btns_draw, .event = kb_event, .content = kb_content, .destroy = kb_destroy };
 
 zl_ui_obj *zl_ui_keyboard_create(zl_ui_obj *parent, zl_ui_obj *ta)
 {
@@ -486,10 +611,32 @@ zl_ui_obj *zl_ui_keyboard_create(zl_ui_obj *parent, zl_ui_obj *ta)
 	if (o) { ((kb_t *)o)->ta = ta; o->flags &= ~ZL_UI_FOCUSABLE; }
 	return o;
 }
-void zl_ui_keyboard_set_target(zl_ui_obj *o, zl_ui_obj *ta) { ((kb_t *)o)->ta = ta; }
+void zl_ui_keyboard_set_target(zl_ui_obj *o, zl_ui_obj *ta) {
+	kb_t *k = (kb_t *)o;
+	if (k->ta == ta) return;
+	k->ta = ta;
+	if (k->langs && (k->comp || k->typed[0])) kb_fresh(o);
+}
 void zl_ui_keyboard_set_mode(zl_ui_obj *o, uint8_t m)
 {
 	if (m > ZL_UI_KB_NUMBER) return;
 	((kb_t *)o)->mode = m;
-	zl_ui_buttons_set_map(o, kb_maps[m]);
+	if (((kb_t *)o)->langs && m != ZL_UI_KB_NUMBER) kb_build(o);
+	else { ((btns_t *)o)->mark = 0; zl_ui_buttons_set_map(o, kb_maps[m]); }
 }
+void zl_ui_keyboard_set_langs(zl_ui_obj *o, const zl_ui_kb_lang *const *langs, int n)
+{
+	kb_t *k = (kb_t *)o;
+	k->langs = n > 0 ? langs : NULL; k->n = (uint8_t)n; k->cur = 0; k->b.mark = 0;
+	kb_fresh(o);
+	zl_ui_keyboard_set_mode(o, k->mode);
+}
+void zl_ui_keyboard_set_lang(zl_ui_obj *o, int i)
+{
+	kb_t *k = (kb_t *)o;
+	if (!k->langs || i < 0 || i >= k->n) return;
+	k->cur = (uint8_t)i; k->own_digits = 0;
+	kb_fresh(o);
+	zl_ui_keyboard_set_mode(o, k->mode == ZL_UI_KB_NUMBER ? ZL_UI_KB_NUMBER : ZL_UI_KB_LOWER);
+}
+int zl_ui_keyboard_get_lang(const zl_ui_obj *o) { return ((const kb_t *)o)->cur; }
