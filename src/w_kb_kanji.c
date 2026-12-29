@@ -9380,7 +9380,8 @@ static const char *const WORDS[] = {
 };
 
 #define MAX_C 48
-#define SHOW 6                                      /* in one row */
+#define SHOW show_n(kb)                             /* words in one row: fewer on a narrow keyboard */
+static int show_n(const zl_ui_obj *kb) { int w = zl_ui_aw(&kb->a); return w > 0 && w < 300 ? 3 : w > 0 && w < 420 ? 4 : 6; }
 #define KANA 9                                      /* kana that can wait */
 typedef struct { const char *t[MAX_C]; uint8_t len[MAX_C], eat[MAX_C]; int n; } found;
 

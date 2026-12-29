@@ -1,6 +1,7 @@
 
 #define MAX_C 48
-#define SHOW 7                                      /* in one row */
+#define SHOW show_n(kb)                             /* words in one row: fewer on a narrow keyboard */
+static int show_n(const zl_ui_obj *kb) { int w = zl_ui_aw(&kb->a); return w > 0 && w < 300 ? 4 : 7; }
 typedef struct { const char *t[MAX_C]; uint8_t len[MAX_C], eat[MAX_C]; int n; } found;
 
 static void one(found *f, const char *t, int len, int eat)
@@ -37,7 +38,7 @@ static void look(found *f, const char *s)
 		break;
 	}
 	for (int i = 0; b < COUNT(WORDS) && i < 12 && !strncmp(WORDS[b], s, (size_t)n); b++, i++) words(f, WORDS[b], n);     /* they start with them */
-	if (f->n < SHOW) for (int i = from(SYL, COUNT(SYL), s, n), k = 0; i < COUNT(SYL) && k < 6 && !strncmp(SYL[i], s, (size_t)n); i++, k++) one(f, strchr(SYL[i], ' ') + 1, 3, n);
+	if (f->n < 7) for (int i = from(SYL, COUNT(SYL), s, n), k = 0; i < COUNT(SYL) && k < 6 && !strncmp(SYL[i], s, (size_t)n); i++, k++) one(f, strchr(SYL[i], ' ') + 1, 3, n);
 }
 
 /* typed[31] = the page of the row */
