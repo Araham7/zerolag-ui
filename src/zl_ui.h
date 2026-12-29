@@ -784,6 +784,21 @@ zl_ui_obj *zl_ui_battery_create(zl_ui_obj *parent, int percent, bool charging);
 zl_ui_obj *zl_ui_signal_create(zl_ui_obj *parent, int bars);   /* 0..4 */
 zl_ui_obj *zl_ui_thermometer_create(zl_ui_obj *parent, int32_t min, int32_t max, int32_t val);
 zl_ui_obj *zl_ui_compass_create(zl_ui_obj *parent, int heading_deg);
+/* A sheet to draw on with the finger. px: w x h RGB565 pixels of yours, they stay when the widget
+ * is gone (fill them once: zl_ui_paint_clear); undo: the same size again, or NULL = no undo. The tool
+ * bar has the tools, size, undo, clear and ten colors. VALUE_CHANGED after each stroke. To keep the
+ * drawing: zl_ui_paint_image (for zl_ui_image_create), or zl_ui_snapshot. */
+enum { ZL_UI_PAINT_PEN, ZL_UI_PAINT_SPRAY, ZL_UI_PAINT_ERASER, ZL_UI_PAINT_FILL, ZL_UI_PAINT_LINE, ZL_UI_PAINT_BOX, ZL_UI_PAINT_CIRCLE, ZL_UI_PAINT_TOOLS };
+zl_ui_obj *zl_ui_paint_create(zl_ui_obj *parent, int w, int h, uint16_t *px, uint16_t *undo);
+void zl_ui_paint_set_bar(zl_ui_obj *o, bool on);
+int  zl_ui_paint_bar_height(void);                                                        /* the widget is this much higher than the sheet */
+void zl_ui_paint_set_tool(zl_ui_obj *o, uint8_t tool);
+void zl_ui_paint_set_color(zl_ui_obj *o, zl_color c);
+void zl_ui_paint_set_size(zl_ui_obj *o, int px);
+void zl_ui_paint_set_back(zl_ui_obj *o, zl_color c);                                      /* what clear and the eraser leave (white) */
+void zl_ui_paint_clear(zl_ui_obj *o);
+bool zl_ui_paint_undo(zl_ui_obj *o);                                                      /* again: it is back */
+const zl_ui_image_dsc *zl_ui_paint_image(const zl_ui_obj *o);
 zl_ui_obj *zl_ui_canvas_create(zl_ui_obj *parent, zl_coord w, zl_coord h, uint32_t *px);   /* XRGB8888 user buffer */
 zl_ui_obj *zl_ui_heatmap_create(zl_ui_obj *parent, int cols, int rows, const uint8_t *cells);  /* 0..255 */
 

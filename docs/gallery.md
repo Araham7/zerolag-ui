@@ -26,7 +26,7 @@ Fonts made by `tools/google-font.py` from their name ([google-fonts.md](google-f
 |---|---|---|
 | ![Latin fonts](../screenshots/google-fonts-1-latin.png) | ![Other scripts](../screenshots/google-fonts-2-scripts.png) | ![Widgets in Poppins](../screenshots/google-fonts-3-widgets.png) |
 
-## Full edition: 88 widgets
+## Full edition: 89 widgets
 
 ### Basic widgets: label, buttons, checkbox, radio, switch, LED, badge, chip, card, icon, avatar, divider, line
 

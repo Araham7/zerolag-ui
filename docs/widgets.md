@@ -1,6 +1,6 @@
 # Widgets
 
-zerolag-ui has **88 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
+zerolag-ui has **89 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
 
 Want to try a screen layout with the mouse first? Use [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio), the drag and drop designer for these widgets, in the browser.
 
@@ -463,6 +463,19 @@ zl_ui_hold_show(menu, 1, true);                    /* 0 closes it */
 
 `zl_ui_get_value(o)` is the page that is shown, 1 / 0 for an open or closed drawer or popup, the place of the divider in percent (10 to 90). `ZL_UI_EV_VALUE_CHANGED` comes when the user changes it. A drawer closes with a swipe or a drag to its edge, a tap beside it or ESC; a popup with its cross, a tap beside it or ESC. `zl_ui_hold_room(o, page, &area)` tells where a page lies.
 
+## 15. Drawing pad (1)
+
+![Drawing pad with its tool bar](../screenshots/paint.png)
+
+```c
+static uint16_t sheet[240 * 200], undo[240 * 200];           /* 2 bytes for each pixel; undo may be NULL */
+zl_ui_obj *pad = zl_ui_paint_create(scr, 240, 200, sheet, undo);
+zl_ui_set_size(pad, 240, 200 + zl_ui_paint_bar_height());
+zl_ui_paint_clear(pad);                                      /* the paper: once */
+```
+
+Pen, spray, eraser, bucket, line, box, circle, five sizes, undo, clear and ten colors in the bar; `zl_ui_paint_set_bar(pad, false)` hides it, then set the tool, color and size from your code (`zl_ui_paint_set_tool`, `_color`, `_size`, `_back`). `ZL_UI_EV_VALUE_CHANGED` comes after each stroke. The pixels are yours: they stay when the widget is gone. `zl_ui_paint_image(pad)` is the drawing as a picture, `zl_ui_snapshot` takes it with the bar.
+
 ## Dark theme
 
 The same widgets in dark colors (`zl_ui_theme_auto(&t, w, h, true)`):
@@ -493,6 +506,7 @@ The same pages on a 240x320 ESP32 style screen, with the small size class picked
 | Live signals and motor drives | 2 |
 | Codes to scan | 2 |
 | Widgets that hold others | 8 |
-| **Total** | **88** |
+| Drawing | 1 |
+| **Total** | **89** |
 
 The lite edition for Uno / Nano / Mega has its own 51 widgets and 259 icons: see [lite.md](lite.md).
