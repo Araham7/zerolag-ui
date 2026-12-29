@@ -1,6 +1,6 @@
 # Widgets
 
-zerolag-ui has **80 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
+zerolag-ui has **88 widgets** (counted from the code, the plain container included). All of them are in `src/zl_ui.h`; this page lists them by group with the picture of the gallery page that shows them (`make screens` draws these pictures again).
 
 Want to try a screen layout with the mouse first? Use [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio), the drag and drop designer for these widgets, in the browser.
 
@@ -407,6 +407,37 @@ zl_ui_set_size(q, 200, 200);
 
 Codes are dark on light in every theme, because scanners want it so. Bars and squares are always whole pixels, so a code is a little smaller than its widget; when the widget is too small for one pixel per square, make it bigger or the text shorter. The biggest QR code holds 2953 bytes and needs 12 KB of the pool for a moment while it is made; `ZL_UI_QR_MAX_VERSION` in `zl_ui_conf.h` makes the limit smaller. The tests read 32 codes back with a real reader (zxing); not yet scanned with a phone from a real LCD.
 
+## 14. Widgets that hold other widgets (8)
+
+![Drawer, bottom sheet, group box, split view, carousel, steps and side tabs](../screenshots/holders.png)
+
+Every object can be a parent, a button on a chart too. These eight are made for it. They have **pages**: plain objects without a layout, `zl_ui_hold_page(o, 0)` is the first.
+
+| Widget | Create | What it does |
+|---|---|---|
+| Group box | `zl_ui_groupbox_create(p, "Motor")` | a frame with a title |
+| Grid box | `zl_ui_gridbox_create(p, 3, 8)` | 3 columns of the same width, 8 px between; add the widgets to the box itself, they fill it in their order |
+| Split view | `zl_ui_split_create(p, on_top, 50)` | two pages and a divider you drag; `on_top`: one above the other |
+| Drawer | `zl_ui_drawer_create(p, ZL_UI_EDGE_LEFT, open)` | slides in over the screen from `_LEFT`, `_RIGHT`, `_TOP` or `_BOTTOM` (a bottom sheet). Give it the place and size it has when open |
+| Popup | `zl_ui_popup_create(p, "Title", open)` | a box over the screen with a title and a cross |
+| Carousel | `zl_ui_carousel_create(p, 4000)` | pages to swipe, with dots; goes on every 4000 ms, 0 = only by hand |
+| Step by step | `zl_ui_wizard_create(p, "Back", "Next", "Done")` | steps with a progress line; `ZL_UI_EV_READY` when Done is tapped. `NULL` = the English words |
+| Side tabs | `zl_ui_sidetabs_create(p)` | tabs with icons at the left |
+
+Carousel, steps and side tabs get their pages with `zl_ui_hold_add(o, icon, name)` (up to 8); it returns the page.
+
+```c
+zl_ui_obj *menu = zl_ui_drawer_create(NULL, ZL_UI_EDGE_LEFT, false);
+zl_ui_set_size(menu, 200, 320);
+zl_ui_obj *in = zl_ui_hold_page(menu, 0);
+zl_ui_set_layout(in, ZL_UI_LAYOUT_COLUMN, ZL_UI_PLACE_START, ZL_UI_PLACE_STRETCH, false);
+zl_ui_button_create(in, "Home");
+/* in the event of a button */
+zl_ui_hold_show(menu, 1, true);                    /* 0 closes it */
+```
+
+`zl_ui_get_value(o)` is the page that is shown, 1 / 0 for an open or closed drawer or popup, the place of the divider in percent (10 to 90). `ZL_UI_EV_VALUE_CHANGED` comes when the user changes it. A drawer closes with a swipe or a drag to its edge, a tap beside it or ESC; a popup with its cross, a tap beside it or ESC. `zl_ui_hold_room(o, page, &area)` tells where a page lies.
+
 ## Dark theme
 
 The same widgets in dark colors (`zl_ui_theme_auto(&t, w, h, true)`):
@@ -436,6 +467,7 @@ The same pages on a 240x320 ESP32 style screen, with the small size class picked
 | Machine and door panels | 5 |
 | Live signals and motor drives | 2 |
 | Codes to scan | 2 |
-| **Total** | **80** |
+| Widgets that hold others | 8 |
+| **Total** | **88** |
 
 The lite edition for Uno / Nano / Mega has its own 51 widgets and 259 icons: see [lite.md](lite.md).

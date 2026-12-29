@@ -25,7 +25,7 @@ All screens: [**gallery**](docs/gallery.md). Languages: [**docs/languages.md**](
 
 ## In short
 
-- **80 widgets**: buttons, sliders, arcs, knobs, switches, lists, menus, tabs, keyboard, charts, gauges, calendar, table, clock, 7-segment display, compass, heatmap, scrolling text (marquee), big readings, scroll bar, alert banners, app bar, bottom navigation, settings rows, notification shade, PIN entry, swipe to unlock, tank levels, alarm list, log view, strip chart / scope, motor drive panel (CiA 402), QR code and barcode and more ([full list](docs/widgets.md)).
+- **88 widgets**: buttons, sliders, arcs, knobs, switches, lists, menus, tabs, keyboard, charts, gauges, calendar, table, clock, 7-segment display, compass, heatmap, scrolling text (marquee), big readings, scroll bar, alert banners, app bar, bottom navigation, settings rows, notification shade, PIN entry, swipe to unlock, tank levels, alarm list, log view, strip chart / scope, motor drive panel (CiA 402), QR code and barcode and more ([full list](docs/widgets.md)).
 - **Faster than LVGL 9.6.1** in every test of our benchmark on a PC: touch to screen 2.4 to 4.1 times faster, slider update 2.7 to 4 times faster, full redraw 1.5 to 2 times faster, 1.8 to 3.4 times less UI memory ([numbers and method](docs/benchmark.md)).
 - **GPU when there is one, CPU always**: a full **OpenGL ES 2** renderer (Raspberry Pi, phone GPUs, Linux), and the **STM32 DMA2D** and **ESP32-P4 PPA** 2D engines. Whatever a GPU does not draw, the CPU draws, so it works on every chip ([GPU and 2D engines](docs/gpu.md)).
 - **Hindi, Urdu, Bangla, English and 20+ languages**, mixed in one line: Hindi conjuncts, matras and reph, Bangla, Urdu (Naskh and **Nastaliq**) and Arabic letters that join and run **right to left**, Tamil, Telugu, Kannada, Malayalam, Gujarati, Punjabi, Odia, Thai, Hebrew, Amharic, Russian, Greek, Vietnamese, **Chinese, Japanese, Korean**... Shaped by zerolag-ui's **own code** from the font's own rules (no HarfBuzz, no FreeType), and the same as HarfBuzz on all our test words. Any `.ttf` font can be made into one with the tool ([languages](docs/languages.md)).
@@ -42,7 +42,7 @@ All screens: [**gallery**](docs/gallery.md). Languages: [**docs/languages.md**](
 - **Files on the board**: PNG, JPEG, BMP and moving GIFs from an SD card or flash, and TrueType fonts (.ttf), read by zerolag-ui's own code ([how](docs/files.md)).
 - **More than one display**, a speed monitor, snapshots, timelines of animations and curves of your own.
 - **Touch, buttons, rotary encoder and keyboard**, moving screen changes, scrolling with momentum and snap, long press, double click, swipe, animations, timers.
-- **Design screens by drag and drop**: [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio) is the visual designer for zerolag-ui: all 80 widgets, 194 icons, 20 themes, 20+ languages, Google Fonts and the lite widgets, drag and drop, move, resize, several screens, undo, saved as JSON. It runs in the browser on phone, tablet and PC ([open it](https://araham7.github.io/zerolag-ui-studio/)).
+- **Design screens by drag and drop**: [zerolag-ui Studio](https://github.com/Araham7/zerolag-ui-studio) is the visual designer for zerolag-ui: all 88 widgets, 194 icons, 20 themes, 20+ languages, Google Fonts and the lite widgets, drag and drop, move, resize, several screens, undo, saved as JSON. It runs in the browser on phone, tablet and PC ([open it](https://araham7.github.io/zerolag-ui-studio/)).
 - **Two editions**:
   - **zerolag-ui** (this folder `src/`): for 32-bit chips and Linux, color screens.
   - **zerolag-ui-lite** (folder [`lite/`](lite/)): for **Arduino Uno, Nano and Mega** (2 KB RAM) on small OLED screens. **51 widgets and 259 own icons** (8x8 and 16x16, also drawn 2x to 4x bigger), 22 bytes of RAM per widget, and each widget's code and each icon is linked only when used. A 4-screen app is 12.7 KB flash and 756 B RAM on an Uno. [Read about it](docs/lite.md).
@@ -146,7 +146,7 @@ Drivers in `src/drivers/` (written from the datasheets): displays **ILI9341, ST7
 
 | Part | Flash |
 |---|---|
-| Core + all 80 widgets + drivers | about 87 KB (the linker leaves out what you do not use; readings and notices: 4.9 KB, app shell: 6.1 KB, panel widgets: 6.7 KB, scope: 2.6 KB, drive panel: 2.9 KB, QR code and barcodes: 6.2 KB, looks: 2.9 KB, variables and languages: 1.2 KB, grid: 1.8 KB, picture files: 9.3 KB, TrueType: 5.2 KB; the core itself: 12.9 KB) |
+| Core + all 88 widgets + drivers | about 87 KB (the linker leaves out what you do not use; readings and notices: 4.9 KB, app shell: 6.1 KB, panel widgets: 6.7 KB, scope: 2.6 KB, drive panel: 2.9 KB, QR code and barcodes: 6.2 KB, looks: 2.9 KB, variables and languages: 1.2 KB, grid: 1.8 KB, picture files: 9.3 KB, TrueType: 5.2 KB; the core itself: 12.9 KB) |
 | Each font: 12 / 14 / 16 / 20 / 28 / 40 px | 12 / 15 / 17 / 25 / 25 / 49 KB |
 | Letters of one width (DejaVu Sans Mono) for the log, 12 or 14 px, linked only if used | 5 KB each |
 | Icons made from React icons or SVG files: each 16 / 24 / 32 px | about 100 / 200 / 300 B |

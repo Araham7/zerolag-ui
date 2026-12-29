@@ -545,6 +545,7 @@ void zl_ui_set_value(zl_ui_obj *o, int32_t v, bool anim)
 {
 	if (!zl_ui_is_value(o)) return;
 	v = clampv(o, v);
+	if (o->cls->set) { o->cls->set(o, v, anim); return; }
 	if (anim) zl_ui_anim(o, val_anim, V(o)->val, v, 300, ZL_UI_EASE_OUT, false);
 	else { V(o)->val = v; val_changed(o); }
 	if (o->cls == &spin_class) spin_show(o);

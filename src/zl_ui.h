@@ -248,6 +248,7 @@ typedef struct zl_ui_class {
 	uint8_t own_press;                         /* 1 = redraws itself on PRESSED / RELEASED, only the part it needs */
 	uint8_t touch_only;                        /* 1 = keys and encoder don't stop on it */
 	uint8_t ghost;                             /* touches go through it */
+	void (*set)(zl_ui_obj *o, int32_t v, bool anim);   /* zl_ui_set_value: it moves by itself, not value by value */
 	void (*changed)(zl_ui_obj *o);             /* value set by code: redraw only what changed (NULL = all) */
 } zl_ui_class;
 
@@ -817,6 +818,26 @@ void zl_ui_shade_clear(zl_ui_obj *shade);
 void zl_ui_shade_open(zl_ui_obj *shade, bool open);
 bool zl_ui_shade_is_open(const zl_ui_obj *shade);
 void zl_ui_shade_set_texts(zl_ui_obj *shade, const char *clear, const char *empty);   /* "Clear all", "No notifications" */
+
+/* ------------------------------------------------------------------ widgets that hold others */
+
+/* Each has pages, plain objects for your widgets: zl_ui_hold_page(o, 0) and on; the page has no
+ * layout and no padding: set what you like. zl_ui_get_value: the page that is shown, 1 / 0 = a
+ * drawer or popup is open, the place of the divider in percent. Event VALUE_CHANGED when the user
+ * changes it. zl_ui_hold_show(o, value, anim) or zl_ui_set_value does it by code. */
+enum { ZL_UI_EDGE_LEFT, ZL_UI_EDGE_RIGHT, ZL_UI_EDGE_TOP, ZL_UI_EDGE_BOTTOM };
+zl_ui_obj *zl_ui_groupbox_create(zl_ui_obj *parent, const char *title);                 /* a frame with a title */
+zl_ui_obj *zl_ui_gridbox_create(zl_ui_obj *parent, int cols, int gap);                  /* add the widgets to it itself: they fill the columns */
+zl_ui_obj *zl_ui_split_create(zl_ui_obj *parent, bool on_top, int percent);             /* two pages and a divider to drag; on_top: one above the other */
+zl_ui_obj *zl_ui_drawer_create(zl_ui_obj *parent, uint8_t edge, bool open);             /* slides in from an edge over the screen; give it place and size as when open */
+zl_ui_obj *zl_ui_popup_create(zl_ui_obj *parent, const char *title, bool open);
+zl_ui_obj *zl_ui_carousel_create(zl_ui_obj *parent, uint32_t auto_ms);                  /* auto_ms 0 = only by hand */
+zl_ui_obj *zl_ui_wizard_create(zl_ui_obj *parent, const char *back, const char *next, const char *done);   /* step by step; READY at the end */
+zl_ui_obj *zl_ui_sidetabs_create(zl_ui_obj *parent);                                    /* tabs at the left side */
+zl_ui_obj *zl_ui_hold_add(zl_ui_obj *o, const char *icon, const char *name);            /* one more page (up to 8) of a carousel, wizard, side tabs */
+zl_ui_obj *zl_ui_hold_page(const zl_ui_obj *o, int page);
+void zl_ui_hold_show(zl_ui_obj *o, int value, bool anim);
+void zl_ui_hold_room(const zl_ui_obj *o, int page, zl_ui_area *room);                   /* where a page is, from the corner of o */
 
 /* ------------------------------------------------------------------ widgets: panels */
 
