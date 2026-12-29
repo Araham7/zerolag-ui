@@ -5,6 +5,7 @@
 static void pin(zl_ui_sim *sim)
 {
 	zl_ui_obj *p = zl_ui_pin_create(fresh(), 4);
+	zl_ui_pin_set_ok(p, false);                                     /* first without the OK button */
 	zl_ui_set_cb(p, on_ev, NULL);
 	zl_ui_sim_wait(20);
 	int w = zl_ui_width(p), h = zl_ui_height(p) - 32;            /* theme.touch of the small screen */
@@ -26,7 +27,7 @@ static void pin(zl_ui_sim *sim)
 	CHECK(same_as_full(sim), "pin: partial = full redraw");
 	zl_ui_key('7'); zl_ui_pin_result(p, true);
 	CHECK(!zl_ui_pin_get(p)[0], "right: empty");
-	zl_ui_pin_clear(p); zl_ui_pin_set_ok(p, true); zl_ui_sim_wait(20); ready = 0;
+	p = zl_ui_pin_create(fresh(), 4); zl_ui_set_cb(p, on_ev, NULL); zl_ui_focus(p); zl_ui_sim_wait(20); ready = 0;   /* it has one by itself */
 	zl_ui_sim_tap(p->a.x0 + w / 6, p->a.y1 - h / 8);
 	CHECK(ready == 0, "OK button without a digit does nothing");
 	zl_ui_key('1'); zl_ui_key('2'); zl_ui_key('3'); zl_ui_key('4'); zl_ui_sim_wait(20);

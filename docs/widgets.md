@@ -321,7 +321,7 @@ While the shade is closed, a strip of half a touch target at the top edge belong
 
 | Widget | Create | Notes |
 |---|---|---|
-| PIN entry | `zl_ui_pin_create(p, 4)` | 1 to 12 digits, touch or number keys; event READY when all are typed, `zl_ui_pin_get`, then `zl_ui_pin_result(pin, ok)` (wrong = red and shakes; both empty it). `zl_ui_pin_set_ok(pin, true)`: a ✓ button left of the 0, READY comes from it (or Enter), so a wrong digit can be corrected first |
+| PIN entry | `zl_ui_pin_create(p, 4)` | 1 to 12 digits, touch or number keys; event READY when the ✓ button (or Enter) is pressed, `zl_ui_pin_get`, then `zl_ui_pin_result(pin, ok)` (wrong = red and shakes; both empty it). `zl_ui_pin_set_ok(pin, false)`: no ✓ button, READY comes by itself after the last digit |
 | Swipe to unlock | `zl_ui_swipe_create(p, "Swipe to unlock")` | READY only when the knob is dragged to the end, otherwise it goes back; `zl_ui_swipe_reset`. Good for steps nobody should start by a wrong tap |
 | Tank | `zl_ui_tank_create(p, 0, 1000, 640, "L")` | `zl_ui_set_value` redraws only the band that changed; `zl_ui_tank_set_limits(tank, 100, 900)` marks the limits and changes the color outside them |
 | Alarm list | `zl_ui_alarms_create(p)` | `zl_ui_alarms_raise(list, id, ZL_UI_ALARM_ERROR, "Motor too hot", "10:47")`, `zl_ui_alarms_gone(list, id)`, tap or `zl_ui_alarms_ack(list, id)` = seen, `zl_ui_alarms_count(list, not_seen)` |

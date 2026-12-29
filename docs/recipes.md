@@ -165,7 +165,7 @@ extern void open_settings(void);
 
 static void on_pin(zl_ui_obj *o, zl_ui_event *e)
 {
-	if (e->code != ZL_UI_EV_READY) return;     /* all digits are typed */
+	if (e->code != ZL_UI_EV_READY) return;     /* the check mark button or Enter */
 	bool ok = !strcmp(zl_ui_pin_get(o), "2580");   /* keep yours somewhere safer */
 	zl_ui_pin_result(o, ok);                   /* wrong: shakes; both empty it */
 	if (ok) open_settings();

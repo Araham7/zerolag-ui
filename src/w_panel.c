@@ -122,7 +122,7 @@ static void pin_shake(zl_ui_obj *o, int32_t v)
 	pin_redraw_dots(o);
 }
 
-static void pin_init(zl_ui_obj *o) { ((pin_t *)o)->key = ((pin_t *)o)->hit = -1; o->flags |= ZL_UI_CLICKABLE | ZL_UI_FOCUSABLE | ZL_UI_NO_PRESS_STYLE; }
+static void pin_init(zl_ui_obj *o) { ((pin_t *)o)->ok = 1; ((pin_t *)o)->key = ((pin_t *)o)->hit = -1; o->flags |= ZL_UI_CLICKABLE | ZL_UI_FOCUSABLE | ZL_UI_NO_PRESS_STYLE; }
 static void pin_wipe(zl_ui_obj *o) { volatile char *p = ((pin_t *)o)->pin; for (int i = 0; i <= PIN_MAX; i++) p[i] = 0; ((pin_t *)o)->n = 0; }
 static const zl_ui_class pin_class = { .name = "pin", .keep_size = 1, .own_press = 1, .size = sizeof(pin_t), .init = pin_init, .draw = pin_draw, .event = pin_event,
 	.content = pin_content, .destroy = pin_wipe };
