@@ -144,6 +144,25 @@ static void thai(void)
 	zl_ui_set_checked(zl_ui_checkbox_create(r, "จำฉันไว้"), true);
 }
 
+static void southeast(void)
+{
+	zl_ui_obj *s = page("Sinhala, Burmese, Khmer, Lao, Tibetan");
+	static const char *const lines[] = {
+		"සිංහල: ආයුබෝවන්, ශ්‍රී ලංකාව",
+		"မြန်မာ: မင်္ဂလာပါ၊ ကျေးဇူးတင်ပါတယ်",
+		"ខ្មែរ: សួស្តី អរគុណ ព្រះរាជាណាចក្រកម្ពុជា",
+		"ລາວ: ສະບາຍດີ ຂອບໃຈຫຼາຍໆ",
+		"བོད་ཡིག: བཀྲ་ཤིས་བདེ་ལེགས། སྒྲིག་འཛུགས།",
+		"རྫོང་ཁ: འབྲུག་ཡུལ་ལུ་བྱོན་པ་ལེགས་སོ།",
+	};
+	for (unsigned i = 0; i < sizeof lines / sizeof lines[0]; i++) text(s, lines[i], NULL);
+	text(s, "Narrow boxes, text with no spaces:", &zl_ui_font_14);
+	static const char *const box[] = { "မြန်မာဘာသာစကားသည်မြန်မာနိုင်ငံ၏ရုံးသုံးဘာသာစကားဖြစ်သည်။", "ພາສາລາວເປັນພາສາທາງການຂອງສາທາລະນະລັດ", "བོད་ཡིག་ནི་བོད་ཀྱི་སྐད་ཡིག་རེད།" };
+	for (int i = 0; i < 3; i++) { zl_ui_obj *n = text(row(s), box[i], NULL); zl_ui_set_size(n, 210, ZL_UI_CONTENT); zl_ui_set_bg(n, zl_ui_theme_get()->surface, 255); }
+	zl_ui_obj *r = row(s);
+	zl_ui_button_create(r, "ආරම්භ කරන්න"); zl_ui_button_create(r, "စတင်ရန်"); zl_ui_button_create(r, "ចាប់ផ្តើម"); zl_ui_button_create(r, "ເລີ່ມ");
+}
+
 static void world(void)
 {
 	zl_ui_obj *s = page("Languages / भाषाएँ");
@@ -178,10 +197,10 @@ int main(int argc, char **argv)
 	zl_ui_sim sim;
 	if (zl_ui_sim_open(&sim, 480, 800, ZL_UI_FMT_XRGB8888, 40, pool, sizeof pool)) return 1;
 	zl_ui_font_add_world();
-	static void (*const pg[])(void) = { hindi, bangla, urdu, world, nastaliq, cjk, thai };
-	static const char *nm[] = { "lang-01-hindi", "lang-02-bangla", "lang-03-urdu", "lang-04-world", "lang-05-nastaliq", "lang-06-cjk", "lang-07-thai" };
+	static void (*const pg[])(void) = { hindi, bangla, urdu, world, nastaliq, cjk, thai, southeast };
+	static const char *nm[] = { "lang-01-hindi", "lang-02-bangla", "lang-03-urdu", "lang-04-world", "lang-05-nastaliq", "lang-06-cjk", "lang-07-thai", "lang-08-southeast" };
 	char p[256];
-	for (int i = 0; i < 7; i++) {
+	for (int i = 0; i < 8; i++) {
 		zl_ui_obj_clean(zl_ui_top_layer());
 		pg[i](); zl_ui_sim_wait(400);
 		uint32_t t = zl_ui_sim_us();

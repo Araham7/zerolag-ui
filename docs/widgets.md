@@ -172,9 +172,11 @@ A line can be dashed: `zl_ui_line_set_dash(line, 10, 6)`.
 
 In a text area a tap puts the cursor there; hold a word or double-tap it to select it, then drag to select more. What is typed takes the place of the selection. From code: `zl_ui_textarea_select(ta, from, to)`, `zl_ui_textarea_selection(ta, &from, &to)`, `zl_ui_textarea_copy(ta, cut)`, `zl_ui_textarea_paste(ta)`.
 
-### Keyboards of 70 languages
+### Keyboards of 77 languages
 
 ![Hindi, Bangla, Urdu, Tamil, Arabic, Russian, Chinese Pinyin, Korean, Japanese kana, Thai, Amharic, Vietnamese](../screenshots/keyboards.png)
+
+![Sinhala, Burmese, Khmer, Lao, Tibetan, Japanese with kanji](../screenshots/keyboards-2.png)
 
 ```c
 static const zl_ui_kb_lang *const langs[] = { &zl_ui_kb_en, &zl_ui_kb_hi, &zl_ui_kb_bn, &zl_ui_kb_ur };
@@ -188,12 +190,13 @@ zl_ui_keyboard_set_langs(kb, langs, 4);          /* the blue key goes to the nex
 | Cyrillic, Greek, Armenian, Georgian (`latn`) | ru uk be bg sr mk kk ky tg mn, el, hy, ka |
 | India (`deva` `beng` `guru` `gujr` `orya` `taml` `telu` `knda` `mlym`) | hi mr ne sa, bn as, pa, gu, or, ta, te, kn, ml: InScript, the layout of the Indian government, the same place for the same sound in every script |
 | Arabic (`arab`), Hebrew (`hebr`) | ur ar fa ps sd ku, he |
-| Others | th (`thai`), am (`ethi`), ko (`kore`), ja (`jpan`), zh (`hans`) |
+| Southeast Asia, Sri Lanka, Tibet | th (`thai`), lo (`lao`), km (`khmr`), my (`mymr`), si (`sinh`), bo dz (`tibt`) |
+| Others | am (`ethi`), ko (`kore`), ja ja_kanji (`jpan`), zh (`hans`) |
 
 - **Korean** joins its letters to syllables. **Vietnamese** tone keys and **Amharic** vowel keys change the letter before.
 - **Chinese** is Pinyin: type `nihao`, tap 你好 in the row on top, or the space bar for the first one. 3,000 common words and the characters of `zl_ui_font_hans_16`; 75 KB of tables, linked only with `zl_ui_kb_zh`.
-- **Japanese** is kana; the ゛ key makes か to が, つ to っ. There is no change to kanji: that needs a dictionary of many megabytes.
-- Not there: scripts without a font here (Sinhala, Burmese, Khmer, Lao, Tibetan).
+- **Japanese**: `ja` is kana only and small; the ゛ key makes か to が, つ to っ. `ja_kanji` also changes them to kanji: type `わたし`, tap 私 in the row on top, or the space bar for the first one; Enter keeps the kana. 7,000 common words and the 2,945 kanji of `zl_ui_font_jpan_16`; 185 KB of tables, linked only with it. One word at a time: it does not split a whole sentence by grammar as a phone does.
+- **Burmese**, **Khmer** and **Tibetan** signs are typed in the order they are said; the font puts them in their places.
 - A layout of your own: fill a `zl_ui_kb_lang`. The ones here are made by `tools/make-keyboards.py`.
 - A text area with Urdu, Arabic or Hebrew runs from the right, with its cursor and selection.
 

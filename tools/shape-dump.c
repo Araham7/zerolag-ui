@@ -4,12 +4,12 @@
 #include <stdio.h>
 #include <string.h>
 #define F(x) extern const zl_ui_font zl_ui_font_##x##_16;
-F(deva) F(beng) F(guru) F(gujr) F(orya) F(taml) F(telu) F(knda) F(mlym) F(arab) F(hebr) F(thai)
+F(deva) F(beng) F(guru) F(gujr) F(orya) F(taml) F(telu) F(knda) F(mlym) F(arab) F(hebr) F(thai) F(sinh) F(mymr) F(khmr) F(tibt) F(lao)
 #undef F
 extern const zl_ui_font zl_ui_font_nast_20;
 static const struct { const char *n; const zl_ui_font *f; } fonts[] = {
 #define F(x) { #x, &zl_ui_font_##x##_16 },
-	F(deva) F(beng) F(guru) F(gujr) F(orya) F(taml) F(telu) F(knda) F(mlym) F(arab) F(hebr) F(thai)
+	F(deva) F(beng) F(guru) F(gujr) F(orya) F(taml) F(telu) F(knda) F(mlym) F(arab) F(hebr) F(thai) F(sinh) F(mymr) F(khmr) F(tibt) F(lao)
 #undef F
 	{ "nast", &zl_ui_font_nast_20 },   /* Urdu Nastaliq, 20 px */
 };

@@ -27,6 +27,13 @@ mk $NOTO/NotoSansMalayalam-Regular.ttf  mlym mlym 16
 mk $NOTO/NotoSansHebrew-Regular.ttf     hebr hebr 16
 mk $NOTO/NotoSansThai-Regular.ttf       thai thai 16 20 28
 mk $NOTO/NotoSansEthiopic-Regular.ttf   ethi ethi 16
+mk $NOTO/NotoSansSinhala-Regular.ttf    sinh sinh 16
+mk $NOTO/NotoSansMyanmar-Regular.ttf    mymr mymr 16
+mk $NOTO/NotoSansKhmer-Regular.ttf      khmr khmr 16
+mk $NOTO/NotoSansLao-Regular.ttf        lao lao 16
+# Tibetan: the letter stacks in use; the whole font (900 KB) without --text
+python3 tools/tibetan-common.py > ${TMPDIR:-/tmp}/tibetan-common.txt
+python3 $T $NOTO/NotoSerifTibetan-Regular.ttf tibt tibt 16 --text ${TMPDIR:-/tmp}/tibetan-common.txt --out $OUT
 # Chinese, Japanese, Korean: the small fonts for demos/languages.c (only its text), always.
 CJK=${CJK:-/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc}
 python3 $T "$CJK#2" hans hans_demo 16 20 --text demos/languages.c --out $OUT

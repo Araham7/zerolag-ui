@@ -165,12 +165,13 @@ static inline void zl_ui_draw_sym(zl_ui_draw *d, int cx, int cy, int s, const ch
 }
 static inline uint8_t zl_ui_opa_mul(uint8_t a, uint8_t b) { return (uint8_t)((a * b + 127) / 255); }
 
-/* for the language keyboards (w_text.c -> w_kb.c, w_kb_pinyin.c) */
+/* for the language keyboards (w_text.c -> w_kb.c, w_kb_pinyin.c, w_kb_kanji.c) */
 uint32_t zl_ui_ta_last(const zl_ui_obj *ta);                      /* the character before the cursor, 0 = none */
 void zl_ui_ta_swap(zl_ui_obj *ta, int chars, const char *text);  /* takes that many characters away, then puts text there */
 uint32_t *zl_ui_kb_comp(zl_ui_obj *kb);                           /* the character that is still being made */
-char *zl_ui_kb_typed(zl_ui_obj *kb);                              /* Pinyin letters, 32 bytes */
+char *zl_ui_kb_typed(zl_ui_obj *kb);                              /* Pinyin letters or kana, 32 bytes */
 void zl_ui_kb_strip(zl_ui_obj *kb, const char *row);              /* the row on top (map form), "" = none */
+uint32_t zl_ui_kb_kana_next(uint32_t c);                          /* か -> が -> か, は -> ば -> ぱ */
 int  zl_ui_kb_picked(const zl_ui_obj *kb);                        /* a key of that row was tapped: its number, else -1 */
 
 #endif

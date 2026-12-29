@@ -86,7 +86,8 @@ typedef struct zl_ui_font {
  * zerolag-ui's own code. Nothing of this is linked until the first zl_ui_font_add(). */
 enum { ZL_UI_SCRIPT_LATN, ZL_UI_SCRIPT_DEVA, ZL_UI_SCRIPT_BENG, ZL_UI_SCRIPT_GURU, ZL_UI_SCRIPT_GUJR,
        ZL_UI_SCRIPT_ORYA, ZL_UI_SCRIPT_TAML, ZL_UI_SCRIPT_TELU, ZL_UI_SCRIPT_KNDA, ZL_UI_SCRIPT_MLYM,
-       ZL_UI_SCRIPT_ARAB = 20, ZL_UI_SCRIPT_HEBR, ZL_UI_SCRIPT_THAI, ZL_UI_SCRIPT_ETHI };
+       ZL_UI_SCRIPT_ARAB = 20, ZL_UI_SCRIPT_HEBR, ZL_UI_SCRIPT_THAI, ZL_UI_SCRIPT_ETHI,
+       ZL_UI_SCRIPT_SINH, ZL_UI_SCRIPT_MYMR, ZL_UI_SCRIPT_KHMR, ZL_UI_SCRIPT_TIBT, ZL_UI_SCRIPT_LAO };
 void zl_ui_glyph_alpha(const zl_ui_font *f, const zl_ui_glyph *g, uint8_t *out);  /* w*h bytes 0..255, for GPU code */
 int  zl_ui_font_add(const zl_ui_font *f);          /* 0 ok, -1 list full (ZL_UI_MAX_FONTS) */
 int  zl_ui_icons_add(const zl_ui_font *f);         /* the same for icon fonts: does not link the shaper (32 KB) */
@@ -103,7 +104,8 @@ extern const zl_ui_font zl_ui_font_nast_20;  /* Urdu in Nastaliq style (add it i
 extern const zl_ui_font zl_ui_font_latn_14, zl_ui_font_latn_16, zl_ui_font_latn_20;  /* Cyrillic, Greek, more Latin */
 extern const zl_ui_font zl_ui_font_guru_16, zl_ui_font_gujr_16, zl_ui_font_orya_16, zl_ui_font_taml_16,
                         zl_ui_font_telu_16, zl_ui_font_knda_16, zl_ui_font_mlym_16, zl_ui_font_hebr_16,
-                        zl_ui_font_thai_16, zl_ui_font_thai_20, zl_ui_font_thai_28, zl_ui_font_ethi_16;
+                        zl_ui_font_thai_16, zl_ui_font_thai_20, zl_ui_font_thai_28, zl_ui_font_ethi_16,
+                        zl_ui_font_sinh_16, zl_ui_font_mymr_16, zl_ui_font_khmr_16, zl_ui_font_lao_16, zl_ui_font_tibt_16;
 /* Chinese (simplified), Japanese, Korean: the common sets of GB 2312, JIS X 0208 and KS X 1001
  * (270 to 500 KB of flash each; add the one your language needs), or make a small font from
  * your app's text with --text. The *_demo fonts hold only demos/languages.c's text. */
@@ -693,7 +695,7 @@ enum { ZL_UI_KB_LOWER, ZL_UI_KB_UPPER, ZL_UI_KB_SYMBOLS, ZL_UI_KB_NUMBER };
 zl_ui_obj *zl_ui_keyboard_create(zl_ui_obj *parent, zl_ui_obj *textarea);
 void zl_ui_keyboard_set_target(zl_ui_obj *kb, zl_ui_obj *textarea);
 void zl_ui_keyboard_set_mode(zl_ui_obj *kb, uint8_t mode);
-/* Keyboards of 70 languages (src/w_kb_langs.c; only those you name are linked). With several, a key
+/* Keyboards of 77 languages (src/w_kb_langs.c; only those you name are linked). With several, a key
  * goes to the next one. Add the language's font once at start: zl_ui_font_add(&zl_ui_font_deva_16).
  *   static const zl_ui_kb_lang *const langs[] = { &zl_ui_kb_en, &zl_ui_kb_hi, &zl_ui_kb_bn, &zl_ui_kb_ur };
  *   zl_ui_keyboard_set_langs(kb, langs, 4);
@@ -713,7 +715,7 @@ extern const zl_ui_kb_lang zl_ui_kb_en, zl_ui_kb_es, zl_ui_kb_pt, zl_ui_kb_fr, z
 	zl_ui_kb_kk, zl_ui_kb_ky, zl_ui_kb_tg, zl_ui_kb_mn, zl_ui_kb_el, zl_ui_kb_hy, zl_ui_kb_ka, zl_ui_kb_hi, zl_ui_kb_mr, zl_ui_kb_ne,
 	zl_ui_kb_sa, zl_ui_kb_bn, zl_ui_kb_as, zl_ui_kb_pa, zl_ui_kb_gu, zl_ui_kb_or, zl_ui_kb_ta, zl_ui_kb_te, zl_ui_kb_kn, zl_ui_kb_ml,
 	zl_ui_kb_ur, zl_ui_kb_ar, zl_ui_kb_fa, zl_ui_kb_ps, zl_ui_kb_sd, zl_ui_kb_ku, zl_ui_kb_he, zl_ui_kb_th, zl_ui_kb_am, zl_ui_kb_ko,
-	zl_ui_kb_ja, zl_ui_kb_zh;
+	zl_ui_kb_ja, zl_ui_kb_ja_kanji, zl_ui_kb_zh, zl_ui_kb_lo, zl_ui_kb_km, zl_ui_kb_my, zl_ui_kb_si, zl_ui_kb_bo, zl_ui_kb_dz;
 void zl_ui_keyboard_set_langs(zl_ui_obj *kb, const zl_ui_kb_lang *const *langs, int n);
 void zl_ui_keyboard_set_lang(zl_ui_obj *kb, int which);          /* 0 = the first of them */
 int  zl_ui_keyboard_get_lang(const zl_ui_obj *kb);

@@ -19,7 +19,9 @@ for w, line in zip(ws, out):
     hb.shape(font, buf, {})
     hn, hx, pen = [], [], 0
     for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
-        hn.append(font.glyph_to_string(info.codepoint)); hx.append((pen + pos.x_offset, pos.y_offset)); pen += pos.x_advance
+        nm = font.glyph_to_string(info.codepoint)
+        if nm == "space" and not pos.x_advance: continue            # a joiner: HarfBuzz keeps an empty glyph
+        hn.append(nm); hx.append((pen + pos.x_offset, pos.y_offset)); pen += pos.x_advance
     f = line.split()
     zn, zx = [], []
     for it in f[1:]:

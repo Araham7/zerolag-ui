@@ -24,6 +24,9 @@ Parts made from other people's work keep their own licenses:
   (src/LICENSE-Unicode.txt)
 - the tables in src/w_kb_pinyin.c: word list of jieba, readings of pypinyin, MIT
   license (src/LICENSE-pinyin.txt)
+- the tables in src/w_kb_kanji.c: the open dictionary of Mozc by Google Inc. (BSD
+  license), with IPAdic by the Nara Institute of Science and Technology and the Okinawa
+  dictionary (src/LICENSE-kanji.txt)
 - demos/fonts/ and website/fonts/: SIL Open Font License 1.1 (texts in those
   folders)
 - src/webp/: simplewebp, the WebP decoder, by Google Inc., Miku AuahDark and

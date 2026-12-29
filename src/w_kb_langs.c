@@ -1,10 +1,11 @@
-/* w_kb_langs.c: keyboards of 70 languages. Made by tools/make-keyboards.py, do not edit.
+/* w_kb_langs.c: keyboards of 77 languages. Made by tools/make-keyboards.py, do not edit.
  * Part of zerolag-ui. (c) 2026 Araham Abeddin */
 #include "zl_ui.h"
 
 bool zl_ui_kb_ethi(zl_ui_obj *kb, zl_ui_obj *ta, const char *key);
 bool zl_ui_kb_hangul(zl_ui_obj *kb, zl_ui_obj *ta, const char *key);
 bool zl_ui_kb_kana(zl_ui_obj *kb, zl_ui_obj *ta, const char *key);
+bool zl_ui_kb_kanji(zl_ui_obj *kb, zl_ui_obj *ta, const char *key);
 bool zl_ui_kb_pinyin(zl_ui_obj *kb, zl_ui_obj *ta, const char *key);
 bool zl_ui_kb_viet(zl_ui_obj *kb, zl_ui_obj *ta, const char *key);
 const zl_ui_kb_lang zl_ui_kb_en = { "en", "English", "EN",
@@ -271,6 +272,30 @@ const zl_ui_kb_lang zl_ui_kb_th = { "th", "ไทย", "ไท",
 	"ภ ถ ุ ึ ค ต จ ข ช\nๆ ไ ำ พ ะ ั ี ร น ย บ ล\nฟ ห ก ด เ ้ ่ า ส ว ง ฃ\nผ ป แ อ ิ ื ท ม ใ ฝ",
 	"ู ฿ ฎ ฑ ธ ํ ๊ ณ ฯ\nญ ฐ ฤ ฆ ฏ โ ฌ ็ ๋ ษ ศ ซ\nฅ ฉ ฮ ฺ ์ ฒ ฬ ฦ",
 	"๑ ๒ ๓ ๔ ๕ ๖ ๗ ๘ ๙ ๐", ", .", NULL, false };
+const zl_ui_kb_lang zl_ui_kb_lo = { "lo", "ລາວ", "ລາ",
+	"ຢ ຟ ໂ ຖ ຸ ູ ຄ ຕ ຈ ຂ ຊ ໍ\nົ ໄ ຳ ພ ະ ິ ີ ຮ ນ ຍ ບ ລ\nັ ຫ ກ ດ ເ ້ ່ າ ສ ວ ງ\nຜ ປ ແ ອ ຶ ື ທ ມ ໃ ຝ",
+	"ຼ ໌ ໊ ໋ ັ້ ັ່ ົ້ ົ່ ິ້ ີ້ ຶ້ ື້\nຽ ຣ ໜ ໝ ໆ ຯ ₭ ໞ ໟ",
+	"໑ ໒ ໓ ໔ ໕ ໖ ໗ ໘ ໙ ໐", ", .", NULL, false };
+const zl_ui_kb_lang zl_ui_kb_km = { "km", "ខ្មែរ", "ខ្",
+	"ឆ ឹ េ រ ត យ ុ ិ ោ ផ ៀ ឪ\nា ស ដ ថ ង ហ ្ ក ល ើ ់\nឋ ខ ច វ ប ន ម ុំ ៊",
+	"ឈ ឺ ែ ឬ ទ ួ ូ ី ៅ ភ ឿ ឧ\nាំ ៃ ឌ ធ អ ះ ញ គ ឡ ោះ ៉\nឍ ឃ ជ េះ ព ណ ំ ុះ ៈ ៌ ៏\nឥ ឦ ឫ ឭ ឮ ឯ ឰ ឱ ឳ ័ ៍ ៗ",
+	"១ ២ ៣ ៤ ៥ ៦ ៧ ៨ ៩ ០", "៖ ។", NULL, false };
+const zl_ui_kb_lang zl_ui_kb_my = { "my", "မြန်မာ", "မြ",
+	"ဆ တ န မ အ ပ က င သ စ ဟ ဩ\nေ ျ ိ ် ါ ့ ြ ု ူ း ံ\nဖ ထ ခ လ ဘ ည ာ ရ ယ ဝ",
+	"ဈ ဣ ၎ ဤ ၌ ဥ ၍ ဿ ဏ ဧ ဪ ၏\nဗ ှ ီ ္ ွ ဲ ဒ ဓ ဂ ဉ ဦ\nဇ ဌ ဃ ဠ ဋ ဍ ဎ",
+	"၁ ၂ ၃ ၄ ၅ ၆ ၇ ၈ ၉ ၀", "၊ ။", NULL, false };
+const zl_ui_kb_lang zl_ui_kb_si = { "si", "සිංහල", "සිං",
+	"් ා ැ ෑ ි ී ු ූ ෙ ේ ො ෝ\nක ග ච ජ ට ඩ ත ද න ප බ ම\nය ර ල ව ස හ ළ ණ ශ ෂ ං",
+	"අ ආ ඇ ඈ ඉ ඊ උ ඌ එ ඒ ඔ ඕ\nඛ ඝ ඡ ඣ ඨ ඪ ථ ධ ඵ භ ඓ ඖ\nඟ ඬ ඳ ඹ ඞ ඤ ඥ ෆ ෛ ෞ ෘ ෲ\nඃ ්‍ර ්‍ය ර්‍ ඍ ඎ ෟ",
+	NULL, ", .", NULL, false };
+const zl_ui_kb_lang zl_ui_kb_bo = { "bo", "བོད་ཡིག", "བོད",
+	"ཀ ཁ ག ང ི ུ ེ ོ ཅ ཆ ཇ ཉ\nཏ ཐ ད ན པ ཕ བ མ འ ཡ ར ལ\nཙ ཚ ཛ ཝ ཞ ཟ ཤ ས ཧ ཨ",
+	"ྐ ྒ ྔ ྕ ྗ ྙ ཱ ཻ ཽ ཾ ཿ ྃ\nྟ ྡ ྣ ྤ ྥ ྦ ྨ ྱ ྲ ླ ྭ ྷ\nྩ ྫ ྵ ྶ ཊ ཋ ཌ ཎ ཥ ྀ ྄\n༄ ༅ ༔ ༈ ༼ ༽ ྂ ྅ ྚ ྜ ྐྵ",
+	"༡ ༢ ༣ ༤ ༥ ༦ ༧ ༨ ༩ ༠", "་ །", NULL, false };
+const zl_ui_kb_lang zl_ui_kb_dz = { "dz", "རྫོང་ཁ", "རྫོང",
+	"ཀ ཁ ག ང ི ུ ེ ོ ཅ ཆ ཇ ཉ\nཏ ཐ ད ན པ ཕ བ མ འ ཡ ར ལ\nཙ ཚ ཛ ཝ ཞ ཟ ཤ ས ཧ ཨ",
+	"ྐ ྒ ྔ ྕ ྗ ྙ ཱ ཻ ཽ ཾ ཿ ྃ\nྟ ྡ ྣ ྤ ྥ ྦ ྨ ྱ ྲ ླ ྭ ྷ\nྩ ྫ ྵ ྶ ཊ ཋ ཌ ཎ ཥ ྀ ྄\n༄ ༅ ༔ ༈ ༼ ༽ ྂ ྅ ྚ ྜ ྐྵ",
+	"༡ ༢ ༣ ༤ ༥ ༦ ༧ ༨ ༩ ༠", "་ །", NULL, false };
 const zl_ui_kb_lang zl_ui_kb_am = { "am", "አማርኛ", "አ",
 	"ሀ ለ ሐ መ ሠ ረ ሰ ሸ ቀ በ ተ\nቸ ኀ ነ ኘ አ ከ ኸ ወ ዐ ዘ ዠ\nየ ደ ጀ ገ ጠ ጨ ጰ ጸ ፀ ፈ ፐ\nኡ ኢ ኣ ኤ እ ኦ",
 	NULL,
@@ -283,6 +308,10 @@ const zl_ui_kb_lang zl_ui_kb_ja = { "ja", "日本語 (かな)", "あ",
 	"あ か さ た な は ま や ら わ\nい き し ち に ひ み ゆ り を\nう く す つ ぬ ふ む よ る ん\nえ け せ て ね へ め ゛ れ ー\nお こ そ と の ほ も ろ",
 	"ア カ サ タ ナ ハ マ ヤ ラ ワ\nイ キ シ チ ニ ヒ ミ ユ リ ヲ\nウ ク ス ツ ヌ フ ム ヨ ル ン\nエ ケ セ テ ネ ヘ メ ゛ レ ー\nオ コ ソ ト ノ ホ モ ロ",
 	NULL, "、 。", zl_ui_kb_kana, true };
+const zl_ui_kb_lang zl_ui_kb_ja_kanji = { "ja_kanji", "日本語 (漢字)", "漢",
+	"あ か さ た な は ま や ら わ\nい き し ち に ひ み ゆ り を\nう く す つ ぬ ふ む よ る ん\nえ け せ て ね へ め ゛ れ ー\nお こ そ と の ほ も ろ",
+	"ア カ サ タ ナ ハ マ ヤ ラ ワ\nイ キ シ チ ニ ヒ ミ ユ リ ヲ\nウ ク ス ツ ヌ フ ム ヨ ル ン\nエ ケ セ テ ネ ヘ メ ゛ レ ー\nオ コ ソ ト ノ ホ モ ロ",
+	NULL, "、 。", zl_ui_kb_kanji, true };
 const zl_ui_kb_lang zl_ui_kb_zh = { "zh", "中文 (拼音)", "拼",
 	"q w e r t y u i o p\na s d f g h j k l\nz x c v b n m",
 	"Q W E R T Y U I O P\nA S D F G H J K L\nZ X C V B N M",

@@ -157,6 +157,17 @@ static bool thai_edge(uint32_t prev, uint32_t c)
 	if (c == 0x0E2F || (c >= 0x0E30 && c <= 0x0E3A) || (c >= 0x0E45 && c <= 0x0E4E)) return false;
 	return !(prev >= 0x0E40 && prev <= 0x0E44);
 }
+/* Lao, Burmese and Khmer are written without spaces too: a line breaks between letter clusters
+ * (Burmese: between syllables). n: the character after c. Tibetan breaks after its dot. */
+static int sea(uint32_t c) { return c >= 0x0E80 && c <= 0x0EFF ? 1 : c >= 0x1000 && c <= 0x109F ? 2 : c >= 0x1780 && c <= 0x17FF ? 3 : c >= 0x0F00 && c <= 0x0FFF ? 4 : 0; }
+static bool sea_edge(int k, uint32_t prev, uint32_t c, uint32_t n)
+{
+	if (k == 1) return thai_edge(prev - 0x80, c - 0x80) && c != 0x0EBD && c != 0x0EBC;
+	if (k == 2) return (c <= 0x102A || c == 0x103F || c == 0x104C || c == 0x104D || c == 0x104F || (c >= 0x1040 && c <= 0x1049 && !(prev >= 0x1040 && prev <= 0x1049))) &&
+	                   prev != 0x1039 && n != 0x103A && n != 0x1039;
+	if (k == 3) return (c <= 0x17B3 || (c >= 0x17E0 && c <= 0x17E9 && !(prev >= 0x17E0 && prev <= 0x17E9))) && prev != 0x17D2;
+	return prev == 0x0F0B && c != 0x0F0D && c != 0x0F0B;
+}
 static bool no_break_before(uint32_t c)
 {
 	static const uint16_t cl[] = { 0x3001, 0x3002, 0x3005, 0x3009, 0x300B, 0x300D, 0x300F, 0x3011, 0x3015, 0x3017, 0x3019, 0x301B,
@@ -207,6 +218,10 @@ static int line_end_complex(const char *s, const zl_ui_font *f, int max_w, bool 
 		if (c == ' ') cut = (int)(q - s);
 		else if (q > s && is_thai(c) && is_thai(prev)) {
 			if (zl_ui_thai_seg_fn ? (k < nt && tbrk[k]) : thai_edge(prev, c)) cut = (int)(q - s);
+		}
+		else if (q > s && sea(c) && sea(c) == sea(prev)) {
+			const char *t = r;
+			if (sea_edge(sea(c), prev, c, t < p ? zl_ui_utf8_next(&t) : 0)) cut = (int)(q - s);
 		}
 		else if (q > s && (cjk_break(c) || cjk_break(prev)) && prev != ' ' && !no_break_before(c) && !no_break_after(prev)) cut = (int)(q - s);
 		prev = c; k++;

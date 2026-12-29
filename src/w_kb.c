@@ -68,19 +68,24 @@ bool zl_ui_kb_hangul(zl_ui_obj *kb, zl_ui_obj *ta, const char *key)
 }
 
 /* ---- Japanese kana: the key with the two dots goes through the forms of the letter before */
-bool zl_ui_kb_kana(zl_ui_obj *kb, zl_ui_obj *ta, const char *key)
+uint32_t zl_ui_kb_kana_next(uint32_t c)
 {
 	static const uint16_t RING[][4] = {
 		{ 0x3042, 0x3041 }, { 0x3044, 0x3043 }, { 0x3046, 0x3045, 0x3094 }, { 0x3048, 0x3047 }, { 0x304A, 0x3049 }, { 0x3064, 0x3063, 0x3065 }, { 0x3084, 0x3083 }, { 0x3086, 0x3085 }, { 0x3088, 0x3087 }, { 0x308F, 0x308E },
 		{ 0x306F, 0x3070, 0x3071 }, { 0x3072, 0x3073, 0x3074 }, { 0x3075, 0x3076, 0x3077 }, { 0x3078, 0x3079, 0x307A }, { 0x307B, 0x307C, 0x307D },
 		{ 0x304B, 0x304C }, { 0x304D, 0x304E }, { 0x304F, 0x3050 }, { 0x3051, 0x3052 }, { 0x3053, 0x3054 }, { 0x3055, 0x3056 }, { 0x3057, 0x3058 }, { 0x3059, 0x305A }, { 0x305B, 0x305C }, { 0x305D, 0x305E },
 		{ 0x305F, 0x3060 }, { 0x3061, 0x3062 }, { 0x3066, 0x3067 }, { 0x3068, 0x3069 } };
-	if (!key || cp(key) != 0x309B) return false;
-	uint32_t c = zl_ui_ta_last(ta), up = c >= 0x30A1 && c <= 0x30F4 ? 0x60 : 0;
+	uint32_t up = c >= 0x30A1 && c <= 0x30F4 ? 0x60 : 0;
 	for (unsigned i = 0; i < sizeof RING / sizeof *RING; i++)
 		for (int j = 0; j < 4 && RING[i][j]; j++)
-			if (RING[i][j] == c - up) return out(kb, ta, 1, (j < 3 && RING[i][j + 1] ? RING[i][j + 1] : RING[i][0]) + up, 0);
-	return true;
+			if (RING[i][j] == c - up) return (j < 3 && RING[i][j + 1] ? RING[i][j + 1] : RING[i][0]) + up;
+	return c;
+}
+bool zl_ui_kb_kana(zl_ui_obj *kb, zl_ui_obj *ta, const char *key)
+{
+	if (!key || cp(key) != 0x309B) return false;
+	uint32_t c = zl_ui_ta_last(ta), n = zl_ui_kb_kana_next(c);
+	return n == c ? true : out(kb, ta, 1, n, 0);
 }
 
 /* ---- Vietnamese: the tone keys change the vowel before; the same tone again takes it away */

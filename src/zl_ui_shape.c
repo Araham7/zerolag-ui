@@ -1062,21 +1062,241 @@ static void shape_arabic(void)
 	stage(last, 3, 0);
 }
 
+/* ================================================================== Sinhala, Tibetan, Burmese, Khmer */
+
+/* the part of a syllable that a character is. K_B: starts a syllable */
+enum { K_X, K_B, K_RA, K_H, K_PRE, K_ABV, K_BLW, K_PST, K_MR, K_AS, K_AN, K_VS, K_ROB, K_XG, K_YG, K_SUB, K_J };
+
+static uint8_t use_class(uint32_t c)
+{
+	if (c == 0x200C || c == 0x200D) return K_J;
+	if (c == 0x25CC) return K_B;
+	if (c >= 0x0D80 && c <= 0x0DFF) {                         /* Sinhala */
+		if (c == 0x0DBB) return K_RA;
+		if (c >= 0x0D85 && c <= 0x0DC6) return K_B;
+		if (c == 0x0DCA) return K_H;
+		if (c == 0x0DD9 || c == 0x0DDB) return K_PRE;
+		if (c == 0x0D81 || c == 0x0DD2 || c == 0x0DD3) return K_ABV;
+		if (c == 0x0DD4 || c == 0x0DD6) return K_BLW;
+		if (c == 0x0D82 || c == 0x0D83 || (c >= 0x0DCF && c <= 0x0DDF) || c == 0x0DF2 || c == 0x0DF3) return K_PST;
+		return K_X;
+	}
+	if (c >= 0x0F00 && c <= 0x0FFF) {                         /* Tibetan */
+		if ((c >= 0x0F40 && c <= 0x0F6C) || (c >= 0x0F88 && c <= 0x0F8C) || (c >= 0x0F20 && c <= 0x0F33)) return K_B;
+		if ((c >= 0x0F8D && c <= 0x0FBC)) return K_SUB;
+		if (c == 0x0F3F) return K_PRE;
+		if (c == 0x0F71 || c == 0x0F74 || c == 0x0F75 || c == 0x0F84 || c == 0x0F18 || c == 0x0F19 || c == 0x0F35 || c == 0x0F37 || c == 0x0FC6) return K_BLW;
+		if ((c >= 0x0F72 && c <= 0x0F87) || c == 0x0F39 || c == 0x0F3E) return c == 0x0F85 ? K_X : K_ABV;
+		return K_X;
+	}
+	if ((c >= 0x1000 && c <= 0x109F) || (c >= 0xAA60 && c <= 0xAA7F) || (c >= 0xA9E0 && c <= 0xA9FE)) {   /* Burmese and its neighbours */
+		switch (c) {
+		case 0x1004: case 0x101B: case 0x105A: return K_RA;
+		case 0x1039: return K_H;
+		case 0x103A: return K_AS;
+		case 0x103C: return K_MR;
+		case 0x1031: case 0x1084: return K_PRE;
+		case 0x1032: case 0x1036: return K_AN;
+		case 0x102D: case 0x102E: case 0x1033: case 0x1034: case 0x1035: case 0x1071: case 0x1072: case 0x1073: case 0x1074: case 0x1085: case 0x1086: case 0x109D: case 0xA9E5: return K_ABV;
+		case 0x102F: case 0x1030: case 0x1058: case 0x1059: return K_BLW;
+		case 0x104A: case 0x104B: case 0x104C: case 0x104D: case 0x104F: case 0x109E: case 0x109F: case 0xAA77: case 0xAA78: case 0xAA79: case 0xA9E6: case 0xAA70: return K_X;
+		default: break;
+		}
+		if ((c >= 0x102B && c <= 0x103E) || (c >= 0x1056 && c <= 0x1059) || (c >= 0x105E && c <= 0x1060) || (c >= 0x1062 && c <= 0x1064) || (c >= 0x1067 && c <= 0x106D) ||
+		    (c >= 0x1082 && c <= 0x108D) || c == 0x108F || (c >= 0x109A && c <= 0x109D) || (c >= 0xAA7B && c <= 0xAA7D)) return K_PST;
+		return K_B;
+	}
+	if (c >= 0xFE00 && c <= 0xFE0F) return K_VS;
+	if (c >= 0x1780 && c <= 0x17FF) {                         /* Khmer */
+		if (c == 0x179A) return K_RA;
+		if (c <= 0x17B3) return K_B;
+		if (c == 0x17D2) return K_H;
+		if (c >= 0x17C1 && c <= 0x17C3) return K_PRE;
+		if ((c >= 0x17B7 && c <= 0x17BA) || c == 0x17BE) return K_ABV;
+		if (c >= 0x17BB && c <= 0x17BD) return K_BLW;
+		if (c == 0x17B6 || c == 0x17BF || c == 0x17C0 || c == 0x17C4 || c == 0x17C5) return K_PST;
+		if (c == 0x17C9 || c == 0x17CA || c == 0x17CC) return K_ROB;
+		if (c == 0x17C6 || c == 0x17CB || (c >= 0x17CD && c <= 0x17D1)) return K_XG;
+		if (c == 0x17C7 || c == 0x17C8 || c == 0x17D3 || c == 0x17DD) return K_YG;
+	}
+	return K_X;
+}
+
+static void move_gi(int from, int to)
+{
+	gi t = B[from];
+	if (from > to) memmove(&B[to + 1], &B[to], (size_t)(from - to) * sizeof B[0]);
+	else memmove(&B[from], &B[from + 1], (size_t)(to - from) * sizeof B[0]);
+	B[to] = t;
+}
+static bool is_base(int k) { return k == K_B || k == K_RA; }
+
+/* letters that are two (o = e + aa): both parts, so that the left one can move */
+static void split_vowels(const zl_ui_font *f)
+{
+	static const uint16_t T[][3] = {
+		{ 0x0DDA, 0x0DD9, 0x0DCA }, { 0x0DDC, 0x0DD9, 0x0DCF }, { 0x0DDD, 0x0DDC, 0x0DCA }, { 0x0DDE, 0x0DD9, 0x0DDF },
+		{ 0x17BE, 0x17C1, 0x17BE }, { 0x17BF, 0x17C1, 0x17BF }, { 0x17C0, 0x17C1, 0x17C0 }, { 0x17C4, 0x17C1, 0x17C4 }, { 0x17C5, 0x17C1, 0x17C5 },
+		{ 0x0F43, 0x0F42, 0x0FB7 }, { 0x0F4D, 0x0F4C, 0x0FB7 }, { 0x0F52, 0x0F51, 0x0FB7 }, { 0x0F57, 0x0F56, 0x0FB7 }, { 0x0F5C, 0x0F5B, 0x0FB7 }, { 0x0F69, 0x0F40, 0x0FB5 },
+		{ 0x0F73, 0x0F71, 0x0F72 }, { 0x0F75, 0x0F71, 0x0F74 }, { 0x0F76, 0x0FB2, 0x0F80 }, { 0x0F78, 0x0FB3, 0x0F80 }, { 0x0F81, 0x0F71, 0x0F80 },
+		{ 0x0F93, 0x0F92, 0x0FB7 }, { 0x0F9D, 0x0F9C, 0x0FB7 }, { 0x0FA2, 0x0FA1, 0x0FB7 }, { 0x0FA7, 0x0FA6, 0x0FB7 }, { 0x0FAC, 0x0FAB, 0x0FB7 }, { 0x0FB9, 0x0F90, 0x0FB5 },
+	};
+	for (int i = 0; i < N; i++)
+		for (unsigned k = 0; k < sizeof T / sizeof T[0]; k++) {
+			if (B[i].cp != T[k][0]) continue;
+			int a = glyph_of(f, T[k][1]), b = glyph_of(f, T[k][2]);
+			if ((a < 0 && T[k][1] != 0x0DDC) || b < 0 || N >= NMAX + 31) break;
+			buf_insert(i + 1, 1); B[i + 1] = B[i];
+			B[i].cp = T[k][1]; B[i].g = (uint16_t)(a < 0 ? 0 : a); B[i + 1].cp = T[k][2]; B[i + 1].g = (uint16_t)b;
+			if (T[k][1] == 0x0DDC) i--; else i++;            /* the first part of 0DDD splits again */
+			break;
+		}
+}
+
+/* where the syllable that starts at i ends; a sign with no letter gets a dotted circle */
+static int use_syllable(const zl_ui_font *f, int i)
+{
+	int k = B[i].cat;
+	if (k == K_X || k == K_J) return i + 1;
+	if (!is_base(k)) {
+		int g = glyph_of(f, 0x25CC);
+		if (g < 0 || N >= NMAX + 31) return i + 1;
+		buf_insert(i, 1); B[i] = B[i + 1];
+		B[i].cp = 0x25CC; B[i].g = (uint16_t)g; B[i].cat = K_B; B[i].flags = 0;
+	}
+	int j = i + 1;
+	if (SCR == ZL_UI_SCRIPT_MYMR && B[i].cat == K_RA && j + 2 < N && B[j].cat == K_AS && B[j + 1].cat == K_H && is_base(B[j + 2].cat)) j += 3;   /* kinzi */
+	while (j < N && B[j].cat != K_X) {
+		if (is_base(B[j].cat)) {                 /* only after a halant (Sinhala: a joiner may stand between) */
+			int p = j - 1;
+			while (p > i && B[p].cat == K_J) p--;
+			if (B[p].cat != K_H) break;
+		}
+		j++;
+	}
+	return j;
+}
+
+static void khmer_order(int s, int e)
+{
+	bool ro = false;
+	int n = 0;
+	for (int i = s + 1; i < e; i++) B[i].mask |= M_BLWF | M_ABVF | M_PSTF;
+	for (int i = s + 1; i < e; i++) {
+		if (B[i].cat == K_H && !ro && n <= 2 && i + 1 < e) {      /* a coeng ro stands left of the letter */
+			n++;
+			if (B[i + 1].cat == K_RA) {
+				B[i].mask |= M_PREF; B[i + 1].mask |= M_PREF;
+				move_gi(i, s); move_gi(i + 1, s + 1);
+				ro = true;
+			}
+		} else if (B[i].cat == K_PRE) move_gi(i, s);
+	}
+}
+
+static void myanmar_order(int s, int e)
+{
+	bool kinzi = s + 3 <= e && B[s].cat == K_RA && B[s + 1].cat == K_AS && B[s + 2].cat == K_H;
+	int limit = kinzi ? s + 3 : s, base = limit, i = s, pos = P_AFTER_MAIN;
+	for (int q = limit; q < e; q++) if (is_base(B[q].cat)) { base = q; break; }
+	for (; i < limit; i++) B[i].pos = P_AFTER_MAIN;
+	for (; i < base; i++) B[i].pos = P_PRE_C;
+	if (i < e) B[i++].pos = P_BASE_C;
+	for (; i < e; i++) {
+		int k = B[i].cat;
+		if (k == K_MR) { B[i].pos = P_PRE_C; continue; }
+		if (k == K_PRE) { B[i].pos = P_PRE_M; continue; }
+		if (k == K_VS) { B[i].pos = B[i - 1].pos; continue; }
+		if (pos == P_AFTER_MAIN && k == K_BLW) { B[i].pos = (uint8_t)(pos = P_BELOW_C); continue; }
+		if (pos == P_BELOW_C && k == K_AN) { B[i].pos = P_BEFORE_SUB; continue; }
+		if (pos == P_BELOW_C && k == K_BLW) { B[i].pos = (uint8_t)pos; continue; }
+		if (pos == P_BELOW_C) pos = P_AFTER_SUB;
+		B[i].pos = (uint8_t)pos;
+	}
+	for (int a = s + 1; a < e; a++)
+		for (int b = a; b > s && B[b - 1].pos > B[b].pos; b--) { gi t = B[b]; B[b] = B[b - 1]; B[b - 1] = t; }
+}
+
+/* Sinhala, Tibetan: the ra sign goes behind the letter, left vowels to the front (after a halant that shows) */
+static void use_order(int s, int e, bool reph)
+{
+	if (reph && e - s > 1)
+		for (int i = s + 1; i < e; i++) {
+			int k = B[i].cat;
+			bool post = (k == K_PRE || k == K_ABV || k == K_BLW || k == K_PST || k == K_H) && !(k == K_H && B[i].flags & GF_LIGATED);
+			if (post || i == e - 1) { move_gi(s, post ? i - 1 : i); break; }
+		}
+	int j = s;
+	for (int i = s; i < e; i++) {
+		if (B[i].cat == K_H && !(B[i].flags & GF_LIGATED)) j = i + 1;
+		else if (B[i].cat == K_PRE && !B[i].lig_comp && j < i) move_gi(i, j);
+	}
+}
+
+static void shape_cluster(const zl_ui_font *f)
+{
+	SCR = O->script & 0x3F;
+	split_vowels(f);
+	for (int i = 0; i < N; i++) { B[i].mask = M_GLOBAL; B[i].cat = use_class(B[i].cp); }
+	uint8_t syl = 0;
+	for (int i = 0; i < N;) {
+		int e = use_syllable(f, i);
+		syl = (uint8_t)(syl % 250 + 1);
+		for (int k = i; k < e; k++) B[k].syl = syl;
+		if (SCR == ZL_UI_SCRIPT_KHMR) khmer_order(i, e);
+		else if (SCR == ZL_UI_SCRIPT_SINH) for (int k = i; k < e && k < i + 3; k++) B[k].mask |= M_RPHF;
+		i = e;
+	}
+	static const fspec pre[] = { { TAG('l', 'o', 'c', 'l'), M_GLOBAL, 1 }, { TAG('c', 'c', 'm', 'p'), M_GLOBAL, 1 }, { TAG('a', 'k', 'h', 'n'), M_GLOBAL, 3 } };
+	stage(pre, 3, 0);
+	if (SCR == ZL_UI_SCRIPT_MYMR) for (int i = 0; i < N;) {
+		int e = i + 1;
+		while (e < N && B[e].syl == B[i].syl) e++;
+		if (is_base(B[i].cat)) myanmar_order(i, e);
+		i = e;
+	}
+	static const fspec basic[] = { { TAG('r', 'p', 'h', 'f'), M_GLOBAL, 3 }, { TAG('p', 'r', 'e', 'f'), M_GLOBAL, 3 }, { TAG('b', 'l', 'w', 'f'), M_GLOBAL, 3 }, { TAG('p', 's', 't', 'f'), M_GLOBAL, 3 } },
+	km[] = { { TAG('p', 'r', 'e', 'f'), M_PREF, 3 }, { TAG('b', 'l', 'w', 'f'), M_BLWF, 3 }, { TAG('a', 'b', 'v', 'f'), M_ABVF, 3 }, { TAG('p', 's', 't', 'f'), M_PSTF, 3 } },
+	rphf[] = { { TAG('r', 'p', 'h', 'f'), M_RPHF, 3 } },
+	form[] = { { TAG('r', 'k', 'r', 'f'), M_GLOBAL, 3 }, { TAG('a', 'b', 'v', 'f'), M_GLOBAL, 3 }, { TAG('b', 'l', 'w', 'f'), M_GLOBAL, 3 }, { TAG('h', 'a', 'l', 'f'), M_GLOBAL, 3 },
+		{ TAG('p', 's', 't', 'f'), M_GLOBAL, 3 }, { TAG('v', 'a', 't', 'u'), M_GLOBAL, 3 }, { TAG('c', 'j', 'c', 't'), M_GLOBAL, 3 } };
+	if (SCR == ZL_UI_SCRIPT_MYMR) for (int k = 0; k < 4; k++) stage(&basic[k], 1, 0);
+	else if (SCR == ZL_UI_SCRIPT_KHMR) stage(km, 4, 0);
+	else {
+		static bool reph[NMAX + 32];             /* which syllables got the ra sign */
+		stage(rphf, 1, 0);
+		memset(reph, 0, sizeof reph);
+		if (find_feature(TAG('r', 'p', 'h', 'f'), 0)) for (int i = 0; i < N; i++) if ((!i || B[i - 1].syl != B[i].syl) && B[i].cat == K_RA && B[i].flags & GF_LIGATED) reph[B[i].syl] = true;
+		stage(form, 7, 0);
+		for (int i = 0; i < N;) {
+			int e = i + 1;
+			while (e < N && B[e].syl == B[i].syl) e++;
+			if (B[i].cat != K_X && B[i].cat != K_J) use_order(i, e, reph[B[i].syl]);
+			i = e;
+		}
+	}
+	static const fspec pres[] = {
+		{ TAG('p', 'r', 'e', 's'), M_GLOBAL, 2 }, { TAG('a', 'b', 'v', 's'), M_GLOBAL, 2 }, { TAG('b', 'l', 'w', 's'), M_GLOBAL, 2 }, { TAG('h', 'a', 'l', 'n'), M_GLOBAL, 2 }, { TAG('p', 's', 't', 's'), M_GLOBAL, 2 },
+		{ TAG('c', 'a', 'l', 't'), M_GLOBAL, 0 }, { TAG('c', 'l', 'i', 'g'), M_GLOBAL, 0 }, { TAG('l', 'i', 'g', 'a'), M_GLOBAL, 0 }, { TAG('r', 'l', 'i', 'g'), M_GLOBAL, 0 }, { TAG('r', 'c', 'l', 't'), M_GLOBAL, 0 } };
+	stage(pres, (int)(sizeof pres / sizeof pres[0]), 0);
+}
+
 /* ================================================================== other scripts */
 
 static void shape_default(void)
 {
 	for (int i = 0; i < N; i++) B[i].mask = M_GLOBAL;
-	if (O->script == ZL_UI_SCRIPT_THAI)            /* SARA AM = NIKHAHIT + SARA AA; NIKHAHIT goes before the tone marks */
+	if (O->script == ZL_UI_SCRIPT_THAI || O->script == ZL_UI_SCRIPT_LAO)            /* SARA AM = NIKHAHIT + SARA AA; NIKHAHIT goes before the tone marks */
 		for (int i = 0; i < N; i++) {
-			if (B[i].cp != 0x0E33 || N >= NMAX + 31) continue;
-			int gn = glyph_of(cur_font, 0x0E4D), ga = glyph_of(cur_font, 0x0E32);
+			uint32_t up = B[i].cp & 0x80;                      /* Lao: the same places, 0x80 higher */
+			if ((B[i].cp & ~0x80u) != 0x0E33 || N >= NMAX + 31) continue;
+			int gn = glyph_of(cur_font, 0x0E4D + up), ga = glyph_of(cur_font, 0x0E32 + up);
 			if (gn < 0 || ga < 0) continue;
 			buf_insert(i + 1, 1);
 			B[i + 1] = B[i];
-			B[i].cp = 0x0E4D; B[i].g = (uint16_t)gn; B[i + 1].cp = 0x0E32; B[i + 1].g = (uint16_t)ga;
+			B[i].cp = 0x0E4D + up; B[i].g = (uint16_t)gn; B[i + 1].cp = 0x0E32 + up; B[i + 1].g = (uint16_t)ga;
 			int j = i;
-			while (j > 0 && (B[j - 1].cp == 0x0E31 || (B[j - 1].cp >= 0x0E34 && B[j - 1].cp <= 0x0E37) || (B[j - 1].cp >= 0x0E47 && B[j - 1].cp <= 0x0E4E))) j--;
+			for (uint32_t q; j > 0 && (q = B[j - 1].cp - up, q == 0x0E31 || q == 0x0E3B || (q >= 0x0E34 && q <= 0x0E37) || (q >= 0x0E47 && q <= 0x0E4E)); j--) {}
 			if (j < i) { gi t = B[i]; memmove(&B[j + 1], &B[j], (size_t)(i - j) * sizeof B[0]); B[j] = t; }
 			i++;
 		}
@@ -1161,6 +1381,7 @@ static int shape_run(const zl_ui_font *f, const uint32_t *cps, const uint16_t *c
 	int s = O->script & 0x3F;
 	if (s >= ZL_UI_SCRIPT_DEVA && s <= ZL_UI_SCRIPT_MLYM) shape_indic(f);
 	else if (s == ZL_UI_SCRIPT_ARAB) shape_arabic();
+	else if (s >= ZL_UI_SCRIPT_SINH && s <= ZL_UI_SCRIPT_TIBT) shape_cluster(f);
 	else shape_default();
 	/* positions */
 	for (int i = 0; i < N; i++) { B[i].xa = B[i].g < O->nglyph ? (int32_t)D[O->adv + B[i].g] : 0; B[i].xo = B[i].yo = B[i].ax = B[i].ay = 0; B[i].att = 0; B[i].att_t = 0; }
@@ -1168,10 +1389,12 @@ static int shape_run(const zl_ui_font *f, const uint32_t *cps, const uint16_t *c
 		{ TAG('d', 'i', 's', 't'), M_GLOBAL, 0 }, { TAG('k', 'e', 'r', 'n'), M_GLOBAL, 0 }, { TAG('m', 'a', 'r', 'k'), M_GLOBAL, 0 },
 		{ TAG('m', 'k', 'm', 'k'), M_GLOBAL, 0 }, { TAG('c', 'u', 'r', 's'), M_GLOBAL, 0 } };
 	bool indic = s >= ZL_UI_SCRIPT_DEVA && s <= ZL_UI_SCRIPT_MLYM;
+	bool early = s == ZL_UI_SCRIPT_SINH || s == ZL_UI_SCRIPT_MYMR || s == ZL_UI_SCRIPT_TIBT;
+	if (early) for (int i = 0; i < N; i++) if (is_mark_g(B[i].g)) B[i].xa = 0;
 	stage(gp, 7, 1);
-	if (!indic) for (int i = 0; i < N; i++) if (is_mark_g(B[i].g)) B[i].xa = 0;     /* marks take no room */
+	if (!indic && !early && s != ZL_UI_SCRIPT_KHMR) for (int i = 0; i < N; i++) if (is_mark_g(B[i].g)) B[i].xa = 0;     /* marks take no room */
 	/* joiners take no room and are not drawn */
-	for (int i = 0; i < N; i++) if (B[i].flags & (GF_ZWJ | GF_ZWNJ)) B[i].xa = 0;
+	for (int i = 0; i < N; i++) if (B[i].flags & (GF_ZWJ | GF_ZWNJ) && !(B[i].flags & GF_LIGATED)) B[i].xa = 0;
 	/* cursive chains: each glyph takes the height of the glyph it hangs on */
 	for (int i = 0; i < N; i++) cursive_prop(i, 0);
 	int32_t tot = 0;
@@ -1193,7 +1416,7 @@ static int shape_run(const zl_ui_font *f, const uint32_t *cps, const uint16_t *c
 	}
 	int px = O->px, up = O->upem, k = 0;
 	for (int i = 0; i < N && k < max; i++) {
-		if (B[i].flags & (GF_ZWJ | GF_ZWNJ)) continue;
+		if (B[i].flags & (GF_ZWJ | GF_ZWNJ) && !(B[i].flags & GF_LIGATED)) continue;
 		out[k].g = B[i].g; out[k].cl = B[i].cl;
 		out[k].x = (int32_t)(((int64_t)X[i] * px * 64 + (X[i] >= 0 ? up / 2 : -up / 2)) / up);
 		out[k].y = (int32_t)(((int64_t)Y[i] * px * 64 + (Y[i] >= 0 ? up / 2 : -up / 2)) / up);

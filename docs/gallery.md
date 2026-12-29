@@ -183,7 +183,7 @@ Made by `demos/languages.c` (480x800). Hindi conjuncts and matras, Bangla, Urdu 
 
 | Thai, lines broken between words |
 |---|
-| ![Thai](../screenshots/lang-07-thai.png) |
+| ![Thai](../screenshots/lang-07-thai.png) | ![Sinhala, Burmese, Khmer, Lao, Tibetan](../screenshots/lang-08-southeast.png) |
 
 ## Drawn by the GPU (OpenGL ES 2)
 

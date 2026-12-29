@@ -6,7 +6,7 @@ GPOS and GDEF), written in zerolag-ui's own compact table format. zerolag-ui's s
 
 Use: make-script-font.py FONT SCRIPT NAME PX [PX ...] [--text FILE] [--out DIR]
      FONT: a .ttf/.otf file, or FILE.ttc#N for font N of a collection
-     SCRIPT: deva beng gujr guru orya taml telu knda mlym arab hebr thai ethi latn hans hant jpan kore
+     SCRIPT: deva beng gujr guru orya taml telu knda mlym arab hebr thai ethi sinh mymr khmr tibt lao latn hans hant jpan kore
      Writes DIR/script_NAME.c (code points and shaping rules, shared by all sizes) and
      DIR/script_NAME_PX.c for each size (glyph pictures, packed). DIR: src/fonts.
      --credit TEXT: license and credit line of the font (default: Noto or DejaVu)
@@ -58,6 +58,11 @@ SCRIPTS = {
     "hebr": (["hebr"], [(0x0590, 0x05FF), (0xFB1D, 0xFB4F)], 21, SIMPLE_F),
     "thai": (["thai"], [(0x0E00, 0x0E7F)], 22, SIMPLE_F),
     "ethi": (["ethi"], [(0x1200, 0x139F), (0x2D80, 0x2DDF), (0xAB00, 0xAB2F)], 23, ["ccmp", "liga", "mark", "mkmk"]),
+    "sinh": (["sinh"], [(0x0D80, 0x0DFF)], 24, INDIC_F),
+    "mymr": (["mym2"], [(0x1000, 0x109F), (0xAA60, 0xAA7F), (0xA9E0, 0xA9FE)], 25, INDIC_F),
+    "khmr": (["khmr"], [(0x1780, 0x17FF), (0x19E0, 0x19FF)], 26, INDIC_F),
+    "tibt": (["tibt"], [(0x0F00, 0x0FFF)], 27, INDIC_F),
+    "lao": (["lao "], [(0x0E80, 0x0EFF)], 28, SIMPLE_F),
     # CJK: no shaping rules (None); common characters of GB 2312, JIS X 0208 and KS X 1001 level 1
     "hans": (["hani", "DFLT"], "gb2312", 0, None),
     "hant": (["hani", "DFLT"], "big5", 0, None),       # traditional Chinese: Big5 level 1

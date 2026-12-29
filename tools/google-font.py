@@ -31,12 +31,12 @@ SUBSETS = {
     "latin-ext": "latn", "vietnamese": "latn", "cyrillic": "latn", "cyrillic-ext": "latn", "greek": "latn", "greek-ext": "latn",
     "armenian": "latn", "georgian": "latn", "devanagari": "deva", "bengali": "beng", "gurmukhi": "guru", "gujarati": "gujr",
     "oriya": "orya", "tamil": "taml", "telugu": "telu", "kannada": "knda", "malayalam": "mlym", "arabic": "arab",
-    "hebrew": "hebr", "thai": "thai", "ethiopic": "ethi", "chinese-simplified": "hans", "chinese-traditional": "hant",
+    "hebrew": "hebr", "thai": "thai", "ethiopic": "ethi", "lao": "lao", "khmer": "khmr", "myanmar": "mymr", "sinhala": "sinh", "tibetan": "tibt", "chinese-simplified": "hans", "chinese-traditional": "hant",
     "chinese-hongkong": "hant", "japanese": "jpan", "korean": "kore"}
 CHARS = {"latn": "\u0100-\u058f\u10a0-\u10ff\u1e00-\u1fff", "deva": "\u0900-\u097f", "beng": "\u0980-\u09ff", "guru": "\u0a00-\u0a7f",
          "gujr": "\u0a80-\u0aff", "orya": "\u0b00-\u0b7f", "taml": "\u0b80-\u0bff", "telu": "\u0c00-\u0c7f", "knda": "\u0c80-\u0cff",
          "mlym": "\u0d00-\u0d7f", "arab": "\u0600-\u06ff\u0750-\u077f", "hebr": "\u0590-\u05ff", "thai": "\u0e00-\u0e7f",
-         "ethi": "\u1200-\u139f", "hans": "\u3400-\u9fff", "hant": "\u3400-\u9fff", "jpan": "\u3040-\u30ff\u3400-\u9fff", "kore": "\uac00-\ud7af"}
+         "ethi": "\u1200-\u139f", "lao": "\u0e80-\u0eff", "khmr": "\u1780-\u17ff", "mymr": "\u1000-\u109f", "sinh": "\u0d80-\u0dff", "tibt": "\u0f00-\u0fff", "hans": "\u3400-\u9fff", "hant": "\u3400-\u9fff", "jpan": "\u3040-\u30ff\u3400-\u9fff", "kore": "\uac00-\ud7af"}
 # the Latin font: ASCII, Latin-1, common punctuation and money signs
 LATIN = [*range(0x20, 0x7F), *range(0xA0, 0xAD), *range(0xAE, 0x100), *map(ord, "–—‘’‚“”„†‡•…‰‹›€₹™−")]
 RUNTIME = " +-.,:%/0123456789"        # always kept with --text: numbers are made while the app runs

@@ -1,0 +1,123 @@
+
+#define MAX_C 48
+#define SHOW 7                                      /* in one row */
+#define KANA 9                                      /* kana that can wait */
+typedef struct { const char *t[MAX_C]; uint8_t len[MAX_C], eat[MAX_C]; int n; } found;
+
+static void one(found *f, const char *t, int len, int eat)
+{
+	for (int i = 0; i < f->n; i++) if (f->len[i] == len && f->eat[i] == eat && !memcmp(f->t[i], t, (size_t)len)) return;
+	if (f->n < MAX_C) { f->t[f->n] = t; f->len[f->n] = (uint8_t)len; f->eat[f->n++] = (uint8_t)eat; }
+}
+/* kana to the letters of the tables; their number */
+static int code(const char *s, char *o)
+{
+	int n = 0;
+	while (*s && n < KANA) { uint32_t c = zl_ui_utf8_next(&s); int v = (c == 0x30FC ? 84 : (int)c - 0x3041) + 0x23; if (v >= 0x3F) v++; if (v >= 0x5C) v++; o[n++] = (char)v; }
+	o[n] = 0;
+	return n;
+}
+/* first line that is not before s (n letters) */
+static int from(const char *const *l, int cnt, const char *s, int n)
+{
+	int lo = 0, hi = cnt;
+	while (lo < hi) { int m = (lo + hi) / 2; if (strncmp(l[m], s, (size_t)n) < 0) lo = m + 1; else hi = m; }
+	return lo;
+}
+#define COUNT(a) ((int)(sizeof a / sizeof *a))
+static const char *line(const char *const *l, int cnt, const char *s, int n)      /* the line of exactly these letters */
+{
+	char t[KANA + 2];
+	memcpy(t, s, (size_t)n); t[n] = ' '; t[n + 1] = 0;
+	int i = from(l, cnt, t, n + 1);
+	return i < cnt && !strncmp(l[i], t, (size_t)n + 1) ? l[i] + n + 1 : NULL;
+}
+static void words(found *f, const char *p, int n, int most)
+{
+	for (; p && *p && most--; p += *p == ' ') { int k = (int)strcspn(p, " "); one(f, p, k, n); p += k; }
+}
+static void kanji(found *f, const char *p, int n, int most) { for (; p && *p && most--; p += 3) one(f, p, 3, n); }
+
+static char kata[KANA * 3 + 1];
+static void look(found *f, const char *s)
+{
+	char c[KANA + 1];
+	int n = code(s, c);
+	f->n = 0;
+	if (!n) return;
+	const char *w = line(WORDS, COUNT(WORDS), c, n), *k1 = line(ONE, COUNT(ONE), c, n);
+	if (n == 1) one(f, s, 3, 1);                            /* は, を, に: mostly just the kana */
+	words(f, w, n, 9);
+	kanji(f, k1, n, 20);
+	if (!w && !k1) for (int k = n - 1; k > 0; k--) {         /* the longest word at the start; the rest stays */
+		const char *a = line(WORDS, COUNT(WORDS), c, k), *b = line(ONE, COUNT(ONE), c, k);
+		if (k == 1 && n > 2) break;
+		if (a || b) { words(f, a, k, 6); kanji(f, b, k, 8); break; }
+	}
+	/* as kana, then as katakana */
+	int e = (int)strlen(s);
+	one(f, s, e, n);
+	for (int i = 0; i < e; i += 3) { const char *q = s + i; uint32_t u = zl_ui_utf8_next(&q); if (u != 0x30FC) u += 0x60; kata[i] = (char)(0xE0 | u >> 12); kata[i + 1] = (char)(0x80 | (u >> 6 & 63)); kata[i + 2] = (char)(0x80 | (u & 63)); }
+	kata[e] = 0;
+	one(f, kata, e, n);
+	if (n > 1) for (int i = from(WORDS, COUNT(WORDS), c, n), q = 0; i < COUNT(WORDS) && q < 12 && !strncmp(WORDS[i], c, (size_t)n); i++, q++) words(f, strchr(WORDS[i], ' ') + 1, n, 2);     /* words that start with them */
+}
+
+/* typed[31] = the page of the row */
+static void show(zl_ui_obj *kb)
+{
+	char *s = zl_ui_kb_typed(kb), row[320];
+	found f;
+	look(&f, s);
+	int pages = ZMAX(1, (f.n + SHOW - 1) / SHOW), pg = (uint8_t)s[31] % pages, k = snprintf(row, sizeof row, "\x02%s", *s ? s : "\xC2\xA0");
+	for (int i = pg * SHOW; i < pg * SHOW + SHOW; i++) k += i < f.n ? snprintf(row + k, sizeof row - (size_t)k, "\n%.*s", f.len[i], f.t[i]) : snprintf(row + k, sizeof row - (size_t)k, "\n\xC2\xA0");
+	snprintf(row + k, sizeof row - (size_t)k, "\n%s", pages > 1 ? ZL_UI_SYM_RIGHT : "\xC2\xA0");
+	zl_ui_kb_strip(kb, row);
+}
+static void take(zl_ui_obj *kb, zl_ui_obj *ta, const found *f, int i)
+{
+	char *s = zl_ui_kb_typed(kb), t[40];
+	int eat = f->eat[i] * 3;
+	snprintf(t, sizeof t, "%.*s", f->len[i], f->t[i]);
+	memmove(s, s + eat, strlen(s) - (size_t)eat + 1u);
+	s[31] = 0;
+	zl_ui_textarea_add(ta, t);
+	show(kb);
+}
+
+bool zl_ui_kb_kanji(zl_ui_obj *kb, zl_ui_obj *ta, const char *key)
+{
+	char *s = zl_ui_kb_typed(kb);
+	size_t n = strlen(s);
+	if (!key) { s[31] = 0; show(kb); return true; }
+	int p = zl_ui_kb_picked(kb);
+	found f;
+	if (p >= 0) {
+		if (p == SHOW + 1 && !strcmp(key, ZL_UI_SYM_RIGHT)) { s[31]++; show(kb); return true; }
+		look(&f, s);
+		if (p < 1 || !f.n) return true;
+		p += (uint8_t)s[31] % ((f.n + SHOW - 1) / SHOW) * SHOW - 1;
+		if (p < f.n) take(kb, ta, &f, p);
+		return true;
+	}
+	const char *q = key;
+	uint32_t c = zl_ui_utf8_next(&q);
+	if (c == 0x309B) {                                   /* the key with the two dots */
+		if (!n) return true;
+		q = s + n - 3; c = zl_ui_kb_kana_next(zl_ui_utf8_next(&q)); n -= 3;
+	}
+	if ((c >= 0x3041 && c <= 0x3094) || (c == 0x30FC && n)) {
+		if (n < KANA * 3) { s[n] = (char)(0xE0 | c >> 12); s[n + 1] = (char)(0x80 | (c >> 6 & 63)); s[n + 2] = (char)(0x80 | (c & 63)); s[n + 3] = 0; s[31] = 0; show(kb); }
+		return true;
+	}
+	if (!n) return false;
+	if (!strcmp(key, ZL_UI_SYM_BACKSPACE)) { s[n - 3] = 0; s[31] = 0; show(kb); return true; }
+	if (*key == ' ') { look(&f, s); if (f.n) take(kb, ta, &f, 0); return true; }
+	/* Enter or another sign: the kana as they are */
+	char t[32];
+	memcpy(t, s, n + 1);
+	s[0] = 0; s[31] = 0;
+	zl_ui_textarea_add(ta, t);
+	show(kb);
+	return !strcmp(key, ZL_UI_SYM_ENTER);
+}
