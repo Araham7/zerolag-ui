@@ -9380,7 +9380,7 @@ static const char *const WORDS[] = {
 };
 
 #define MAX_C 48
-#define SHOW 7                                      /* in one row */
+#define SHOW 6                                      /* in one row */
 #define KANA 9                                      /* kana that can wait */
 typedef struct { const char *t[MAX_C]; uint8_t len[MAX_C], eat[MAX_C]; int n; } found;
 
@@ -9449,9 +9449,10 @@ static void show(zl_ui_obj *kb)
 	char *s = zl_ui_kb_typed(kb), row[320];
 	found f;
 	look(&f, s);
-	int pages = ZMAX(1, (f.n + SHOW - 1) / SHOW), pg = (uint8_t)s[31] % pages, k = snprintf(row, sizeof row, "\x02%s", *s ? s : "\xC2\xA0");
-	for (int i = pg * SHOW; i < pg * SHOW + SHOW; i++) k += i < f.n ? snprintf(row + k, sizeof row - (size_t)k, "\n%.*s", f.len[i], f.t[i]) : snprintf(row + k, sizeof row - (size_t)k, "\n\xC2\xA0");
-	snprintf(row + k, sizeof row - (size_t)k, "\n%s", pages > 1 ? ZL_UI_SYM_RIGHT : "\xC2\xA0");
+	int pages = ZMAX(1, (f.n + SHOW - 1) / SHOW), pg = (uint8_t)s[31] % pages, k = snprintf(row, sizeof row, "%c%s", (char)ZMAX(3, ZMIN(9, (int)strlen(s) / 3 + 1)), *s ? s : "\xC2\xA0");
+	/* a key is as wide as its word (the first byte) */
+	for (int i = pg * SHOW; i < pg * SHOW + SHOW; i++) k += i < f.n ? snprintf(row + k, sizeof row - (size_t)k, "\n%c%.*s", (char)ZMIN(9, f.len[i] / 3 + 1), f.len[i], f.t[i]) : snprintf(row + k, sizeof row - (size_t)k, "\n\x03\xC2\xA0");
+	snprintf(row + k, sizeof row - (size_t)k, "\n\x02%s", pages > 1 ? ZL_UI_SYM_RIGHT : "\xC2\xA0");
 	zl_ui_kb_strip(kb, row);
 }
 static void take(zl_ui_obj *kb, zl_ui_obj *ta, const found *f, int i)

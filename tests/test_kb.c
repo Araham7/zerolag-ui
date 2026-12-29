@@ -19,7 +19,7 @@ static int key_n(void) { int n = 0; while (*zl_ui_buttons_text(kb, n)) n++; retu
 /* taps the key that shows this; the row on top only when no other has it */
 static bool press(const char *t)
 {
-	int n = key_n(), top = ALL[zl_ui_keyboard_get_lang(kb)] == &zl_ui_kb_zh || ALL[zl_ui_keyboard_get_lang(kb)] == &zl_ui_kb_ja_kanji ? 9 : 0;
+	int n = key_n(), top = ALL[zl_ui_keyboard_get_lang(kb)] == &zl_ui_kb_zh ? 9 : ALL[zl_ui_keyboard_get_lang(kb)] == &zl_ui_kb_ja_kanji ? 8 : 0;
 	for (int j = 0, i; j < n; j++) if (i = (j + top) % n, !strcmp(zl_ui_buttons_text(kb, i), t)) { zl_ui_send(kb, ZL_UI_EV_VALUE_CHANGED, i); return true; }
 	return false;
 }
