@@ -6,9 +6,9 @@
 
 /* ---- JSON: every value one node, in one block of memory */
 enum { J_NULL, J_NUM, J_STR, J_LIST, J_OBJ };
-typedef struct jn { const char *key; uint32_t next, child; float num; uint16_t klen; uint8_t type; } jn;       /* a text: child = where, num = how long */
-typedef struct { const char *s, *p, *e; jn *n; uint32_t count, room; int deep; } jparse;
-typedef struct { const jn *n; const char *text; } jroot;
+typedef struct zl_jn { const char *key; uint32_t next, child; float num; uint16_t klen; uint8_t type; } zl_jn;       /* a text: child = where, num = how long */
+typedef struct { const char *s, *p, *e; zl_jn *n; uint32_t count, room; int deep; } jparse;
+typedef struct { const zl_jn *n; const char *text; } jroot;
 
 static void ws(jparse *j) { while (j->p < j->e && (*j->p == ' ' || *j->p == '\n' || *j->p == '\r' || *j->p == '\t')) j->p++; }
 static uint32_t value(jparse *j)
@@ -16,7 +16,7 @@ static uint32_t value(jparse *j)
 	ws(j);
 	if (j->p >= j->e || j->deep > 60 || j->count >= j->room) return 0;
 	uint32_t me = j->count++;
-	jn v; memset(&v, 0, sizeof v);
+	zl_jn v; memset(&v, 0, sizeof v);
 	char c = *j->p;
 	if (c == '{' || c == '[') {
 		uint32_t last = 0;
@@ -53,27 +53,27 @@ static uint32_t value(jparse *j)
 	return me ? me : 0xffffffffu;
 }
 
-typedef struct { zl_ui_obj o; char *own; const char *s; size_t bytes; jn *n; float w, h, fr, ip, op, at, speed; uint32_t t, *px; int pw, ph; bool play, loop, dirty; zl_ui_image_dsc *pics; int npics; } lot_t;
-typedef struct { const jn *all; const char *text; vpic pic; vpath path, cut; float f; int deep, ntrim; const jn *assets, *trims[16]; float hh; const zl_ui_image_dsc *pics; } ctx;
+typedef struct { zl_ui_obj o; char *own; const char *s; size_t bytes; zl_jn *n; float w, h, fr, ip, op, at, speed; uint32_t t, *px; int pw, ph; bool play, loop, dirty; zl_ui_image_dsc *pics; int npics; } lot_t;
+typedef struct { const zl_jn *all; const char *text; vpic pic; vpath path, cut; float f; int deep, ntrim; const zl_jn *assets, *trims[16]; float hh; const zl_ui_image_dsc *pics; } ctx;
 
-static const jn *kid(const ctx *c, const jn *o) { return o && o->child && (o->type == J_OBJ || o->type == J_LIST) ? &c->all[o->child] : NULL; }
-static const jn *sib(const ctx *c, const jn *o) { return o->next ? &c->all[o->next] : NULL; }
-static const jn *get(const ctx *c, const jn *o, const char *k)
+static const zl_jn *kid(const ctx *c, const zl_jn *o) { return o && o->child && (o->type == J_OBJ || o->type == J_LIST) ? &c->all[o->child] : NULL; }
+static const zl_jn *sib(const ctx *c, const zl_jn *o) { return o->next ? &c->all[o->next] : NULL; }
+static const zl_jn *get(const ctx *c, const zl_jn *o, const char *k)
 {
 	size_t n = strlen(k);
 	if (!o || o->type != J_OBJ) return NULL;
-	for (const jn *q = kid(c, o); q; q = sib(c, q)) if (q->klen == n && !memcmp(q->key, k, n)) return q;
+	for (const zl_jn *q = kid(c, o); q; q = sib(c, q)) if (q->klen == n && !memcmp(q->key, k, n)) return q;
 	return NULL;
 }
-static float numb(const jn *n, float def) { return n && n->type == J_NUM ? n->num : def; }
-static float val(const ctx *c, const jn *o, const char *k, float def) { return numb(get(c, o, k), def); }
-static bool is(const ctx *c, const jn *n, const char *t) { return n && n->type == J_STR && (size_t)n->num == strlen(t) && !memcmp(c->text + n->child, t, strlen(t)); }
-static int list(const ctx *c, const jn *n, float *o, int max)      /* numbers of a list, or one number */
+static float numb(const zl_jn *n, float def) { return n && n->type == J_NUM ? n->num : def; }
+static float val(const ctx *c, const zl_jn *o, const char *k, float def) { return numb(get(c, o, k), def); }
+static bool is(const ctx *c, const zl_jn *n, const char *t) { return n && n->type == J_STR && (size_t)n->num == strlen(t) && !memcmp(c->text + n->child, t, strlen(t)); }
+static int list(const ctx *c, const zl_jn *n, float *o, int max)      /* numbers of a list, or one number */
 {
 	int i = 0;
 	if (!n) return 0;
 	if (n->type == J_NUM) { o[0] = n->num; return 1; }
-	for (const jn *q = kid(c, n); q && i < max; q = sib(c, q)) o[i++] = numb(q, 0);
+	for (const zl_jn *q = kid(c, n); q && i < max; q = sib(c, q)) o[i++] = numb(q, 0);
 	return i;
 }
 
@@ -86,36 +86,36 @@ static float ease(float x1, float y1, float x2, float y2, float x)      /* a cur
 	float u = 1 - t;
 	return 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t;
 }
-static float pick(const ctx *c, const jn *o, const char *k, int i, float def) { float v[4]; int n = list(c, get(c, o, k), v, 4); return n ? v[ZMIN(i, n - 1)] : def; }
+static float pick(const ctx *c, const zl_jn *o, const char *k, int i, float def) { float v[4]; int n = list(c, get(c, o, k), v, 4); return n ? v[ZMIN(i, n - 1)] : def; }
 /* where we are between two keys: *a, *b and how far for number i; false = standing still at *a */
-static bool keys(const ctx *c, const jn *k, const jn **a, const jn **b)
+static bool keys(const ctx *c, const zl_jn *k, const zl_jn **a, const zl_jn **b)
 {
 	*a = kid(c, k); *b = NULL;
 	if (!*a) return false;
 	while ((*b = sib(c, *a)) != NULL && val(c, *b, "t", 0) <= c->f) *a = *b;
 	return *b && val(c, *a, "t", 0) <= c->f && !val(c, *a, "h", 0);
 }
-static float along(const ctx *c, const jn *a, const jn *b, int i)
+static float along(const ctx *c, const zl_jn *a, const zl_jn *b, int i)
 {
 	float t0 = val(c, a, "t", 0), t1 = val(c, b, "t", 0), x = t1 > t0 ? (c->f - t0) / (t1 - t0) : 1;
-	const jn *o = get(c, a, "o"), *in = get(c, a, "i");
+	const zl_jn *o = get(c, a, "o"), *in = get(c, a, "i");
 	if (!o || !in) return x;
 	return ease(pick(c, o, "x", i, 0), pick(c, o, "y", i, 0), pick(c, in, "x", i, 1), pick(c, in, "y", i, 1), x);
 }
-static bool moving(const ctx *c, const jn *k) { const jn *f = k && k->type == J_LIST ? kid(c, k) : NULL; return f && f->type == J_OBJ; }
-static int prop(const ctx *c, const jn *p, float *o, int max)
+static bool moving(const ctx *c, const zl_jn *k) { const zl_jn *f = k && k->type == J_LIST ? kid(c, k) : NULL; return f && f->type == J_OBJ; }
+static int prop(const ctx *c, const zl_jn *p, float *o, int max)
 {
-	const jn *k = p ? get(c, p, "k") : NULL, *a, *b;
+	const zl_jn *k = p ? get(c, p, "k") : NULL, *a, *b;
 	if (!k) return p && p->type != J_OBJ ? list(c, p, o, max) : 0;
 	if (!moving(c, k)) return list(c, k, o, max);
 	bool go = keys(c, k, &a, &b);
-	const jn *s = get(c, a, "s");
-	if (!s && a != kid(c, k)) { for (const jn *q = kid(c, k); q && q != a; q = sib(c, q)) if (get(c, q, "e")) s = get(c, q, "e"); else if (get(c, q, "s")) s = get(c, q, "s"); }      /* old files: the last key has no value */
+	const zl_jn *s = get(c, a, "s");
+	if (!s && a != kid(c, k)) { for (const zl_jn *q = kid(c, k); q && q != a; q = sib(c, q)) if (get(c, q, "e")) s = get(c, q, "e"); else if (get(c, q, "s")) s = get(c, q, "s"); }      /* old files: the last key has no value */
 	int n = list(c, s, o, max);
 	if (!go) return n;
-	const jn *e = get(c, a, "e"); if (!e) e = get(c, b, "s");
+	const zl_jn *e = get(c, a, "e"); if (!e) e = get(c, b, "s");
 	float v[8 * V_STOPS]; int m = list(c, e, v, ZMIN(8 * V_STOPS, max));
-	const jn *to = get(c, a, "to"), *ti = get(c, a, "ti");
+	const zl_jn *to = get(c, a, "to"), *ti = get(c, a, "ti");
 	if (to && ti && n >= 2 && m >= 2) {                          /* a place that moves on a curve: even speed along it */
 		float p1[3] = { 0, 0, 0 }, p2[3] = { 0, 0, 0 };
 		list(c, to, p1, 3); list(c, ti, p2, 3);
@@ -132,13 +132,13 @@ static int prop(const ctx *c, const jn *p, float *o, int max)
 	for (int i = 0; i < n && i < m; i++) o[i] += (v[i] - o[i]) * (n > 4 ? one_ : along(c, a, b, i));
 	return n;
 }
-static float one(const ctx *c, const jn *o, const char *k, float def) { float v[4]; return prop(c, get(c, o, k), v, 4) ? v[0] : def; }
+static float one(const ctx *c, const zl_jn *o, const char *k, float def) { float v[4]; return prop(c, get(c, o, k), v, 4) ? v[0] : def; }
 
 #define RAD 0.01745329252f
-static vmat place(const ctx *c, const jn *t, float times)            /* a transform; times: how often (repeater) */
+static vmat place(const ctx *c, const zl_jn *t, float times)            /* a transform; times: how often (repeater) */
 {
 	float p[3] = { 0, 0, 0 }, a[3] = { 0, 0, 0 }, s[3] = { 100, 100, 100 };
-	const jn *pp = get(c, t, "p");
+	const zl_jn *pp = get(c, t, "p");
 	if (pp && val(c, pp, "s", 0)) { p[0] = one(c, pp, "x", 0); p[1] = one(c, pp, "y", 0); } else prop(c, pp, p, 3);
 	prop(c, get(c, t, "a"), a, 3); prop(c, get(c, t, "s"), s, 3);
 	float r = one(c, t, "r", get(c, t, "rz") ? one(c, t, "rz", 0) : 0) * RAD, sk = one(c, t, "sk", 0) * RAD, sa = one(c, t, "sa", 0) * RAD, sx = s[0] / 100 * cosf(one(c, t, "ry", 0) * RAD), sy = s[1] / 100 * cosf(one(c, t, "rx", 0) * RAD);
@@ -166,12 +166,12 @@ static void round_box(vpath *o, vmat m, float x, float y, float w, float h, floa
 	to(o, m, x, y + r, false); curve(o, m, x, y + k, x + k, y, x + r, y); to(o, m, x + w - r, y, false); curve(o, m, x + w - k, y, x + w, y + k, x + w, y + r); vp_close(o);
 }
 /* a drawn shape { v, i, o, c }; between two of them when b is there */
-static void bezier(const ctx *c, const jn *a, const jn *b, float t, vpath *o, vmat m)
+static void bezier(const ctx *c, const zl_jn *a, const zl_jn *b, float t, vpath *o, vmat m)
 {
 	if (a && a->type == J_LIST) a = kid(c, a);
 	if (b && b->type == J_LIST) b = kid(c, b);
 	if (!a) return;
-	const jn *q[6] = { kid(c, get(c, a, "v")), kid(c, get(c, a, "i")), kid(c, get(c, a, "o")), NULL, NULL, NULL };
+	const zl_jn *q[6] = { kid(c, get(c, a, "v")), kid(c, get(c, a, "i")), kid(c, get(c, a, "o")), NULL, NULL, NULL };
 	if (b) { q[3] = kid(c, get(c, b, "v")); q[4] = kid(c, get(c, b, "i")); q[5] = kid(c, get(c, b, "o")); }
 	float f[6] = { 0, 0, 0, 0, 0, 0 }, l[6] = { 0, 0, 0, 0, 0, 0 }; bool first = true, closed = val(c, a, "c", 0) != 0;
 	while (q[0] && q[1] && q[2]) {
@@ -184,18 +184,18 @@ static void bezier(const ctx *c, const jn *a, const jn *b, float t, vpath *o, vm
 	}
 	if (!first && closed) { curve(o, m, l[0] + l[4], l[1] + l[5], f[0] + f[2], f[1] + f[3], f[0], f[1]); vp_close(o); }
 }
-static void drawn(const ctx *c, const jn *ks, vpath *o, vmat m)
+static void drawn(const ctx *c, const zl_jn *ks, vpath *o, vmat m)
 {
-	const jn *k = get(c, ks, "k"), *a, *b;
+	const zl_jn *k = get(c, ks, "k"), *a, *b;
 	if (!k) return;
 	if (k->type == J_LIST && kid(c, k) && get(c, kid(c, k), "t")) {
-		bool go = keys(c, k, &a, &b); const jn *s = get(c, a, "s"), *e = get(c, a, "e");
-		if (!s) { for (const jn *q = kid(c, k); q && q != a; q = sib(c, q)) s = get(c, q, "e") ? get(c, q, "e") : get(c, q, "s"); }
+		bool go = keys(c, k, &a, &b); const zl_jn *s = get(c, a, "s"), *e = get(c, a, "e");
+		if (!s) { for (const zl_jn *q = kid(c, k); q && q != a; q = sib(c, q)) s = get(c, q, "e") ? get(c, q, "e") : get(c, q, "s"); }
 		if (!e && b) e = get(c, b, "s");
 		bezier(c, s, go ? e : NULL, go ? along(c, a, b, 0) : 0, o, m);
 	} else bezier(c, k, NULL, 0, o, m);
 }
-static void star(const ctx *c, const jn *s, vpath *o, vmat m)
+static void star(const ctx *c, const zl_jn *s, vpath *o, vmat m)
 {
 	float p[2] = { 0, 0 }; prop(c, get(c, s, "p"), p, 2);
 	int n = ZCLAMP((int)(one(c, s, "pt", 5) + .5f), 2, 200); bool st = val(c, s, "sy", 1) < 2;
@@ -211,12 +211,12 @@ static void star(const ctx *c, const jn *s, vpath *o, vmat m)
 }
 
 /* the shapes in `it` before `end`, with the groups in it */
-static void trim(ctx *c, const jn *s, vpath *o);
-static void collect(ctx *c, const jn *it, const jn *end, vmat m, vpath *o)
+static void trim(ctx *c, const zl_jn *s, vpath *o);
+static void collect(ctx *c, const zl_jn *it, const zl_jn *end, vmat m, vpath *o)
 {
 	if (c->deep > 24) return;
-	for (const jn *s = it; s && s != end; s = sib(c, s)) {
-		const jn *ty = get(c, s, "ty");
+	for (const zl_jn *s = it; s && s != end; s = sib(c, s)) {
+		const zl_jn *ty = get(c, s, "ty");
 		if (val(c, s, "hd", 0)) continue;
 		if (is(c, ty, "tm")) trim(c, s, o);
 		else if (is(c, ty, "sh")) drawn(c, get(c, s, "ks"), o, m);
@@ -225,14 +225,14 @@ static void collect(ctx *c, const jn *it, const jn *end, vmat m, vpath *o)
 			if (is(c, ty, "el")) ellipse(o, m, p[0], p[1], z[0] / 2, z[1] / 2); else round_box(o, m, p[0] - z[0] / 2, p[1] - z[1] / 2, z[0], z[1], one(c, s, "r", 0));
 		} else if (is(c, ty, "sr")) star(c, s, o, m);
 		else if (is(c, ty, "gr")) {
-			const jn *in = kid(c, get(c, s, "it")), *t = NULL;
-			for (const jn *q = in; q; q = sib(c, q)) if (is(c, get(c, q, "ty"), "tr")) t = q;
+			const zl_jn *in = kid(c, get(c, s, "it")), *t = NULL;
+			for (const zl_jn *q = in; q; q = sib(c, q)) if (is(c, get(c, q, "ty"), "tr")) t = q;
 			c->deep++; collect(c, in, NULL, t ? vm_mul(m, place(c, t, 1)) : m, o); c->deep--;
 		}
 	}
 }
 /* cuts a part out of the lines */
-static void trim(ctx *c, const jn *s, vpath *o)
+static void trim(ctx *c, const zl_jn *s, vpath *o)
 {
 	{
 		float a = one(c, s, "s", 0) / 100, b = one(c, s, "e", 100) / 100, q = one(c, s, "o", 0) / 360;
@@ -244,9 +244,9 @@ static void trim(ctx *c, const jn *s, vpath *o)
 	}
 }
 
-static bool paint_of(ctx *c, const jn *s, vmat m, vpaint *p)
+static bool paint_of(ctx *c, const zl_jn *s, vmat m, vpaint *p)
 {
-	const jn *ty = get(c, s, "ty");
+	const zl_jn *ty = get(c, s, "ty");
 	memset(p, 0, sizeof *p);
 	if (is(c, ty, "fl") || is(c, ty, "st")) {
 		float v[4] = { 0, 0, 0, 1 }; prop(c, get(c, s, "c"), v, 4);
@@ -254,7 +254,7 @@ static bool paint_of(ctx *c, const jn *s, vmat m, vpaint *p)
 		p->c[0] = 0xff000000u | (uint32_t)(ZCLAMP(v[0] * k, 0, 255) + .5f) << 16 | (uint32_t)(ZCLAMP(v[1] * k, 0, 255) + .5f) << 8 | (uint32_t)(ZCLAMP(v[2] * k, 0, 255) + .5f);
 		return true;
 	}
-	const jn *g = get(c, s, "g"); float v[8 * V_STOPS], a[2] = { 0, 0 }, b[2] = { 0, 0 };
+	const zl_jn *g = get(c, s, "g"); float v[8 * V_STOPS], a[2] = { 0, 0 }, b[2] = { 0, 0 };
 	int n = ZMIN((int)val(c, g, "p", 0), V_STOPS), got = prop(c, get(c, g, "k"), v, 8 * V_STOPS), np = (int)val(c, g, "p", 0);
 	if (n < 1 || got < 4 * n) return false;
 	prop(c, get(c, s, "s"), a, 2); prop(c, get(c, s, "e"), b, 2);
@@ -269,24 +269,24 @@ static bool paint_of(ctx *c, const jn *s, vmat m, vpaint *p)
 	return true;
 }
 
-static void shapes(ctx *c, const jn *it, const jn *end, vmat m, float opa)
+static void shapes(ctx *c, const zl_jn *it, const zl_jn *end, vmat m, float opa)
 {
 	int n = 0, was = c->ntrim;
 	if (c->deep > 24) return;
-	for (const jn *s = it; s && s != end; s = sib(c, s)) n++;
-	const jn **l = zl_ui_big_get((size_t)(n + 1) * sizeof *l);
+	for (const zl_jn *s = it; s && s != end; s = sib(c, s)) n++;
+	const zl_jn **l = zl_ui_big_get((size_t)(n + 1) * sizeof *l);
 	if (!l) return;
-	n = 0; for (const jn *s = it; s && s != end; s = sib(c, s)) l[n++] = s;
+	n = 0; for (const zl_jn *s = it; s && s != end; s = sib(c, s)) l[n++] = s;
 	while (n--) {                                                /* the last one is at the bottom */
-		const jn *s = l[n], *ty = get(c, s, "ty");
+		const zl_jn *s = l[n], *ty = get(c, s, "ty");
 		if (val(c, s, "hd", 0)) continue;
 		if (is(c, ty, "tm")) { if (c->ntrim < 16) c->trims[c->ntrim++] = s; }          /* on all that stands before it */
 		else if (is(c, ty, "gr")) {
-			const jn *in = kid(c, get(c, s, "it")), *t = NULL;
-			for (const jn *q = in; q; q = sib(c, q)) if (is(c, get(c, q, "ty"), "tr")) t = q;
+			const zl_jn *in = kid(c, get(c, s, "it")), *t = NULL;
+			for (const zl_jn *q = in; q; q = sib(c, q)) if (is(c, get(c, q, "ty"), "tr")) t = q;
 			c->deep++; shapes(c, in, NULL, t ? vm_mul(m, place(c, t, 1)) : m, t ? opa * one(c, t, "o", 100) / 100 : opa); c->deep--;
 		} else if (is(c, ty, "rp")) {
-			int k = ZCLAMP((int)(one(c, s, "c", 1) + .5f), 0, 64); const jn *t = get(c, s, "tr"); float off = one(c, s, "o", 0), so = one(c, t, "so", 100) / 100, eo = one(c, t, "eo", 100) / 100;
+			int k = ZCLAMP((int)(one(c, s, "c", 1) + .5f), 0, 64); const zl_jn *t = get(c, s, "tr"); float off = one(c, s, "o", 0), so = one(c, t, "so", 100) / 100, eo = one(c, t, "eo", 100) / 100;
 			c->deep++;
 			for (int i = 0; i < k; i++) { int q = val(c, s, "m", 1) == 1 ? k - 1 - i : i; shapes(c, it, s, vm_mul(m, place(c, t, (float)q + off + 1e-6f)), opa * (so + (eo - so) * (k > 1 ? (float)q / (float)(k - 1) : 0))); }
 			c->deep--;
@@ -300,7 +300,7 @@ static void shapes(ctx *c, const jn *it, const jn *end, vmat m, float opa)
 			float o = opa * one(c, s, "o", 100) / 100;
 			if (f) { vec_fill(&c->pic, &c->path, m, &p, o, val(c, s, "r", 1) == 2); continue; }
 			float dash[8]; vline v = { one(c, s, "w", 1), val(c, s, "ml", 4), (uint8_t)ZCLAMP((int)val(c, s, "lc", 1) - 1, 0, 2), (uint8_t)ZCLAMP((int)val(c, s, "lj", 1) - 1, 0, 2), dash, 0, 0 };
-			for (const jn *q = kid(c, get(c, s, "d")); q; q = sib(c, q)) { float x = one(c, q, "v", 0); if (is(c, get(c, q, "n"), "o")) v.dash_at = x; else if (v.ndash < 8) dash[v.ndash++] = ZMAX(0, x); }
+			for (const zl_jn *q = kid(c, get(c, s, "d")); q; q = sib(c, q)) { float x = one(c, q, "v", 0); if (is(c, get(c, q, "n"), "o")) v.dash_at = x; else if (v.ndash < 8) dash[v.ndash++] = ZMAX(0, x); }
 			vec_line(&c->pic, &c->path, m, &v, &p, o);
 		}
 	}
@@ -327,14 +327,14 @@ static void put(uint32_t *o, const uint32_t *s, size_t n, float opa, const uint8
 		*o = r;
 	}
 }
-static const jn *by_ind(const ctx *c, const jn *layers, float ind) { for (const jn *l = kid(c, layers); l; l = sib(c, l)) if (val(c, l, "ind", -1) == ind) return l; return NULL; }
-static vmat where(const ctx *c, const jn *layers, const jn *l)
+static const zl_jn *by_ind(const ctx *c, const zl_jn *layers, float ind) { for (const zl_jn *l = kid(c, layers); l; l = sib(c, l)) if (val(c, l, "ind", -1) == ind) return l; return NULL; }
+static vmat where(const ctx *c, const zl_jn *layers, const zl_jn *l)
 {
 	vmat m = place(c, get(c, l, "ks"), 1);
-	for (int i = 0; i < 24; i++) { const jn *p = get(c, l, "parent"); if (!p || !(l = by_ind(c, layers, numb(p, -2)))) break; m = vm_mul(place(c, get(c, l, "ks"), 1), m); }
+	for (int i = 0; i < 24; i++) { const zl_jn *p = get(c, l, "parent"); if (!p || !(l = by_ind(c, layers, numb(p, -2)))) break; m = vm_mul(place(c, get(c, l, "ks"), 1), m); }
 	return m;
 }
-static void layers(ctx *c, const jn *all, vmat m, float opa);
+static void layers(ctx *c, const zl_jn *all, vmat m, float opa);
 /* a picture, turned and zoomed; smaller than half: the middle of some points */
 static void image(ctx *c, const zl_ui_image_dsc *p, vmat m, float opa)
 {
@@ -362,22 +362,22 @@ static void clip(ctx *c, vmat m, float w, float h)
 	if (c->pic.x1) { x0 = ZMAX(x0, c->pic.x0); y0 = ZMAX(y0, c->pic.y0); x1 = ZMIN(x1, c->pic.x1); y1 = ZMIN(y1, c->pic.y1); }
 	c->pic.x0 = x0; c->pic.y0 = y0; c->pic.x1 = ZMAX(1, x1); c->pic.y1 = y1;
 }
-static void inside(ctx *c, const jn *l, vmat m, float opa)
+static void inside(ctx *c, const zl_jn *l, vmat m, float opa)
 {
 	int ty = (int)val(c, l, "ty", -1); float f = c->f, st = val(c, l, "st", 0), sr = val(c, l, "sr", 1);
 	if (ty == 4) shapes(c, kid(c, get(c, l, "shapes")), NULL, m, opa);
 	else if (ty == 1) {
-		const jn *h = get(c, l, "sc"); vpaint p; memset(&p, 0, sizeof p); p.c[0] = 0xff000000u;
+		const zl_jn *h = get(c, l, "sc"); vpaint p; memset(&p, 0, sizeof p); p.c[0] = 0xff000000u;
 		if (!h || h->type != J_STR || h->num < 7) return;
 		{ uint32_t v = 0; for (int i = 1; i < 7; i++) { char x = c->text[h->child + (uint32_t)i]; v = v << 4 | (uint32_t)(x >= 'a' ? x - 'a' + 10 : x >= 'A' ? x - 'A' + 10 : x - '0'); } p.c[0] |= v & 0xffffff; }
 		vp_clear(&c->path); vp_rect(&c->path, 0, 0, val(c, l, "sw", 0), val(c, l, "sh", 0), 0, 0); vec_fill(&c->pic, &c->path, m, &p, opa, false);
 	} else if (ty == 2 && c->pics) {
-		const jn *id = get(c, l, "refId"); int k = 0;
-		for (const jn *a = kid(c, c->assets); a && id; a = sib(c, a), k++) { const jn *q = get(c, a, "id"); if (q && q->type == J_STR && q->num == id->num && !memcmp(c->text + q->child, c->text + id->child, (size_t)id->num)) { if (c->pics[k].data) image(c, &c->pics[k], vm_mul(m, (vmat){ val(c, a, "w", c->pics[k].w) / c->pics[k].w, 0, 0, val(c, a, "h", c->pics[k].h) / c->pics[k].h, 0, 0 }), opa); break; } }
+		const zl_jn *id = get(c, l, "refId"); int k = 0;
+		for (const zl_jn *a = kid(c, c->assets); a && id; a = sib(c, a), k++) { const zl_jn *q = get(c, a, "id"); if (q && q->type == J_STR && q->num == id->num && !memcmp(c->text + q->child, c->text + id->child, (size_t)id->num)) { if (c->pics[k].data) image(c, &c->pics[k], vm_mul(m, (vmat){ val(c, a, "w", c->pics[k].w) / c->pics[k].w, 0, 0, val(c, a, "h", c->pics[k].h) / c->pics[k].h, 0, 0 }), opa); break; } }
 	} else if (ty == 0) {
-		const jn *id = get(c, l, "refId"), *a = kid(c, c->assets);
+		const zl_jn *id = get(c, l, "refId"), *a = kid(c, c->assets);
 		if (!id || c->deep > 10) return;
-		for (; a; a = sib(c, a)) { const jn *q = get(c, a, "id"); if (q && q->type == J_STR && q->num == id->num && !memcmp(c->text + q->child, c->text + id->child, (size_t)id->num)) break; }
+		for (; a; a = sib(c, a)) { const zl_jn *q = get(c, a, "id"); if (q && q->type == J_STR && q->num == id->num && !memcmp(c->text + q->child, c->text + id->child, (size_t)id->num)) break; }
 		if (!a) return;
 		if (get(c, l, "tm")) { float t = one(c, l, "tm", 0); c->f = t * c->hh; } else c->f = (f - st) / (sr != 0 ? sr : 1);      /* hh: frames in a second */
 		int k0 = c->pic.x0, k1 = c->pic.y0, k2 = c->pic.x1, k3 = c->pic.y1; clip(c, m, val(c, l, "w", 0), val(c, l, "h", 0));
@@ -386,22 +386,22 @@ static void inside(ctx *c, const jn *l, vmat m, float opa)
 		c->f = f;
 	}
 }
-static void layers(ctx *c, const jn *all, vmat m, float opa)
+static void layers(ctx *c, const zl_jn *all, vmat m, float opa)
 {
 	int n = 0;
-	for (const jn *q = kid(c, all); q; q = sib(c, q)) n++;
-	const jn **l = zl_ui_big_get((size_t)(n + 1) * sizeof *l);
+	for (const zl_jn *q = kid(c, all); q; q = sib(c, q)) n++;
+	const zl_jn **l = zl_ui_big_get((size_t)(n + 1) * sizeof *l);
 	if (!l) return;
-	n = 0; for (const jn *q = kid(c, all); q; q = sib(c, q)) l[n++] = q;
+	n = 0; for (const zl_jn *q = kid(c, all); q; q = sib(c, q)) l[n++] = q;
 	while (n--) {
-		const jn *q = l[n]; int ty = (int)val(c, q, "ty", -1);
+		const zl_jn *q = l[n]; int ty = (int)val(c, q, "ty", -1);
 		if (ty == 3 || val(c, q, "td", 0) || val(c, q, "hd", 0) || c->f < val(c, q, "ip", 0) || c->f >= val(c, q, "op", 1e9f)) continue;
 		float o = opa * ZCLAMP(one(c, get(c, q, "ks"), "o", 100) / 100, 0, 1);
 		if (o <= 0) continue;
 		vmat w = vm_mul(m, where(c, all, q));
-		int tt = (int)val(c, q, "tt", 0); const jn *mat = NULL, *ms = kid(c, get(c, q, "masksProperties")); bool cut = false;
-		if (tt) { const jn *tp = get(c, q, "tp"); mat = tp ? by_ind(c, all, numb(tp, -2)) : n ? l[n - 1] : NULL; }
-		for (const jn *k = ms; k; k = sib(c, k)) cut = cut || !is(c, get(c, k, "mode"), "n");
+		int tt = (int)val(c, q, "tt", 0); const zl_jn *mat = NULL, *ms = kid(c, get(c, q, "masksProperties")); bool cut = false;
+		if (tt) { const zl_jn *tp = get(c, q, "tp"); mat = tp ? by_ind(c, all, numb(tp, -2)) : n ? l[n - 1] : NULL; }
+		for (const zl_jn *k = ms; k; k = sib(c, k)) cut = cut || !is(c, get(c, k, "mode"), "n");
 		if (o >= .998f && !mat && !cut) { inside(c, q, w, 1); continue; }
 		uint32_t *was = sheet(c); size_t px = (size_t)c->pic.w * (size_t)c->pic.h;
 		if (!was) { inside(c, q, w, o); continue; }
@@ -413,8 +413,8 @@ static void layers(ctx *c, const jn *all, vmat m, float opa)
 			uint32_t *body = c->pic.px;
 			if (cut) {                                        /* masks: each adds to, or cuts from, what one sees */
 				bool first = true;
-				for (const jn *k = ms; k; k = sib(c, k)) {
-					const jn *mo = get(c, k, "mode");
+				for (const zl_jn *k = ms; k; k = sib(c, k)) {
+					const zl_jn *mo = get(c, k, "mode");
 					if (is(c, mo, "n")) continue;
 					bool sub = is(c, mo, "s"), inter = is(c, mo, "i"), inv = val(c, k, "inv", 0) != 0; float mo_ = one(c, k, "o", 100) / 100; vpaint p;
 					if (first && !sub && !inter) memset(mask, 0, px);
@@ -451,7 +451,7 @@ static void draw_frame(lot_t *g)
 	memset(g->px, 0, (size_t)w * (size_t)h * 4);
 	ctx c; memset(&c, 0, sizeof c);
 	c.all = g->n; c.text = g->s; c.pic.px = g->px; c.pic.w = w; c.pic.h = h; c.f = g->at; c.hh = g->fr; c.pics = g->pics;
-	const jn *root = &g->n[1]; c.assets = get(&c, root, "assets");
+	const zl_jn *root = &g->n[1]; c.assets = get(&c, root, "assets");
 	float k = ZMIN((float)w / g->w, (float)h / g->h);
 	vmat m = { k, 0, 0, k, ((float)w - g->w * k) / 2, ((float)h - g->h * k) / 2 };
 	clip(&c, m, g->w, g->h);
@@ -495,8 +495,8 @@ static void open_it(lot_t *g)
 	jparse j; memset(&j, 0, sizeof j);
 	j.s = j.p = g->s; j.e = g->s + g->bytes; j.count = 1; j.room = 4000000;
 	if (!g->s || !value(&j)) return;                          /* first count, then keep */
-	size_t n = (size_t)j.count * sizeof(jn);
-	jn *all = zl_ui_big_get(n);
+	size_t n = (size_t)j.count * sizeof(zl_jn);
+	zl_jn *all = zl_ui_big_get(n);
 	if (!all) return;
 	memset(all, 0, n);
 	j.p = j.s; j.n = all; j.room = j.count; j.count = 1; j.deep = 0;
@@ -506,12 +506,12 @@ static void open_it(lot_t *g)
 	if (g->w <= 0 || g->h <= 0 || g->op <= g->ip || g->fr <= 0 || !get(&c, &all[1], "layers")) { zl_ui_big_put(all); return; }
 	g->n = all; g->at = g->ip; g->dirty = true;
 	/* pictures in the file: "data:image/png;base64,..." */
-	const jn *as = get(&c, &all[1], "assets"); int cnt = 0; bool any = false;
-	for (const jn *a = kid(&c, as); a; a = sib(&c, a)) { const jn *p = get(&c, a, "p"); cnt++; any = any || (p && p->type == J_STR && p->num > 30 && !memcmp(g->s + p->child, "data:", 5)); }
+	const zl_jn *as = get(&c, &all[1], "assets"); int cnt = 0; bool any = false;
+	for (const zl_jn *a = kid(&c, as); a; a = sib(&c, a)) { const zl_jn *p = get(&c, a, "p"); cnt++; any = any || (p && p->type == J_STR && p->num > 30 && !memcmp(g->s + p->child, "data:", 5)); }
 	if (!any || !(g->pics = zl_ui_big_get((size_t)cnt * sizeof *g->pics))) return;
 	memset(g->pics, 0, (size_t)cnt * sizeof *g->pics); g->npics = cnt; cnt = 0;
-	for (const jn *a = kid(&c, as); a; a = sib(&c, a), cnt++) {
-		const jn *p = get(&c, a, "p");
+	for (const zl_jn *a = kid(&c, as); a; a = sib(&c, a), cnt++) {
+		const zl_jn *p = get(&c, a, "p");
 		if (!p || p->type != J_STR || p->num < 30 || memcmp(g->s + p->child, "data:", 5)) continue;
 		const char *s = g->s + p->child, *e = s; while (e < g->s + g->bytes && *e != '"') e++;      /* a float does not hold a long length exactly */
 		while (s < e && *s != ',') s++;

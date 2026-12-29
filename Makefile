@@ -44,6 +44,7 @@ build/lite-gallery: lite/sim/lite-gallery.c $(LITE) lite/src/zl_lite.h lite/src/
 
 test: all build/lite-gallery
 	@mkdir -p build/tmp
+	@echo "== every file as gnu99 (ESP-IDF, STM32) and gnu2x (new compilers)"; for s in gnu99 gnu2x; do for f in src/*.c src/drivers/*.c lite/src/*.c; do $(CC) -std=$$s -Wall -Wextra -Wno-missing-field-initializers -Werror -Isrc -Ilite/src -fsyntax-only $$f || exit 1; done; done
 	@for t in $(TST); do echo "== $$t"; $$t || exit 1; done
 	@echo "== build/lite-gallery"; build/lite-gallery build/tmp
 	@if command -v python3 >/dev/null; then echo "== tests/svg-icons-test.py"; python3 tests/svg-icons-test.py; else echo "no python3: tools/svg-icons.py not tested"; fi
